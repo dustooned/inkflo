@@ -1,6 +1,7 @@
 // Shared helpers for the browser tests: a dev server, a fresh book on a desk, and mouse helpers.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 
 // `playwright` comes from the project's devDependencies, or from a global install (NODE_PATH) on a dev machine.
 const require = createRequire(import.meta.url);
@@ -8,7 +9,9 @@ export const { chromium } = require('playwright');
 
 export async function startServer() {
   const port = 5300 + Math.floor(Math.random() * 600);
-  const proc = spawn('npx', ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort'], { stdio: 'ignore' });
+  // run vite with node itself: on Windows `npx` is a .cmd file that spawn cannot start
+  const vite = join(dirname(require.resolve('vite/package.json')), 'bin', 'vite.js');
+  const proc = spawn(process.execPath, [vite, '--port', String(port), '--host', '127.0.0.1', '--strictPort'], { stdio: 'ignore' });
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ }

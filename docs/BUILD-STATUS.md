@@ -1752,6 +1752,10 @@ pm run package:offline writes dist-offline/inkflo-offline.zip: the build plus a 
 - **Verified:** unit tests and typecheck; in the built-in browser, the starter comic exported and its zip read back,
   support links saved and a bad one refused; a sample kit (SVG stand-in pages) served from a sub-folder turned
   pages, fit a 375 px screen and showed its support link.
-- **Not verified:** `e2e/publish.e2e.mjs` has not been run (Playwright is not installed on this machine); opening
-  from `file://`; right-to-left and scroll readers in a browser; a real GitHub Pages or Netlify upload; a phone.
+- **Browser tests:** all 22 pass on Windows, including `e2e/publish.e2e.mjs` (download from the tab; open from
+  disk and from a sub-folder; turn pages, page links, support page, 375 px, right-to-left and scroll).
+  `e2e/harness.mjs` now starts Vite with node, because spawning `npx` fails on Windows.
+- **Not verified:** a real GitHub Pages or Netlify upload; a real phone; Safari.
+- **Local build:** `npm run build` fails on this machine ("Access is denied" removing an esbuild temp file);
+  typecheck passes. Cause not confirmed.
 - **Not in v1:** the six themes, `motion.html`, feed, sitemap, social images, chapters.
