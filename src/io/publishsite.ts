@@ -63,6 +63,7 @@ export async function exportSite(studio: Studio, options: SiteOptions, progress:
     mode: options.mode,
     direction: printOf(book).rtl ? 'rtl' : 'ltr',
     pages: images,
+    support: book.web?.support,
   });
   return new Blob([writeZip(files) as BlobPart], { type: 'application/zip' });
 }

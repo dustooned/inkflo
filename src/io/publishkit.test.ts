@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildKit, checkSupportUrl, dataScript, pageAlt, usableSupport, type KitInput } from './publishkit';
+import { checkSupportUrl, usableSupport } from '../doc/support';
+import { buildKit, dataScript, pageAlt, type KitInput } from './publishkit';
 
 const page = (byte: number) => ({ data: Uint8Array.of(byte, 2, 3), ext: 'webp', width: 1600, height: 2460, alt: `Page ${byte}.` });
 const input = (over: Partial<KitInput> = {}): KitInput => ({

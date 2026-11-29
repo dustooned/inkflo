@@ -5,16 +5,9 @@
  * will not fetch a local .json file when the folder is opened from disk.
  */
 import { crc32, type ZipFile } from '../engine/io/zip';
-import { SUPPORT_KINDS, type Publication, type SupportKind, type SupportLink } from '../doc/model';
+import type { Publication, SupportLink } from '../doc/model';
+import { SUPPORT_NAMES, usableSupport } from '../doc/support';
 import { publicationLabel } from './publication';
-
-export const SUPPORT_NAMES: Record<SupportKind, string> = {
-  patreon: 'Patreon',
-  kofi: 'Ko-fi',
-  gumroad: 'Gumroad',
-  discord: 'Discord',
-  newsletter: 'Newsletter',
-};
 
 export type ReaderMode = 'pages' | 'scroll';
 export type Direction = 'ltr' | 'rtl';
@@ -36,30 +29,6 @@ export interface KitInput {
   direction: Direction;
   pages: KitPage[];
   support?: SupportLink[];
-}
-
-/** An https address a reader can safely be sent to, or a plain-language reason why not. */
-export function checkSupportUrl(value: string): { url: string } | { error: string } {
-  const text = value.trim();
-  let url: URL;
-  try {
-    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
-  } catch {
-    return { error: 'That is not a web address.' };
-  }
-  if (url.protocol !== 'https:') return { error: 'Use an address that starts with https://' };
-  if (!url.hostname.includes('.') || url.username || url.password) return { error: 'That is not a web address.' };
-  return { url: url.href };
-}
-
-/** The links that go in the kit: known kinds, one each, with a usable address. */
-export function usableSupport(links: SupportLink[] | undefined): SupportLink[] {
-  return SUPPORT_KINDS.flatMap((kind) => {
-    const link = links?.find((l) => l.kind === kind);
-    if (!link) return [];
-    const checked = checkSupportUrl(link.url);
-    return 'url' in checked ? [{ kind, url: checked.url, label: link.label?.trim() || undefined }] : [];
-  });
 }
 
 /** What a screen reader hears for a page: its number, title and lettering. Never script notes. */

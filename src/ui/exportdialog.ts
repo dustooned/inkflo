@@ -12,6 +12,8 @@ import { clampQuality, clampSlice, clampWidth, DEFAULT_QUALITY, formatBytes, for
 import { IMAGE_ACCEPT, prepareAsset } from '../io/bookassets';
 import { exportWebImage, WEB_WIDTH, webSize } from '../io/webimage';
 import { exportSite, siteDefaults } from '../io/publishsite';
+import { checkSupportUrl, MAX_SUPPORT_LABEL, SUPPORT_NAMES } from '../doc/support';
+import { SUPPORT_KINDS, type SupportKind } from '../doc/model';
 import { exportGamePackage, type DialogueFormat } from '../io/gameexport';
 import { loadMarks, markKeys } from '../render/marks';
 import { DEFAULT_MOTION, type MotionOptions } from '../io/to2dope';
@@ -327,6 +329,37 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
   }
   // ---- Website (Publish Kit)
   const site = siteDefaults(book);
+  let supportOpen = !!book.web?.support?.length;
+  /** One row per service. Rows save as they are filled in, so redrawing the tab keeps them. */
+  function supportFields(): HTMLElement {
+    const row = (kind: SupportKind) => {
+      const saved = book!.web?.support?.find((l) => l.kind === kind);
+      const url = h('input', { type: 'url', value: saved?.url ?? '', placeholder: 'https://', 'aria-label': `${SUPPORT_NAMES[kind]} address` });
+      const label = h('input', { value: saved?.label ?? '', placeholder: SUPPORT_NAMES[kind], maxlength: MAX_SUPPORT_LABEL, 'aria-label': `${SUPPORT_NAMES[kind]} card text` });
+      const problem = h('p', { class: 'warnline', role: 'alert', hidden: true });
+      const save = () => {
+        const others = (book!.web?.support ?? []).filter((l) => l.kind !== kind);
+        const checked = url.value.trim() ? checkSupportUrl(url.value) : null;
+        problem.hidden = !checked || 'url' in checked;
+        problem.textContent = checked && 'error' in checked ? `${SUPPORT_NAMES[kind]}: ${checked.error} This link is not published.` : '';
+        studio.editSupport(checked && 'url' in checked ? [...others, { kind, url: checked.url, label: label.value }] : others);
+        if (checked && 'url' in checked) url.value = checked.url;
+      };
+      url.addEventListener('change', save);
+      label.addEventListener('change', save);
+      return h('div', {},
+        h('div', { class: 'export-app-fields' },
+          h('label', { class: 'field' }, SUPPORT_NAMES[kind], url),
+          h('label', { class: 'field' }, 'Card text (optional)', label)),
+        problem);
+    };
+    const box = h('details', { class: 'advanced', open: supportOpen },
+      h('summary', {}, 'Support links (optional)'),
+      h('p', { class: 'note' }, 'Adds a support page to the website. Anyone can see these links. Saved with the book.'),
+      h('div', { class: 'stack' }, SUPPORT_KINDS.map(row)));
+    box.addEventListener('toggle', () => (supportOpen = box.open));
+    return box;
+  }
   function webTab(): HTMLElement {
     const pageField = (label: string, value: number, apply: (v: number) => void) => {
       const input = h('input', { type: 'number', value, min: 1, max: book!.pages.length, step: 1, 'aria-label': label });
@@ -353,6 +386,7 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
         select('Readers', [['pages', 'Turn pages'], ['scroll', 'Scroll down']], site.mode, (v) => { site.mode = v; render(); }),
         select('Image width', [[1080, '1080 px (phones)'], [1600, '1600 px (sharp)'], [2400, '2400 px (large)']], site.width, (v) => { site.width = v; render(); }),
         select<WebFormat>('Image format', WEB_FORMATS.map((f) => [f.id, f.label] as [WebFormat, string]), site.format, (v) => { site.format = v; render(); })),
+      supportFields(),
       thumbs,
       h('p', { class: 'note' }, `${count} page${count === 1 ? '' : 's'} · ${site.width} px wide · ${fmt.short}${printOf(book!).rtl && site.mode === 'pages' ? ' · reads right to left' : ''}. Only finished art is published: no pencil, script notes or blank print pages.`),
       h('div', { class: 'spread-links' },

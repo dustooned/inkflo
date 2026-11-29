@@ -608,6 +608,8 @@ export interface Book {
   title: string;
   author: string;
   publication?: Publication;
+  /** Choices for the published website (Publish Kit). */
+  web?: { support?: SupportLink[] };
   folderId?: string;
   /**
    * Pixels per inch of the layer bitmaps. A page's bitmaps are `round(widthIn * dpi)` ×

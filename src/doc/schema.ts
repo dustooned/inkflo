@@ -8,6 +8,8 @@ import { meshFromFlat } from '../geom/meshwarp';
 import type { LiquifyMode, SavedSelection, SelectionStep, DialogueLine, ModularGrid, PageMark, PixelEdit, PixelTransform, PlacedImage, SavedBalloon, ScreenTone, TextFrame, ToneGradient, ToneScreen, FillGradient } from './model';
 import { INTENT_KEYS, LIQUIFY_MODES, isTransition, MAX_INTENT_CHARS, MAX_TONES_PER_LAYER, TONE_SHAPES, type PanelIntent } from './model';
 import type { BookAsset } from './model';
+import { SUPPORT_KINDS, type SupportLink } from './model';
+import { usableSupport } from './support';
 import { baseGroups, DEFAULT_SHEET, groupOf, LAYER_TYPES, newLayer, PT, STAGES, type Letter, type LetterSheet, type Beat, type Book, type Cut, type Fill, type GroupKind, type Layer, type LayerGroup, type Page, type PageLayout, type Pt, type Stage, type StageState, type Stroke } from './model';
 
 /**
@@ -783,6 +785,18 @@ function book(v: unknown, v1Art?: Obj): Book {
       if (value) publication[key] = value;
     }
     if (Object.keys(publication).length) b.publication = publication;
+  }
+  if (o.web !== undefined) {
+    const w = obj(o.web, 'book.web');
+    const links = w.support === undefined ? [] : arr(w.support, 'book.web.support').map((v, i): SupportLink => {
+      const path = `book.web.support[${i}]`;
+      const l = obj(v, path);
+      const label = optStr(l.label, `${path}.label`);
+      return { kind: oneOf(l.kind, SUPPORT_KINDS, `${path}.kind`), url: str(l.url, `${path}.url`), ...(label ? { label } : {}) };
+    });
+    // a hand-edited file must not be able to put an unsafe link on a published site
+    const support = usableSupport(links);
+    if (support.length) b.web = { support };
   }
   if (o.print !== undefined) {
     const p = obj(o.print, 'book.print');
