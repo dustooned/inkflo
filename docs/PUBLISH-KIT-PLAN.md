@@ -1,6 +1,6 @@
 # Publish Kit: build plan (M5)
 
-Spec: [../PLAN.md](../PLAN.md) §5, [BUILD-HANDOFF.md](BUILD-HANDOFF.md) §M5. Status: **planned, not built**.
+Spec: [../PLAN.md](../PLAN.md) §5, [BUILD-HANDOFF.md](BUILD-HANDOFF.md) §M5. Status: **built 2026-11-29**; see BUILD-STATUS.md for what is verified.
 
 **Done when:** the zip unzips, `index.html` opens from `file://`, and the folder deploys to
 GitHub Pages (at a `/repo-name/` subpath) with no edits.
@@ -13,8 +13,8 @@ A new **Website** tab in the Export center.
 <stem>-website/
   index.html           reader (static, never needs editing)
   support.html         only if support links are filled in
+  data/support.js      (with support.html)
   data/comic.js        window.COMIC = { …plain JSON… }
-  data/support.js      window.SUPPORT = { …plain JSON… }
   theme/theme.css      design tokens only
   assets/pages/001-<crc32>.webp
   README-PUBLISH.md    Netlify Drop and GitHub Pages steps
