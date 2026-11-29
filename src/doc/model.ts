@@ -592,11 +592,24 @@ export interface Publication {
   chapter?: string;
 }
 
+/** Places a reader can support the comic from the published website. */
+export const SUPPORT_KINDS = ['patreon', 'kofi', 'gumroad', 'discord', 'newsletter'] as const;
+export type SupportKind = (typeof SUPPORT_KINDS)[number];
+
+export interface SupportLink {
+  kind: SupportKind;
+  url: string;
+  /** Card text (absent = the service's name). */
+  label?: string;
+}
+
 export interface Book {
   id: string;
   title: string;
   author: string;
   publication?: Publication;
+  /** Choices for the published website (Publish Kit). */
+  web?: { support?: SupportLink[] };
   folderId?: string;
   /**
    * Pixels per inch of the layer bitmaps. A page's bitmaps are `round(widthIn * dpi)` ×

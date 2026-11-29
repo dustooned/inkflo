@@ -30,6 +30,13 @@ describe('book.json', () => {
     f.book.pages[0]!.title = 'Arrival';
     expect(parseBookFile(stringifyBookFile(f)).book).toEqual(f.book);
   });
+  it('keeps website support links and drops unsafe ones', () => {
+    const f = file();
+    f.book.web = { support: [{ kind: 'kofi', url: 'https://ko-fi.com/ada', label: 'Buy me ink' }] };
+    expect(parseBookFile(stringifyBookFile(f)).book).toEqual(f.book);
+    f.book.web = { support: [{ kind: 'kofi', url: 'javascript:alert(1)' }] };
+    expect(parseBookFile(stringifyBookFile(f)).book.web).toBeUndefined();
+  });
   it('retains unused book assets as storage references and rejects invalid keys', () => {
     const f = file();
     const key = 'assets/8ppw6wtu-mz.png';

@@ -1740,3 +1740,22 @@ pm run package:offline writes dist-offline/inkflo-offline.zip: the build plus a 
   document, not on screenshots. First run on a new machine: `npx playwright install chromium`.
 - `.github/workflows/ci.yml` runs typecheck, unit tests and `npm run e2e` on every pull request.
 - `docs/qa/TOUCH-CHECKLIST.md` lists what automation cannot judge and needs a real tablet and Pencil.
+
+## Publish Kit: Website export, 2026-11-29
+
+- **Export → Website** downloads a static site: a reader (page turns or scroll, right-to-left from the print
+  kind, `#p=3` links, swipe and arrows), finished page images named by content, one light/dark theme, an optional
+  support page, `README-PUBLISH.md`, `UPDATE.md`. Data is `data/comic.js` (not `.json`) so it opens from disk.
+- `io/publishkit.ts` (pure builder), `io/publishsite.ts` (renders pages), `doc/support.ts`. Support links are
+  `book.web.support`, additive (no schema bump), https only, one undo step.
+- Netlify Drop removes unclaimed sites after about an hour, so the guide does not promise "no account".
+- **Verified:** unit tests and typecheck; in the built-in browser, the starter comic exported and its zip read back,
+  support links saved and a bad one refused; a sample kit (SVG stand-in pages) served from a sub-folder turned
+  pages, fit a 375 px screen and showed its support link.
+- **Browser tests:** all 22 pass on Windows, including `e2e/publish.e2e.mjs` (download from the tab; open from
+  disk and from a sub-folder; turn pages, page links, support page, 375 px, right-to-left and scroll).
+  `e2e/harness.mjs` now starts Vite with node, because spawning `npx` fails on Windows.
+- **Not verified:** a real GitHub Pages or Netlify upload; a real phone; Safari.
+- **Local build:** `npm run build` fails on this machine ("Access is denied" removing an esbuild temp file);
+  typecheck passes. Cause not confirmed.
+- **Not in v1:** the six themes, `motion.html`, feed, sitemap, social images, chapters.

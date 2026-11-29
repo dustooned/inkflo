@@ -1,3 +1,5 @@
+import { usableSupport } from '../doc/support';
+import type { SupportLink } from '../doc/model';
 import { loadMarks, markKeys } from '../render/marks';
 import { scalePanelTransforms } from '../geom/pagetemplates';
 import { newBook, newId, newPage, pagePixels, sheetOf, type Book, type BookAsset, type Page, type PrintSpec, type Stage } from '../doc/model';
@@ -156,6 +158,20 @@ export class Studio {
       label: 'Edit book details',
       do: () => Object.assign(b, details),
       undo: () => Object.assign(b, before),
+    });
+  }
+
+  /** The support links published with the book's website (unsafe addresses are left out). */
+  editSupport(links: SupportLink[]): void {
+    const b = this.requireBook();
+    const support = usableSupport(links);
+    const before = b.web;
+    if (JSON.stringify(before?.support ?? []) === JSON.stringify(support)) return;
+    const after = support.length ? { support } : undefined;
+    this.run({
+      label: 'Edit support links',
+      do: () => { b.web = after; },
+      undo: () => { b.web = before; },
     });
   }
 

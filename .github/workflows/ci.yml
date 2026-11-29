@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # merging to main deploys, so the production build must pass first
+      - run: npm run build
       # the browser tests drive the real app in Chromium
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
