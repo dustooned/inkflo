@@ -11,6 +11,7 @@ import { DEFAULT_SCROLL_GAP, exportScroll, exportScrollPng, scrollEstimate, scro
 import { clampQuality, clampSlice, clampWidth, DEFAULT_QUALITY, formatBytes, formatInfo, SCROLL_SETUPS, SCROLL_SLICE_RANGE, SCROLL_WIDTH_RANGE, setupMatching, WEB_FORMATS, type WebFormat } from '../io/webformat';
 import { IMAGE_ACCEPT, prepareAsset } from '../io/bookassets';
 import { exportWebImage, WEB_WIDTH, webSize } from '../io/webimage';
+import { exportSite, siteDefaults } from '../io/publishsite';
 import { exportGamePackage, type DialogueFormat } from '../io/gameexport';
 import { loadMarks, markKeys } from '../render/marks';
 import { DEFAULT_MOTION, type MotionOptions } from '../io/to2dope';
@@ -20,7 +21,7 @@ import { download, h, seg } from './dom';
 import { openModal } from './modal';
 import { bookFileStem, pageFileStem } from '../io/publication';
 
-type Tab = 'print' | 'files' | 'apps' | 'scroll';
+type Tab = 'print' | 'files' | 'apps' | 'scroll' | 'web';
 type FilesGroup = 'share' | 'production' | 'apps' | 'backup';
 const FILES_NOTE: Record<FilesGroup, string> = {
   share: 'For readers: a web image, a comic-reader file, or spreads to proof.',
@@ -324,6 +325,40 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
         h('p', { class: 'note' }, 'The package is numbered images plus a simple reader page and a READ ME. The long image is always a PNG.')),
       preview);
   }
+  // ---- Website (Publish Kit)
+  const site = siteDefaults(book);
+  function webTab(): HTMLElement {
+    const pageField = (label: string, value: number, apply: (v: number) => void) => {
+      const input = h('input', { type: 'number', value, min: 1, max: book!.pages.length, step: 1, 'aria-label': label });
+      input.addEventListener('change', () => { apply(Math.round(Math.max(1, Math.min(book!.pages.length, input.valueAsNumber || value)))); render(); });
+      return h('label', { class: 'field' }, label, input);
+    };
+    const from = Math.min(site.range.from, site.range.to);
+    const to = Math.max(site.range.from, site.range.to);
+    const count = to - from + 1;
+    const thumbs = h('div', { class: 'spread-links', 'aria-label': 'First pages of the website' });
+    for (let i = from - 1; i < Math.min(to, from + 2); i++) {
+      const slot = h('div', {});
+      thumbs.append(slot);
+      void thumb(i, 'all').then((c) => slot.append(c), () => {});
+    }
+    const fmt = formatInfo(site.format);
+    return h('div', { class: 'stack' },
+      h('h3', {}, 'Website'),
+      h('p', { class: 'note flush' }, 'A zip that is already a working comic site: unzip it, open index.html, or put the folder on a free host. The steps are inside, in README-PUBLISH.md.'),
+      h('div', { class: 'export-app-fields' },
+        pageField('First page', site.range.from, (v) => (site.range.from = v)),
+        pageField('Last page', site.range.to, (v) => (site.range.to = v))),
+      h('div', { class: 'spread-links' },
+        select('Readers', [['pages', 'Turn pages'], ['scroll', 'Scroll down']], site.mode, (v) => { site.mode = v; render(); }),
+        select('Image width', [[1080, '1080 px (phones)'], [1600, '1600 px (sharp)'], [2400, '2400 px (large)']], site.width, (v) => { site.width = v; render(); }),
+        select<WebFormat>('Image format', WEB_FORMATS.map((f) => [f.id, f.label] as [WebFormat, string]), site.format, (v) => { site.format = v; render(); })),
+      thumbs,
+      h('p', { class: 'note' }, `${count} page${count === 1 ? '' : 's'} · ${site.width} px wide · ${fmt.short}${printOf(book!).rtl && site.mode === 'pages' ? ' · reads right to left' : ''}. Only finished art is published: no pencil, script notes or blank print pages.`),
+      h('div', { class: 'spread-links' },
+        btn('Download website', () => void run('Website', () => exportSite(studio, { ...site, range: { ...site.range } }, (m) => (progress.textContent = m)), `${name}-website.zip`), true)));
+  }
+
   const psd = { mode: 'art' as PsdMode, dpi: book.dpi, from: currentPage, to: currentPage };
   function appsTab(): HTMLElement {
     const summary = h('section', { class: 'psd-summary', 'aria-label': 'What will be exported', 'aria-live': 'polite' });
@@ -615,8 +650,8 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
   function render(): void {
     buttons.length = 0;
     body.replaceChildren(
-      seg<Tab>([{ id: 'print', label: 'Print it' }, { id: 'files', label: 'Export files' }, { id: 'scroll', label: 'Vertical scroll' }, { id: 'apps', label: 'Export for drawing' }], tab, (v) => { tab = v; render(); }, 'Export center'),
-      tab === 'print' ? printTab() : tab === 'apps' ? appsTab() : tab === 'scroll' ? scrollTab() : filesTab(),
+      seg<Tab>([{ id: 'print', label: 'Print it' }, { id: 'files', label: 'Export files' }, { id: 'scroll', label: 'Vertical scroll' }, { id: 'web', label: 'Website' }, { id: 'apps', label: 'Export for drawing' }], tab, (v) => { tab = v; render(); }, 'Export center'),
+      tab === 'print' ? printTab() : tab === 'apps' ? appsTab() : tab === 'scroll' ? scrollTab() : tab === 'web' ? webTab() : filesTab(),
       progress,
     );
   }
