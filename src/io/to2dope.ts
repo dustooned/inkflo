@@ -14,6 +14,9 @@
  * Format reference: 2Dope docs/project-format.md ("project.json", "How a frame is built").
  */
 
+import type { TransitionId } from '../doc/model';
+import { planPage, type MotionTemplateId, type PagePlan } from './motionplan';
+
 export const TWO_DOPE_SCHEMA = 3;
 export const CAPTION_SCHEMA = 10;
 
@@ -109,17 +112,23 @@ export interface MotionOptions {
   panelHold: number;
   /** Seconds each camera move takes. */
   move: number;
-  /** The motion comic's frame: 16:9 video, or the page's own shape (vertical). */
-  frame: 'wide' | 'page';
+  /** The motion comic's frame: 16:9 video, 9:16 for phones, or the page's own shape. */
+  frame: 'wide' | 'tall' | 'page';
+  /** How the camera plays the panels (default 'guided'). */
+  template?: MotionTemplateId;
   /** Balloons as live 2Dope captions (editable, animatable) or as images (exact print look). */
   captions: 'live' | 'image';
 }
 
-export const DEFAULT_MOTION: MotionOptions = { dpi: 150, fps: 24, pageHold: 1.5, panelHold: 2, move: 0.6, frame: 'wide', captions: 'live' };
+export const DEFAULT_MOTION: MotionOptions = { dpi: 150, fps: 24, pageHold: 1.5, panelHold: 2, move: 0.6, frame: 'wide', template: 'guided', captions: 'live' };
 
-/** The main comp's size: 16:9 HD (at most 1920×1080, even numbers for video), or the page. */
+/** The main comp's size: 16:9 or 9:16 HD at most (even numbers for video), or the page. */
 export function frameSize(page: { width: number; height: number }, frame: MotionOptions['frame']): { width: number; height: number } {
   if (frame === 'page') return page;
+  if (frame === 'tall') {
+    const w = Math.min(page.width, 1080) & ~1;
+    return { width: w, height: Math.round((w * 16) / 9) & ~1 };
+  }
   const h = Math.min(page.height, 1080) & ~1;
   return { width: Math.round((h * 16) / 9) & ~1, height: h };
 }
@@ -134,7 +143,7 @@ export interface MotionPage {
   title: string;
   /** Page size in pixels at the export dpi (every page must match the project canvas). */
   paper: LayerArt;
-  panels: { index: number; bbox: { x0: number; y0: number; x1: number; y1: number }; art: LayerArt; beat?: { desc: string; lines: string[] } }[];
+  panels: { index: number; bbox: { x0: number; y0: number; x1: number; y1: number }; art: LayerArt; beat?: { desc: string; lines: string[] }; transition?: TransitionId }[];
   balloons: { name: string; panelIndex: number | null; art: LayerArt; text: string; caption?: Record<string, unknown>; rotation?: { degrees: number; pivot: Vec2 } }[];
   /** Art drawn over the frame (over-frame layers, Over-panels group): above the panels, under the balloons. */
   extras?: { name: string; panelIndex: number | null; art: LayerArt }[];
@@ -161,7 +170,6 @@ export function frameBox(b: { x0: number; y0: number; x1: number; y1: number }, 
   return { pos: [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2], zoom };
 }
 
-/** Panel order on a page: reading order, from the derived panels. */
 export interface PageTiming {
   start: number;
   length: number;
@@ -169,21 +177,12 @@ export interface PageTiming {
   arrive: Map<number, number>;
 }
 
+function timingOf(plan: PagePlan, start: number): PageTiming {
+  return { start, length: plan.length, arrive: new Map(plan.shots.length ? plan.shots.map((x) => [x.panel, x.arrive]) : [[0, 0]]) };
+}
+
 export function pageTiming(panelCount: number, opt: MotionOptions, start: number): PageTiming {
-  const f = (s: number) => Math.max(1, Math.round(s * opt.fps));
-  const arrive = new Map<number, number>();
-  let t = f(opt.pageHold);
-  if (panelCount > 1) {
-    for (let i = 0; i < panelCount; i++) {
-      t += f(opt.move);
-      arrive.set(i, t);
-      t += f(opt.panelHold);
-    }
-  } else {
-    arrive.set(0, 0);
-    t += f(opt.panelHold);
-  }
-  return { start, length: t, arrive };
+  return timingOf(planPage(Array.from({ length: panelCount }, (_, index) => ({ index })), opt), start);
 }
 
 const EASE: Side = { interp: 'bezier', slope: 0, influence: 0.4 };
@@ -221,11 +220,18 @@ export function motionProject(name: string, pages: MotionPage[], size: { width: 
     zoomKeys.push({ f, v: zoom, in: inSide, out: outSide });
   };
 
+  /** Stop the camera easing away from its latest key (it jumps at the next one). */
+  const holdLast = () => {
+    posKeys[posKeys.length - 1]!.out = HOLD;
+    zoomKeys[zoomKeys.length - 1]!.out = HOLD;
+  };
+
   const mainLayers: TwoDopeLayer[] = [];
   let clock = 0;
   pages.forEach((page, pi) => {
     const cid = `page${pi + 1}`;
-    const timing = pageTiming(page.panels.length, opt, clock);
+    const plan = planPage(page.panels, opt);
+    const timing = timingOf(plan, clock);
     const len = timing.length;
     const layers: TwoDopeLayer[] = [];
     // balloons on top, each appearing when the camera reaches its panel
@@ -261,21 +267,25 @@ export function motionProject(name: string, pages: MotionPage[], size: { width: 
     // camera: whole page, then each panel in reading order
     const full: Vec2 = [MW / 2, MH / 2];
     key(clock, full, 100, HOLD, EASE);
-    if (page.panels.length > 1) {
-      const holdEnd = Math.round(opt.pageHold * opt.fps);
-      key(clock + holdEnd, full, 100, EASE, EASE);
-      const ordered = [...page.panels].sort((a, b) => a.index - b.index);
-      ordered.forEach((p, i) => {
-        const arrive = clock + timing.arrive.get(p.index)!;
+    if (plan.shots.length) {
+      key(clock + plan.pageHold, full, 100, EASE, EASE);
+      plan.shots.forEach((shot, i) => {
+        const p = page.panels.find((x) => x.index === shot.panel)!;
         const [x0, y0] = toMain(p.bbox.x0, p.bbox.y0);
         const [x1, y1] = toMain(p.bbox.x1, p.bbox.y1);
         const { pos, zoom } = frameBox({ x0, y0, x1, y1 }, MW, MH);
-        const isLast = i === ordered.length - 1;
+        const arrive = clock + shot.arrive;
+        const isLast = i === plan.shots.length - 1;
+        if (shot.cut) holdLast();
         key(arrive, pos, zoom, EASE, EASE);
-        const leave = arrive + Math.max(1, Math.round(opt.panelHold * opt.fps));
+        const leave = arrive + shot.hold;
+        const zoomed = Math.min(800, zoom * (1 + shot.push));
         // the next page starts by cutting to its full view, so the last hold ends on a hold key
-        if (leave < clock + len || !isLast) key(Math.min(leave, clock + len - 1), pos, zoom, EASE, isLast ? HOLD : EASE);
-        else posKeys[posKeys.length - 1]!.out = HOLD;
+        if (!isLast) key(Math.min(leave, clock + len - 1), pos, zoomed, EASE, EASE);
+        else {
+          if (shot.push) key(clock + len - 1, pos, zoomed, EASE, HOLD);
+          holdLast();
+        }
       });
     }
     clock += len;

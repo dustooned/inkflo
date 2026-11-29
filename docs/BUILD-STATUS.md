@@ -1759,3 +1759,16 @@ pm run package:offline writes dist-offline/inkflo-offline.zip: the build plus a 
 - **Local build:** `npm run build` fails on this machine ("Access is denied" removing an esbuild temp file);
   typecheck passes. Cause not confirmed.
 - **Not in v1:** the six themes, `motion.html`, feed, sitemap, social images, chapters.
+
+## Motion templates, 2026-11-29
+
+- The `.2dope` motion comic has a **Template** choice: Guided read (as before), Rhythm (uses Layout → Rhythm:
+  scene and non sequitur cut, action is a quick push, aspect a slow move, moment a longer hold) and Quiet.
+  New **9:16 phone** frame. Timing lives in `io/motionplan.ts`, with no 2Dope types, for other exporters.
+- **Fixed:** on the last panel of each page the zoom eased back out while the position held.
+- **Verified:** Guided read output equals the old output apart from that fix; 607 unit tests and typecheck;
+  exports of the starter comic imported into the 2Dope dev app with no errors, and frames drawn by 2Dope's
+  compositor showed the camera moving panel to panel and balloons appearing on cue (16:9, and Rhythm in 9:16).
+- **Not verified:** real-time playback, sound, video export from 2Dope, Quiet by eye, a fully drawn book.
+- **Seen, not changed:** tall panels barely zoom in a 16:9 frame; lettering is small on screen.
+- Choices are not saved on the book yet.

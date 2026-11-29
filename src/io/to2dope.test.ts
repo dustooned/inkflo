@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { planPage } from './motionplan';
 import { CAPTION_SCHEMA, DEFAULT_MOTION, frameSize, motionProject, pageTiming, twoDopeCaption, type MotionPage } from './to2dope';
 
 /** 2Dope's own validator, from the sibling checkout (the test is skipped without it). */
@@ -120,5 +121,42 @@ describe('live captions for 2Dope', () => {
     const { validateProjectFile } = (await import(/* @vite-ignore */ TWO_DOPE_SCHEMA)) as { validateProjectFile: (v: unknown) => { comps: Record<string, { layers: { caption?: unknown }[] }> } };
     const parsed = validateProjectFile(JSON.parse(JSON.stringify(project)));
     expect(parsed.comps.page1!.layers.some((l) => l.caption)).toBe(true);
+  });
+});
+
+describe('motion templates', () => {
+  const panels = [{ index: 0 }, { index: 1, transition: 'scene' as const }, { index: 2, transition: 'action' as const }];
+
+  it('Guided read ignores transitions; Follow the rhythm uses them', () => {
+    const guided = planPage(panels, DEFAULT_MOTION);
+    expect(guided.shots.map((s) => [s.cut, s.push])).toEqual([[false, 0], [false, 0], [false, 0]]);
+    const rhythm = planPage(panels, { ...DEFAULT_MOTION, template: 'rhythm' });
+    expect(rhythm.shots[0]).toEqual(guided.shots[0]);
+    expect(rhythm.shots[1]!.cut).toBe(true);
+    expect(rhythm.shots[1]!.arrive).toBe(rhythm.shots[0]!.arrive + rhythm.shots[0]!.hold + 1);
+    expect(rhythm.shots[2]!.push).toBeGreaterThan(0);
+    expect(planPage(panels, { ...DEFAULT_MOTION, template: 'quiet' }).length).toBeGreaterThan(guided.length);
+  });
+
+  it('cuts jump, and no page eases out of its last hold', () => {
+    for (const template of ['guided', 'rhythm', 'quiet'] as const) {
+      const input = pages();
+      input[0]!.panels[1]!.transition = 'scene';
+      const project = motionProject('T', input, { width: W, height: H }, { ...DEFAULT_MOTION, template });
+      const camera = project.comps.main!.layers.find((l) => l.kind === 'camera')!;
+      const pos = camera.transform.position.keys!;
+      const zoom = camera.zoom!.keys!;
+      expect(pos.map((k) => k.f)).toEqual(zoom.map((k) => k.f));
+      expect(pos.every((k, i) => i === 0 || k.f > pos[i - 1]!.f)).toBe(true);
+      expect(zoom.map((k) => k.out.interp)).toEqual(pos.map((k) => k.out.interp));
+      // the key before page 2 starts must hold, or the camera drifts toward the next page
+      const next = project.comps.main!.layers.find((l) => l.comp === 'page2')!.start;
+      expect(zoom.filter((k) => k.f < next).at(-1)!.out.interp).toBe('hold');
+      if (template === 'rhythm') expect(zoom.some((k, i) => k.out.interp === 'hold' && k.f < next && zoom[i + 1]!.f === k.f + 1)).toBe(true);
+    }
+  });
+
+  it('has a 9:16 frame for phones', () => {
+    expect(frameSize({ width: 994, height: 1528 }, 'tall')).toEqual({ width: 994, height: 1766 });
   });
 });

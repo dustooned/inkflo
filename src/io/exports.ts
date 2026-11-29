@@ -166,6 +166,7 @@ export async function exportMotionComic(studio: Studio, opt: MotionOptions = DEF
           bbox: { x0: p.bbox.x0 * s, y0: p.bbox.y0 * s, x1: p.bbox.x1 * s, y1: p.bbox.y1 * s },
           art: { line: await store(line), fill: await store(fill) },
           ...(beat ? { beat: { desc: beat.desc, lines: beat.lines } } : {}),
+          ...(beat?.transition ? { transition: beat.transition } : {}),
         });
         await yieldToUi();
       }
