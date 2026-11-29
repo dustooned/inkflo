@@ -1,9 +1,27 @@
 # Build status
 
-Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-11-10.
+Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-11-29.
 
 Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-check is at
 `/selfcheck.html`. Checks: `npm test` (291 tests), `npx tsc --noEmit`, `npx vite build`.
+
+## Research: Clip Studio Paint document, tool and UI pass, 2026-11-29
+
+- Three new docs, no code: [research/csp-page-model.md](research/csp-page-model.md) (the `.clip`
+  container and the page/frame/layer model, read from two saved documents),
+  [research/csp-inking.md](research/csp-inking.md) (255 sub-tools, 406 parameter sets from the SQLite
+  tool database) and [research/csp-ui-and-palettes.md](research/csp-ui-and-palettes.md) (47 vs 37
+  palette kinds, the 22-item command bar, 868 commands).
+- [research/procreate-integration-matrix.md](research/procreate-integration-matrix.md) now carries a
+  Part II of CSP rows (`CSP-A1` … `CSP-I7`). Most rows confirmed existing parity; the additions that
+  survived are listed below.
+- Highest-confidence additions, all **S**, none needing a new subsystem: per-page print frame and
+  crop ditch (`geom/printkinds.ts`, `render/marks.ts`), gutter X/Y (`geom/carve.ts`), fill soak
+  (`engine/fill/fill.ts`), Focus command strip and two workspace presets
+  (`ui/chrome.ts`, `ui/prefs.ts`).
+- Method: chunk parser over `CSFCHUNK`, REA `inspect_sqlite_database` on the extracted document
+  database and on `EditImageTool.todb`; no app launch, so the enum meanings marked `inferred` in the
+  docs are still open. The artist's documents were read for schema and geometry only.
 
 ## UI refinement: shared dialog shell, 2026-11-18 (branch `ui-refine`, not merged, not pushed)
 

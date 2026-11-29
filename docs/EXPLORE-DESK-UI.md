@@ -76,7 +76,8 @@ moves, an 18 pt notification line under the bar, and auto-hide with a delay. Foc
 that grouping and those proportions, not merely "fewer buttons". Details, frames and the delta
 table: [research/procreate-interface.md](research/procreate-interface.md). The full component,
 metric and surface spec is [research/procreate-ui-style.md](research/procreate-ui-style.md), and the
-ordered build list is [research/procreate-integration-matrix.md](research/procreate-integration-matrix.md).
+ordered build list is [research/procreate-integration-matrix.md](research/procreate-integration-matrix.md)
+(its Part II carries the Clip Studio rows, including the command-bar and workspace-preset items).
 
 ### Tools per desk ("everything that step needs")
 

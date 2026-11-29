@@ -57,15 +57,22 @@ covers brushes).
 | **Ink closure**: how does fill decide a region is closed, and what do the "close gap" values do? | Fill a page with known gaps at each setting; record which leaks. | Fill + closure tools |
 | **Vector ink**: how is a vector stroke re-shaped and re-weighted after drawing? | Draw, then use the vector eraser / point edit; inspect what changes. | Vector ink pass |
 
-**Deliverable:** `docs/research/clip-studio-page-model.md` — page model, frame model, balloon
-model, tone model, export presets.
+**Deliverable:** page model, frame model, balloon model, tone model, export presets. Page, frame and
+balloon are written; tone and export presets remain open.
+
+**Written 2026-11-29:** [research/csp-page-model.md](research/csp-page-model.md) — the `.clip`
+container (`CSFCHUNK` → `CHNKSQLi` SQLite + `extrnlid` side chunks), the Project/Canvas/Layer model
+read from two saved documents, the per-page crop frame, and the four things worth adding (per-page
+print frame, crop ditch, merge ditch, mono page).
 
 **Local build, 2026-11-12:** the installed app is **CSP 5.0.4**. Its Windows package ships the
 tablet (Simple Mode) interface: a "Switch to tablet interface" preference, three Android workspaces
 as SQLite (`Illustration`, `Comic`, `By category`) with palette placements and shortcut maps, and
 the full Simple Mode string set. Written up in
 [research/csp-simple-mode.md](research/csp-simple-mode.md); useful for the Focus layout and for
-layout presets.
+layout presets. The palette and command surface is enumerated in
+[research/csp-ui-and-palettes.md](research/csp-ui-and-palettes.md) (47 vs 37 palette kinds, the
+22-item command bar, 868 commands).
 
 ### 2. Krita — `C:\Program Files\Krita (x64)` (GPL source available)
 
@@ -110,6 +117,11 @@ reference-layer fill with gap closing, vector eraser, and the frame-border/closu
 Contract and questions: [BRUSH-AND-INK.md](BRUSH-AND-INK.md) §8.
 
 **Deliverable:** `docs/research/csp-inking.md`.
+
+**Written 2026-11-29:** [research/csp-inking.md](research/csp-inking.md) — the sub-tool catalogue
+(255 nodes / 406 variants) and every parameter default, read from the SQLite tool database rather
+than the manual. Fills, frame divide, balloons and vector clean-up are compared with inkflo module
+by module; only five additions survive.
 
 ---
 

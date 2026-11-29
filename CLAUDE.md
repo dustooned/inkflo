@@ -22,8 +22,11 @@ docs/
   research/procreate-interface.md  the reference's chrome, panels and interface settings
   research/procreate-drawing-features.md  every drawing tool, brush and adjustment, with decisions
   research/procreate-ui-style.md   the control kit, metrics and surfaces, as a build spec
-  research/procreate-integration-matrix.md  feature → inkflo gap → decision → order of work
+  research/procreate-integration-matrix.md  feature → inkflo gap → decision → order of work; now also carries the CSP rows
   research/dreams-1.0.15-motion.md  what the Dreams package says about timeline and cues
+  research/csp-page-model.md       the .clip container and the page/frame/layer model, from saved documents
+  research/csp-inking.md           CSP's 255 sub-tools and 406 parameter sets, read from its tool database
+  research/csp-ui-and-palettes.md  the 47/37 palette kinds, the 22-item command bar, the 868 commands
   research/csp-simple-mode.md      the tablet/Simple Mode UI that CSP ships on Windows
   research/comics-craft-source-map.md  craft books → feature map (panel choices, transitions, composition)
   research/craft-taxonomy.json     our own enums: transitions, shots, word-image relations, checks
