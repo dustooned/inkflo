@@ -5,6 +5,79 @@ Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-
 Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-check is at
 `/selfcheck.html`. Checks: `npm test` (291 tests), `npx tsc --noEmit`, `npx vite build`.
 
+## Numeric increment controls and handoff check, 2026-11-29
+
+- Numeric fields in Perspective and Staging, the shared range sliders, and brush size/opacity now
+  have explicit keyboard-reachable minus/plus buttons with 44 px targets. Decimal increments keep
+  typed precision, clamp at bounds, disable at limits, and use the existing input/change callbacks.
+  Perspective distance steps are 0.1 in, plane coordinates 0.05, divisions 1, staging 1%; sliders
+  and brush controls retain their own step. Linked horizon Y readouts update together.
+- Browser checks verify immediate preview, decimal stepping, one-step staging undo, the actual next
+  stroke's brush width after a nudge, disabled boundary controls and the narrow touch layout.
+- Validation: 628 unit tests in 88 files, all 37 browser tests in 11 suites, typecheck and production
+  build passed. Inline brush values keep a horizontal layout and the context bar's height; a
+  regression check verifies switching to Liquify leaves the canvas in place and modes visible.
+- CODEX-HANDOFF.md was checked as a review, not executed. Print frame, scrub/HUD/layer-picker and
+  token consolidation remain separate unfinished tasks. Its old environment blocker no longer
+  describes this machine: Vite/Playwright and the build now run (the build uses the local temp path).
+  The print prompt's claim that TrimBox/BleedBox coordinates never move needs clarification: their
+  dimensions remain unchanged, but enlarging the outer margin shifts their PDF coordinates along
+  with the trim origin. The existing print exporter defines these boxes from margin + bleed.
+
+## Live perspective preview and direct adjustment, 2026-11-29
+
+- The perspective editor now renders the actual page through the shared renderer, with live
+  numeric inputs, construction controls, guide/artwork toggles and opacity. Desktop uses a sticky
+  preview beside the fields; narrow screens scroll settings independently beneath the preview.
+- Adjust perspective exposes draggable VP, horizon and plane-corner handles. Hand pans; wheel and
+  zoom buttons zoom around the pointer/centre. Fit page and Fit handles make distant VPs reachable.
+  Keep horizon level is optional. Preview navigation and Cancel do not modify the book.
+- Try assist draws an unsaved sample with the existing AssistLock engine. The dashed raw movement
+  and purple assisted line update when strength or VPs change; Clear trial removes the sample.
+- The Draw context bar has explicit Adjust perspective and Guides toggles. Adjustment blocks paint
+  gestures and commits each completed drag through one Studio command. Escape has priority over
+  dismissing hints/inspector while this interaction is active; other desks retain their behavior.
+- Checks: 625 unit tests in 87 files, the five live-preview browser cases and all six existing
+  review cases passed; typecheck and production build passed. Browser coverage includes real-art
+  preview, immediate input, Cancel isolation, Hand versus handle drags, horizon undo, trial strength,
+  and editing fields while the preview stays visible at 390 px. Physical Pencil/Safari remain open.
+- This continues the book-informed tools. The separate CSP tasks in CODEX-HANDOFF.md were not run.
+
+## Book informed review and drawing tools, 2026-11-29
+
+- **Comic review:** Book → Review, any desk's View → Comic review, or the Spread preview footer.
+  Original/grayscale/two/three values, adjustable threshold, squint blur, mirror, silent-dialogue
+  study, pinned comparison, page turns, print spreads, phone viewport, panel and dialogue stepping,
+  reading-path overlay, and chapter thumbnails (12 pages at a time). It uses the existing page
+  renderer and bounded preview canvases. Review settings are device preferences; the document and
+  ordinary exports stay unchanged.
+- **Perspective:** Draw → Rulers → Saved setups & construction. Named book presets, independent
+  page/panel overrides, one/two/three VPs including off-page coordinates, undo and file persistence.
+  A draggable four-corner plane derives equal divisions, a diagonal measuring point, projected
+  circles, and reference-height transfer on a shared ground plane with image-parallel verticals
+  (one/two-point only). The plane and the ruler's VPs are independently chosen; this is not camera
+  reconstruction. Guide geometry never becomes stored artwork or printed content.
+- **Staging:** select a panel in Layout, then Staging and acting: optional scene/acting notes,
+  screen direction, intentional crossing and panel-relative entry/exit markers. Notes and markers
+  travel with beats, like panel intent. Layout edits retain that existing reading-order ownership.
+- **RTL lettering:** the order checker now accepts the book's direction, used by Caption,
+  preflight and review. Script-linked rehearsal keeps continuation balloons with their root line.
+- **Validation:** full unit suite and production build passed; browser checks cover preview
+  isolation, persistence/reload, undo/redo, panel overrides, dialogue/panel concealment, staging and
+  a 390 px viewport. The broad browser run initially passed 27/28: its zoom test used an existing
+  broken text-matching helper. That helper now reads the Canvas view control by its accessible
+  label; both zoom tests and all six new browser tests passed on rerun. The final unit suite has
+  86 files / 621 tests. Screenshots are local under `.rea-work/feature-qa/`.
+- The build passed with `TEMP` and `TMP` set to `.rea-work/build-temp` to avoid this machine's
+  existing esbuild temporary-file access error. No package or build configuration change was needed.
+- **Not checked:** physical iPad/Pencil, Safari, and a long real production book. Perspective
+  coordinates scale with the page; panel ownership follows the saved anchor when cuts change.
+  Review paths represent declared/script order, not measured attention. There is no automatic
+  quality score, character recognition, emotion classifier or pose library.
+
+Source study: [book-feature-deep-dive-2026-11-29.md](research/book-feature-deep-dive-2026-11-29.md).
+Artist instructions are in the bundled manual under Comic review and Saved perspective.
+
 ## Research: Clip Studio Paint document, tool and UI pass, 2026-11-29
 
 - Three new docs, no code: [research/csp-page-model.md](research/csp-page-model.md) (the `.clip`

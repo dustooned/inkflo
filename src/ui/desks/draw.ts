@@ -47,6 +47,9 @@ import { layersPanel, type LayerScope, type LayerTarget, type LayerView } from '
 import { drawVectorStroke, renderVectorLayer } from '../../render/vector';
 import { applyPanelTransform, renderPage } from '../../render/page';
 import { assetBins } from '../assetbins';
+import { openPerspective, setupAt, commitSetupAt } from '../perspective';
+import { constructionLines, measuringPoint, type PerspectiveSetup } from '../../geom/perspective';
+import { drawPerspectiveGuides, movePerspectiveHandle, perspectiveHandles } from '../perspectiveguides';
 import { sideChoice } from '../binpanel';
 import { brushWidth, eraseStrokes, hitStroke, pointAt, removePoint, reshape, scaleWidth, simplify, smooth, type VectorErase } from '../../draw/vectoredit';
 
@@ -252,6 +255,18 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   let pickingColor = false;
   /** A ruler handle being dragged. */
   let dragHandle: ((p: Pt) => void) | null = null;
+  let rulerDraft: { setup: PerspectiveSetup; at: Pt } | null = null;
+  let perspectiveAdjust = false, perspectiveGuides = true;
+  let perspectiveAt = { x: page.widthIn / 2, y: page.heightIn / 2 };
+  let perspectiveDrag: { id: string; from: Pt; before: PerspectiveSetup } | null = null;
+  const adjustingSetup = (): PerspectiveSetup => rulerDraft?.setup ?? setupAt(ctx, perspectiveAt) ?? { ruler: { ...structuredClone(ink.ruler), kind: 'perspective' } };
+  function togglePerspectiveAdjust(): void {
+    perspectiveAdjust = !perspectiveAdjust;
+    if (perspectiveAdjust) { perspectiveGuides = true; perspectiveAt = hover && panelAt(ctx.panels(), hover) ? { ...hover } : { x: page.widthIn / 2, y: page.heightIn / 2 }; shapeEditor.clear(); }
+    else { perspectiveDrag = null; rulerDraft = null; }
+    ctx.hint(perspectiveAdjust ? 'Adjust perspective: drag numbered points, H for horizon, or C for plane corners. Empty space will not draw. Escape returns to drawing.' : 'Drawing mode', { timeout: 5000 });
+    ctx.chrome(); ctx.request();
+  }
   /** Speed lines: the drag that sets their angle. */
   let lineDrag: { from: Pt; to: Pt } | null = null;
   let hover: Pt | null = null;
@@ -674,7 +689,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       walker: new DabWalker(record.brush, seed),
       smoother: erase ? new Smoother(0, false) : new Smoother(stabilizeOf(tool as LinePass), b.pulledString, ctx.scale() / dpi, { stabilize: b.stabilize, motion: b.motionFilter, expression: b.expression }),
       assist: new AssistLock<StrokePoint>(
-        snap ? { ...ink.ruler, kind: 'parallel', angle: snap.angle } : erase ? { ...ink.ruler, kind: 'off' } : rulerInPx(),
+        snap ? { ...ink.ruler, kind: 'parallel', angle: snap.angle } : erase ? { ...ink.ruler, kind: 'off' } : rulerInPx(p),
         { x: p.x * dpi, y: p.y * dpi },
         0.06 * dpi,
       ),
@@ -691,8 +706,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   }
 
   /** The ruler in canvas pixels (the stroke's units). */
-  function rulerInPx(): Ruler {
-    const r = ink.ruler;
+  function rulerInPx(p: Pt): Ruler {
+    const r = setupAt(ctx, p)?.ruler ?? ink.ruler;
     return { ...r, center: { x: r.center.x * dpi, y: r.center.y * dpi }, vps: r.vps.map((v) => ({ x: v.x * dpi, y: v.y * dpi })) };
   }
 
@@ -1345,9 +1360,12 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
 
   /** Ruler handles (page inches) and how to move them. */
   function handles(): { at: Pt; move: (p: Pt) => void }[] {
-    const r = ink.ruler;
+    const at = hover ?? { x: page.widthIn / 2, y: page.heightIn / 2 };
+    const saved = rulerDraft?.setup ?? setupAt(ctx, at);
+    const r = saved?.ruler ?? ink.ruler;
+    const moved = () => { if (saved) rulerDraft ??= { setup: saved, at }; };
     if (r.kind === 'radial') return [{ at: r.center, move: (p) => (r.center = p) }];
-    if (r.kind === 'perspective') return r.vps.map((v, i) => ({ at: v, move: (p: Pt) => (r.vps[i] = p) }));
+    if (r.kind === 'perspective') return r.vps.map((v, i) => ({ at: v, move: (p: Pt) => { r.vps[i] = p; moved(); } }));
     return [];
   }
 
@@ -1356,6 +1374,9 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       const r = ink.ruler;
       const kids: HTMLElement[] = [
         h('h4', {}, 'Ruler'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { closePopover(); openPerspective(ctx, ink.ruler); } }, 'Saved setups & construction…'),
+        h('button', { class: 'btn', type: 'button', 'aria-pressed': String(perspectiveAdjust), onclick: () => { closePopover(); togglePerspectiveAdjust(); } }, 'Adjust perspective on page'),
+        ...(page.perspective || page.perspectivePanels?.length ? [h('p', { class: 'note' }, 'Saved page/panel setups override this device ruler. Edit or clear them in Saved setups.')] : []),
         seg<RulerKind>(RULERS, r.kind, (v) => { r.kind = v; ctx.hint(v === 'off' ? 'Drawing assist off' : 'Drawing assist · ' + RULERS.find((x) => x.id === v)!.label, { timeout: 2200 }); saveInk(); rebuildMenu(); ctx.request(); anchor.textContent = `📐 ${RULERS.find((x) => x.id === v)!.label}`; }, 'Ruler'),
       ];
       if (r.kind === 'parallel') kids.push(slider('Angle', -90, 90, 1, r.angle, (v) => `${v}°`, (v) => { r.angle = v; ctx.request(); }, () => saveInk()));
@@ -1388,12 +1409,17 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
 
   /** Faint guides for the active ruler, and its handles. */
   function drawRuler(g: CanvasRenderingContext2D, s: number): void {
-    const r = ink.ruler;
+    if (!perspectiveGuides) return;
+    if (perspectiveAdjust) { drawPerspectiveGuides(g, adjustingSetup(), page.widthIn, page.heightIn, s, { handles: true }); return; }
+    const setup = rulerDraft?.setup ?? setupAt(ctx, hover ?? { x: page.widthIn / 2, y: page.heightIn / 2 });
+    const r = setup?.ruler ?? ink.ruler;
     if (r.kind === 'off' || r.kind === 'straight' || !brushTool()) return;
+    if (r.kind === 'perspective') { drawPerspectiveGuides(g, setup ?? { ruler: r }, page.widthIn, page.heightIn, s); return; }
     g.save();
     g.strokeStyle = 'rgba(200,85,61,.35)';
     g.lineWidth = 1;
     g.beginPath();
+    if (setup) for (const line of constructionLines(setup)) line.forEach((p, i) => i ? g.lineTo(p.x * s, p.y * s) : g.moveTo(p.x * s, p.y * s));
     const ray = (o: Pt, a: number) => {
       g.moveTo(o.x * s, o.y * s);
       g.lineTo((o.x + Math.cos(a) * 40) * s, (o.y + Math.sin(a) * 40) * s);
@@ -1405,13 +1431,23 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     } else if (r.kind === 'radial') {
       for (let k = 0; k < 36; k++) ray(r.center, (k / 36) * Math.PI * 2);
     } else {
-      for (const v of r.vps) for (let k = 0; k < 48; k++) ray(v, (k / 48) * Math.PI * 2);
+      // Aim through the trim perimeter so even very distant vanishing points have visible guides.
+      for (const v of r.vps) for (let k = 0; k <= 12; k++) {
+        const t = k / 12;
+        for (const p of [{ x: t * page.widthIn, y: 0 }, { x: t * page.widthIn, y: page.heightIn }, { x: 0, y: t * page.heightIn }, { x: page.widthIn, y: t * page.heightIn }]) {
+          g.moveTo(v.x * s, v.y * s); g.lineTo((p.x + (p.x - v.x) * .05) * s, (p.y + (p.y - v.y) * .05) * s);
+        }
+      }
       if (r.vps.length > 1) {
         g.moveTo(r.vps[0]!.x * s, r.vps[0]!.y * s);
         g.lineTo(r.vps[1]!.x * s, r.vps[1]!.y * s);
       }
     }
     g.stroke();
+    if (setup?.measure && setup.plane) {
+      const at = measuringPoint(setup.plane);
+      if (at) { g.fillStyle = '#317d9b'; g.beginPath(); g.arc(at.x * s, at.y * s, 5, 0, Math.PI * 2); g.fill(); g.font = '12px sans-serif'; g.fillText('D', at.x * s + 8, at.y * s); }
+    }
     for (const hd of handles()) {
       g.fillStyle = 'rgba(255,255,255,.9)';
       g.strokeStyle = '#C8553D';
@@ -1926,7 +1962,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       { id: 'mark', label: 'Artist mark', glyph: '✍', group: 'image' },
     ],
     tool: 'ink',
-    cursor: () => (pickingColor ? 'cross' : mode.tool === 'select' ? 'default' : mode.tool === 'image' || shapeEditor.active() ? 'move' : ['fill', 'tone', 'lines', 'vedit', 'selection', 'pixels'].includes(mode.tool) ? 'cross' : 'brush'),
+    cursor: () => (perspectiveAdjust ? 'cross' : pickingColor ? 'cross' : mode.tool === 'select' ? 'default' : mode.tool === 'image' || shapeEditor.active() ? 'move' : ['fill', 'tone', 'lines', 'vedit', 'selection', 'pixels'].includes(mode.tool) ? 'cross' : 'brush'),
     ctx(bar) {
       if (vbrush && !widthEditing()) cancelVector();
       if (mode.tool !== 'pixels' && mode.tool !== 'select') pixels.clear();
@@ -1936,6 +1972,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       if (!pixelBrush()) smudge.clear();
       refreshShapeActions();
       const bt = brushTool();
+      if (!bt) { perspectiveAdjust = false; perspectiveDrag = null; rulerDraft = null; }
       const hasInkColor = bt !== null && currentBrush(bt).pass === 'ink';
       if (!hasInkColor && mode.tool !== 'fill') pickingColor = false;
       if (bt) {
@@ -1985,7 +2022,9 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
           ), 'below', 'G-pen pressure');
           bar.append(pressure);
         }
-        bar.append(stroke, rb);
+        bar.append(stroke, rb,
+          h('button', { class: 'btn', type: 'button', 'aria-pressed': String(perspectiveAdjust), onclick: togglePerspectiveAdjust }, 'Adjust perspective'),
+          h('button', { class: 'btn', type: 'button', 'aria-label': 'Show perspective guides', 'aria-pressed': String(perspectiveGuides), onclick: () => { perspectiveGuides = !perspectiveGuides; if (!perspectiveGuides) { perspectiveAdjust = false; perspectiveDrag = null; rulerDraft = null; } ctx.chrome(); ctx.request(); } }, 'Guides'));
       }
       if (mode.tool === 'lines') {
         const v = variantOf(mode, 'lines');
@@ -2201,6 +2240,12 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       ];
     },
     down(p, e) {
+      if (perspectiveAdjust && brushTool()) {
+        const before = structuredClone(adjustingSetup());
+        const hit = perspectiveHandles(before, page.widthIn).find((h) => Math.hypot(h.at.x - p.x, h.at.y - p.y) < (e.pointerType === 'touch' ? 24 : 16) / ctx.scale());
+        if (hit) { perspectiveDrag = { id: hit.id, from: p, before }; rulerDraft = { setup: before, at: perspectiveAt }; }
+        return;
+      }
       if (shapeEditor.active()) { shapeEditor.down(p, e); return; }
       if (!shapeActions.hidden) { shapeEditor.clear(); refreshShapeActions(); }
       if (pickingColor) {
@@ -2244,7 +2289,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         vectorDown(p, e.shiftKey);
         return;
       }
-      if (brushTool()) {
+      if (brushTool() && perspectiveGuides && (setupAt(ctx, p)?.ruler ?? ink.ruler).kind !== 'perspective') {
         const reach = 12 / ctx.scale();
         const hit = handles().find((x) => Math.hypot(x.at.x - p.x, x.at.y - p.y) < reach);
         if (hit) {
@@ -2256,6 +2301,10 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     },
     move(p, e) {
       hover = p;
+      if (perspectiveAdjust && brushTool()) {
+        if (perspectiveDrag) rulerDraft = { setup: movePerspectiveHandle(perspectiveDrag.before, perspectiveDrag.id, perspectiveDrag.from, p), at: perspectiveAt };
+        ctx.request(); return;
+      }
       if (shapeEditor.active()) { shapeEditor.move(p, e); return; }
       if (mode.tool === 'image') { images.move(p); return; }
       if (mode.tool === 'mark') { marks.move(p); return; }
@@ -2287,6 +2336,11 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       else addPoint(sample(p, e));
     },
     up(p, e) {
+      if (perspectiveAdjust && brushTool()) {
+        const changed = perspectiveDrag && rulerDraft && JSON.stringify(perspectiveDrag.before) !== JSON.stringify(rulerDraft.setup);
+        if (changed && e.type !== 'pointercancel') commitSetupAt(ctx, perspectiveAt, rulerDraft!.setup);
+        perspectiveDrag = null; rulerDraft = null; ctx.request(); return;
+      }
       if (shapeEditor.active()) { shapeEditor.up(p, e); return; }
       if (mode.tool === 'image') { if (e.type !== 'pointercancel') images.move(p); images.end(e.type === 'pointercancel'); return; }
       if (mode.tool === 'mark') { if (e.type !== 'pointercancel') marks.move(p); marks.up(e.type === 'pointercancel'); return; }
@@ -2308,6 +2362,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       }
       if (dragHandle) {
         dragHandle = null;
+        if (rulerDraft && e.type !== 'pointercancel') commitSetupAt(ctx, rulerDraft.at, rulerDraft.setup);
+        rulerDraft = null;
         saveInk();
         return;
       }
@@ -2354,6 +2410,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       if (using('pixels')) { pixels.overlay(g, s); return; }
       if (mode.tool === 'tone') { tone.overlay(g, s); return; }
       drawRuler(g, s);
+      if (perspectiveAdjust && brushTool()) return;
       const sym = ink.symmetry;
       if (sym && sym !== 'off' && mode.tool !== 'vpen' && sizeTool()) {
         const w = page.widthIn * s, h = page.heightIn * s;
@@ -2399,6 +2456,10 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       g.arc(hover.x * s, hover.y * s, r, 0, Math.PI * 2);
       g.stroke();
       g.restore();
+    },
+    cancelInteraction() {
+      if (!perspectiveAdjust) return false;
+      perspectiveDrag = null; rulerDraft = null; perspectiveAdjust = false; ctx.chrome(); ctx.request(); return true;
     },
     key(e) {
       const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number] | undefined>)[e.key];

@@ -93,6 +93,29 @@ input, textarea, select { font: inherit; color: inherit; }
 .mini { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text-soft); white-space: nowrap; }
 .mini input[type=range] { width: 92px; accent-color: var(--accent); }
 .mini input[type=checkbox] { accent-color: var(--accent); }
+.number-stepper { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap); align-items: center; gap: 2px; min-width: 0; }
+.number-stepper > input { width: 100%; min-width: 0; box-sizing: border-box; }
+.number-stepper .step-button { width: var(--tap); height: var(--tap); min-width: var(--tap); padding: 0; justify-content: center; font-size: var(--fs-lg); }
+.number-stepper .step-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.number-stepper input[type=number] { appearance: textfield; }
+.number-stepper input[type=number]::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.range-stepper { display: inline-grid; grid-template-columns: var(--tap) minmax(50px, 92px) var(--tap); flex-shrink: 0; }
+.canvas-view-options .mini:has(.number-stepper) { display: flex; flex-wrap: wrap; }
+.mini .range-stepper input[type=range] { width: 100%; min-width: 0; margin: 0; }
+.brush-number-stepper { grid-template-columns: minmax(0, 1fr); justify-items: center; max-width: 64px; }
+.brush-number-stepper > input { grid-row: 2; }
+.brush-number-stepper > .step-button:first-child { grid-row: 3; }
+.brush-number-stepper > .step-button:last-child { grid-row: 1; }
+/* Context bars keep their height when a tool exposes brush values inline. */
+.ctx:has(.number-stepper) { padding-block: 0; }
+.screen:not(.focus):not(.simple) > .ctx:has(.number-stepper) { padding-block: 0; }
+.ctx .brush-control { display: flex; align-items: center; gap: 4px; }
+.ctx .brush-control input[type=range] { writing-mode: horizontal-tb; direction: ltr; width: 50px; height: var(--tap); }
+.ctx .brush-number-stepper { grid-template-columns: var(--tap) minmax(36px, 40px) var(--tap); max-width: none; }
+.ctx .brush-value input { width: 100%; min-width: 0; }
+.ctx .brush-number-stepper > input { grid-row: 1; grid-column: 2; }
+.ctx .brush-number-stepper > .step-button:first-child { grid-row: 1; grid-column: 1; }
+.ctx .brush-number-stepper > .step-button:last-child { grid-row: 1; grid-column: 3; }
 .mini b { font: 600 var(--fs-xs)/1 var(--mono); color: var(--text); min-width: 28px; }
 .mini input[type=color] { width: 28px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-2); background: none; }
 .seg { display: flex; border: 1px solid var(--line); border-radius: var(--r-3); overflow: hidden; background: var(--btn); }
@@ -307,6 +330,47 @@ dialog.exportcenter { width: min(720px, calc(100vw - 32px)); }
 .warnline { margin: 0; padding: 8px 10px; border-radius: var(--r-3); background: var(--btn); border-left: 3px solid #D08A1E; font-size: var(--fs-sm); }
 h4.label { margin: 0 0 6px; font: 650 var(--fs-xs)/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--text-faint); }
 .spread-dialog { width: min(94vw, 1040px); max-height: 95dvh; }
+.review-dialog { width: min(96vw, 1180px); max-height: 95dvh; }
+.review-dialog > .content { overflow: auto; }
+.review-controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
+.review-controls .field { max-width: 200px; }
+.review-controls .mini { flex-wrap: wrap; }
+.review-viewport { overflow: auto; max-height: 60dvh; min-height: 120px; padding: 12px; background: var(--surface); }
+.review-pages { display: flex; justify-content: center; align-items: start; gap: 12px; }
+.review-pages figure { margin: 0; min-width: 0; flex: 1 1 0; max-width: 600px; }
+.review-pages canvas { display: block; width: auto; max-width: 100%; height: auto; max-height: min(40dvh, 360px); margin-inline: auto; object-fit: contain; background: white; box-shadow: 0 2px 12px #0003; }
+.review-pages figcaption { text-align: center; padding: 6px; font-size: var(--fs-sm); }
+.review-contact { flex-wrap: wrap; }
+.review-contact figure { flex: 0 1 calc(25% - 12px); }
+.review-phone { display: block; width: min(380px, 100%); height: 560px; max-height: 54dvh; overflow: auto; margin: auto; border: 2px solid var(--line); }
+.review-phone figure { width: 100%; max-width: none; }
+.review-phone canvas { width: 100%; max-height: none; }
+.review-caption { max-width: 90ch; }
+.perspective-dialog { width: min(96vw, 1240px); max-height: 94dvh; }
+.perspective-dialog > .content { overflow: auto; }
+.perspective-dialog .row { flex-wrap: wrap; }
+.perspective-dialog input[type=number] { width: 110px; max-width: 100%; }
+.perspective-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.perspective-pair input[type=number] { width: 100%; }
+.perspective-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 20px; align-items: start; }
+.perspective-live { position: sticky; top: 0; min-width: 0; background: var(--surface); }
+.perspective-preview-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.perspective-settings { min-width: 0; }
+.perspective-diagram { display: block; width: auto; max-width: 100%; max-height: calc(88dvh - 340px); height: auto; margin-inline: auto; touch-action: none; background: var(--surface); border: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .perspective-dialog > .content { overflow: hidden; }
+  .perspective-workspace { display: flex; flex-direction: column; height: calc(94dvh - 190px); gap: 8px; }
+  .perspective-live { position: static; flex: none; width: 100%; }
+  .perspective-live > p.note { display: none; }
+  .perspective-settings { overflow: auto; flex: 1; min-height: 80px; width: 100%; padding-bottom: 8px; }
+  .perspective-diagram { max-height: 24dvh; width: auto; margin-inline: auto; }
+  .perspective-preview-tools { gap: 5px; }
+}
+@media (max-width: 600px) {
+  .review-contact figure { flex-basis: calc(50% - 12px); }
+  .review-controls { gap: 8px; }
+  .review-controls .field { max-width: 155px; }
+}
 .spread-dialog > .content { overflow: auto; }
 .spread-dialog > footer { flex-wrap: wrap; }
 .spread-view { display: grid; justify-items: center; gap: 10px; }

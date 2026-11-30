@@ -6,6 +6,7 @@ import { DEFAULT_SCROLL_GAP, SCROLL_WIDTH } from '../io/scroll';
 import { drawComposition } from './composition';
 import { h } from './dom';
 import { prefs } from './prefs';
+import { openReview } from './review';
 
 export function spreadButton(studio: Studio, page: Page | undefined, stage: Stage, go: (hash: string) => void, compact = false): HTMLButtonElement {
   const vertical = studio.book && printOf(studio.book).binding === 'web';
@@ -33,7 +34,7 @@ function openSpread(studio: Studio, page: Page | undefined, stage: Stage, go: (h
   const d = h('dialog', { class: 'spread-dialog', 'aria-label': 'Spread preview' },
     h('header', {}, heading),
     h('div', { class: 'content' }, viewport),
-    h('footer', {}, view, back, next, h('label', { class: 'mini' }, guide, 'Show composition guides'), status,
+    h('footer', {}, h('button', { class: 'btn', type: 'button', onclick: () => { d.close(); openReview(studio, active, stage, go); } }, 'Comic review'), view, back, next, h('label', { class: 'mini' }, guide, 'Show composition guides'), status,
       h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, 'Close')));
   function turn(delta: number): void {
     const to = index + delta;

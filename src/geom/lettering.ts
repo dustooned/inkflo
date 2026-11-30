@@ -406,13 +406,13 @@ const rowOf = (yIn: number) => Math.round(yIn / 0.35);
  * and left to right. A letter read before a line that comes earlier in the script is flagged,
  * as is a letter whose script line belongs to a different panel than the one it sits in.
  */
-export function readingOrderIssues(page: Page, panels: Panel[]): OrderIssue[] {
+export function readingOrderIssues(page: Page, panels: Panel[], rtl = false): OrderIssue[] {
   const issues: OrderIssue[] = [];
   const beatIndex = new Map(page.beats.map((b, i) => [b.id, i]));
   const placed = page.balloons
     .filter((b) => b.src && beatIndex.has(b.src.beat))
     .map((b) => ({ b, c: centreIn(b), panel: panelAt(panels, centreIn(b)) }))
-    .sort((a, b) => (a.panel?.index ?? 99) - (b.panel?.index ?? 99) || rowOf(a.c.y) - rowOf(b.c.y) || a.c.x - b.c.x);
+    .sort((a, b) => (a.panel?.index ?? 99) - (b.panel?.index ?? 99) || rowOf(a.c.y) - rowOf(b.c.y) || (a.c.x - b.c.x) * (rtl ? -1 : 1));
   let prev: { panel: number; beat: number; line: number } | null = null;
   for (const { b, panel } of placed) {
     const beat = beatIndex.get(b.src!.beat)!;

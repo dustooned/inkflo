@@ -9,6 +9,7 @@ import { anchorCanvasView, bearing, canvasGeometry, clampZoom, HOME_VIEW, MAX_ZO
 import { drawBackdrop } from './backdrop';
 import { drawComposition } from './composition';
 import { spreadButton } from './spread';
+import { openReview } from './review';
 import { openExport } from './exportdialog';
 import { glyphEl, icon, iconFor } from './icons';
 import { openManual } from './manual';
@@ -81,6 +82,8 @@ export type MenuItem = { label: string; run: () => void; disabled?: boolean; che
 const LASSO_SHAPES = new Set(['Rectangle', 'Ellipse', 'Freehand', 'Polygon', 'Magnetic']);
 
 export interface DeskMode {
+  /** Cancel an active canvas adjustment before Escape dismisses hints or the inspector. */
+  cancelInteraction?(): boolean;
   id: Stage;
   tools: Tool[];
   tool: string;
@@ -982,6 +985,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     const item = (label: string, run: () => void, keyId?: string) => h('button', { class: 'item', type: 'button', role: 'menuitem', onclick: () => { close(); run(); } }, label, keyId ? keyCap(keyId) : null);
     const close = popover(viewMenu, h('div', { class: 'chrome-menu', role: 'menu', 'aria-label': 'View' },
       item(headerSpread.getAttribute('aria-label') ?? 'Spread preview', () => headerSpread.click()),
+      item('Comic review', () => openReview(studio, page, stage, go)),
       item('Display settings…', () => displayMenu(viewMenu, { layout: true, composition, shell: true })),
       item('Focus layout', () => toggleLayout(), 'key.layout'),
       ...(headerSimple ? [item(prefs().layout === 'simple' ? 'Studio layout' : 'Simple layout', () => headerSimple.click())] : []),
@@ -992,6 +996,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   const primary = stage === 'layout' ? [...deskActions, exportAction, display, inspect] : [...deskActions, display, inspect, exportAction];
   const moreButton = () => actions.querySelector<HTMLButtonElement>('[aria-label="More document actions"]')!;
   const actions = chromeActions([
+    { label: 'Comic review', glyph: '◫', run: () => openReview(studio, page, stage, go) },
     ...primary,
     ...(drawingExport ? [drawingAction] : []),
     { label: 'Previous page', disabled: () => idx === 0, run: () => go(pageHash(idx - 1)) },
@@ -1106,6 +1111,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       else studio.undo();
       return;
     }
+    if (e.key === 'Escape' && !typing && mode.cancelInteraction?.()) { message.clearHint(); e.preventDefault(); return; }
     if (e.key === 'Escape' && message.clearHint()) { e.preventDefault(); return; }
     if (e.key === 'Escape' && screen.classList.contains('insp-open')) {
       toggleInspector();
