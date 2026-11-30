@@ -1,9 +1,14 @@
-import type { Cut, CutMode, PageLayout, Pt } from '../../doc/model';
-import { K, canEvenOut, cornerOverrides, derivePanels, evenOut, gutterPaths, layoutOf, mapPanelPoint, nearestCut, newCutId, panelAt, panelStack, planKnifeCut, pointInPoly, type Panel } from '../../geom/carve';
+import { prefs } from '../prefs';
+import { panelCraftSection } from '../panelcraft';
+import { stagingSection } from '../staging';
+import { newId, type Beat, type Cut,type CutMode, type PageLayout, type Pt } from '../../doc/model';
+import { rhythmSection } from '../rhythm';
+import { canEvenOut, cornerOverrides, derivePanels, evenOut, gutterPaths, layoutOf, mapPanelPoint, nearestCut, newCutId, panelAt, panelStack, planKnifeCut, pointInPoly, type Panel } from '../../geom/carve';
 import { invert } from '../../engine/core/selxform';
 import { anchorFor } from '../../geom/groups';
 import { movePanelCuts, sameGutterTopology } from '../../geom/paneltransform';
 import { inGutter } from '../../geom/gutters';
+import { panelHandles } from '../../geom/gutterhandles';
 import { panelPath } from '../../render/page';
 import { variantOf, type DeskCtx, type DeskMode } from '../desk';
 import { h, seg, slider, toast } from '../dom';
@@ -17,10 +22,11 @@ import { beatsFollowing, layoutWithOrder, orderPoints } from '../../geom/reading
 import { sideChoice } from '../binpanel';
 import { resample, pathLength } from '../../engine/core/quickshape';
 import { adjustCut, CUT_SHAPE_LABEL, recognizeCut, type CutShape } from '../../geom/cutshape';
+import { icon, ICON_BY_LABEL } from '../icons';
 import { snapCutEnd } from '../../geom/cutangle';
 import { drawCutAngle } from '../cutangleoverlay';
 import { panelPlacement } from '../panelplacement';
-import { describeTransform, formatLayoutCode, LAYOUT_LEGEND, parseLayoutCode, transformMatrix } from '../../geom/layoutcode';
+import { describeTransform, formatLayoutCode, isHandDrawn, LAYOUT_LEGEND, parseLayoutCode, smoothDrawnCuts, transformMatrix } from '../../geom/layoutcode';
 import { pageData } from '../../geom/pagedata';
 import { codeEditor, jsonButtons } from '../codeeditor';
 
@@ -57,6 +63,12 @@ function panelNumberAt(panel: Panel, page: DeskCtx['page'], scale: number): Pt |
 
 
 /** Layout: carve panels with a knife; drag a panel's edge to move the cut under it. */
+/** Smoothing as the slider shows it: the page's own, or the closest match to the older passes. */
+const smoothOf = (L: { curve: number; smooth?: number }) => L.smooth ?? (L.curve <= 0 ? 0 : L.curve === 1 ? 0.5 : 1);
+
+/** The icon for each shape a held cut can settle into. */
+const CUT_SHAPE_ICON = { line: ICON_BY_LABEL['Straight line']!, arc: ICON_BY_LABEL.Arc!, polyline: ICON_BY_LABEL['Zig-zag']!, smooth: ICON_BY_LABEL['Smooth curve']! } as const;
+
 export function layoutDesk(ctx: DeskCtx): DeskMode {
   const { studio, book, page } = ctx;
   let showGrid = true;
@@ -73,6 +85,8 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
   let sel: number | null = null;
   const placement = panelPlacement(ctx, () => sel, (index) => { sel = index; });
   let hoverCut: CutMove | null = null;
+  /** What the Select tool's current press went to. */
+  let routed: 'place' | 'resize' | null = null;
   let drag: { moves: CutMove[]; start: Pt; before: Cut[]; count: number; blocked: boolean; whole: boolean } | null = null;
   let preview: ReturnType<NonNullable<DeskMode['layoutPreview']>>;
   let curveId: string | undefined;
@@ -101,25 +115,8 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
   function handles(): Handle[] {
     const selectedPanel = selected();
     if (!selectedPanel) return [];
-    const p = selectedPanel.source ?? selectedPanel;
-    const { x0, x1, y0, y1 } = p.bbox;
-    const mx = (x0 + x1) / 2;
-    const my = (y0 + y1) / 2;
-    const sides: { side: Side; at: Pt; axis: 'x' | 'y' }[] = [
-      { side: 'w', at: { x: x0, y: my }, axis: 'x' },
-      { side: 'e', at: { x: x1, y: my }, axis: 'x' },
-      { side: 'n', at: { x: mx, y: y0 }, axis: 'y' },
-      { side: 's', at: { x: mx, y: y1 }, axis: 'y' },
-    ];
-    const out: Handle[] = [];
-    const gutter = layoutOf(page).gutter;
-    for (const s of sides) {
-      const c = nearestCut(displayPage(), s.at);
-      if (!c) continue;
-      const aligned = s.axis === 'x' ? Math.abs(c.n.x) > 0.55 : Math.abs(c.n.y) > 0.55;
-      if (aligned && c.d <= gutter / 2 + 18 / K) out.push({ ...s, at: c.at, cut: c.cut });
-    }
-    return out;
+    // on the edges the panel really shares, so angled, curved and zig-zag panels get handles too
+    return panelHandles(displayPage(), selectedPanel.source ?? selectedPanel);
   }
 
   const handleAt = (p: Pt, r: number): Handle | null => {
@@ -148,7 +145,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       held = { cut, grab: trail.at(-1)! };
       heldStraight = cut.kind === 'line';
       trail = cut.pts.map((q) => ({ ...q }));
-      ctx.hint(CUT_SHAPE_LABEL[cut.kind] + ' · keep holding and drag to adjust');
+      ctx.hint(CUT_SHAPE_LABEL[cut.kind] + ' · keep holding and drag to adjust', { control: h('span', { class: 'hint-icon' }, icon(CUT_SHAPE_ICON[cut.kind], 18)) });
       ctx.request();
     }, 550);
   }
@@ -163,8 +160,17 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
     preview = undefined;
   }
 
+  /** One undo step: every hand-drawn cut loses its wobble. */
+  function smoothCuts(): void {
+    const next = smoothDrawnCuts(page, ctx.scale());
+    if (JSON.stringify(next) === JSON.stringify(page.cuts)) { ctx.hint('These cuts are already smooth.', { timeout: 2500 }); return; }
+    studio.editPage(page, 'Smooth cuts', ['cuts'], (p) => { p.cuts = smoothDrawnCuts(p, ctx.scale()); });
+    ctx.chrome();
+    ctx.request();
+  }
+
   // ---- Layout as code (in the sidebar, applied live to the canvas)
-  let codeOpen = (() => { try { return localStorage.getItem('inkflo:layout-code') === '1'; } catch { return false; } })();
+  let codeOpen = (() => { try { return localStorage.getItem('inkflo:layout-code') === '1' && !prefs().classroom; } catch { return false; } })();
   let codeBefore: { cuts: Cut[]; layout: PageLayout | undefined } | null = null;
   let lastWritten = '';
   const livePanels = h('ol', { class: 'script-code-live', 'aria-label': 'Panels as read so far' });
@@ -210,11 +216,12 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
     return h('div', { class: 'layout-code' },
       h('div', { class: 'insp-head' }, h('div', { class: 'kick' }, 'Layout'), h('div', { class: 'ins-title' }, 'Layout as code')),
       h('div', { class: 'sec stack' }, layoutCode.editor, layoutCode.problems,
-        h('p', { class: 'note', style: 'margin:0' }, 'Inches from the top-left of the page. The page updates when every line reads, and each pause is one undo step. Draw on the canvas any time and the code follows.')),
+        h('p', { class: 'note flush' }, 'Inches from the top-left of the page. The page updates when every line reads, and each pause is one undo step. Draw on the canvas any time and the code follows.')),
       h('div', { class: 'sec' }, h('h4', {}, 'Panels'), livePanels),
       h('details', { class: 'sec' }, h('summary', {}, 'Legend'),
         h('dl', { class: 'code-legend' }, LAYOUT_LEGEND.flatMap((l) => [h('dt', {}, h('code', {}, l.code)), h('dd', {}, l.means)]))),
-      h('div', { class: 'sec' }, jsonButtons(`${book.title} page ${book.pages.indexOf(page) + 1}`, () => pageData(book, page))));
+      h('details', { class: 'sec' }, h('summary', {}, 'For developers: page data (JSON)'),
+        jsonButtons(`${book.title} page ${book.pages.indexOf(page) + 1}`, () => pageData(book, page))));
   }
   function setCodeOpen(on: boolean): void {
     codeOpen = on;
@@ -383,6 +390,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
     id: 'layout',
     actions: [
       { label: 'Page templates', glyph: '▦', run: templates },
+      { label: 'Smooth cuts', glyph: '〜', disabled: () => !page.cuts.some((c) => isHandDrawn(c, page)), run: smoothCuts },
       { label: 'Even out', glyph: '⇔', disabled: () => !canEvenOut(page), run: () => studio.editPage(page, 'Even out', ['cuts'], (p) => (p.cuts = evenOut(p))) },
       { label: 'Uncut', glyph: '⌫', run: () => { mode.tool = 'erase'; ctx.chrome(); ctx.request(); } },
     ],
@@ -393,6 +401,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       ] },
       { id: 'erase', label: 'Uncut', glyph: '⌫', key: 'e', group: 'cut' },
       { id: 'resize', label: 'Resize gutters', glyph: '⇔', key: 'r', group: 'edit' },
+      { id: 'select', label: 'Select', glyph: '↖', key: 'q', group: 'edit' },
       { id: 'place', label: 'Transform panel', glyph: '↗', key: 'v', group: 'edit' },
       { id: 'curve', label: 'Curve edges', glyph: '⌒', key: 'b', group: 'edit' },
       { id: 'order', label: 'Reading order', glyph: '①', key: 'o', group: 'edit' },
@@ -402,6 +411,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       if (mode.tool === 'knife') return 'cross';
       if (mode.tool === 'curve') return 'cross';
       if (mode.tool === 'place') return 'move';
+      if (mode.tool === 'select') { const edge = drag?.moves[0] ?? hoverCut; return !edge ? 'default' : edge.axis === 'x' ? 'ew-resize' : 'ns-resize'; }
       if (mode.tool === 'order') return 'pointer';
       if (mode.tool !== 'resize') return '';
       const edge = drag?.moves[0] ?? hoverCut;
@@ -409,9 +419,10 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
     },
     ctx(bar) {
       if (mode.tool !== 'order' && taps.length) taps = [];
-      bar.append(h('button', { class: 'btn document-option', type: 'button', 'aria-pressed': String(codeOpen), title: 'Edit the layout as numbers and code in the sidebar', onclick: () => setCodeOpen(!codeOpen) }, codeOpen ? 'Close code' : 'Code'));
+      bar.append(h('button', { class: 'btn document-option code-tool', type: 'button', 'aria-pressed': String(codeOpen), title: 'Edit the layout as numbers and code in the sidebar', onclick: () => setCodeOpen(!codeOpen) }, codeOpen ? 'Close code' : 'Code'));
       const L = layoutOf(page);
-      if (mode.tool === 'place') {
+      if (mode.tool === 'place' || mode.tool === 'select') {
+        if (mode.tool === 'select') bar.append(h('span', { class: 'hint' }, 'Tap a panel to select it, drag to move it, or drag a gutter to resize.'));
         bar.append(...placement.controls());
         return;
       }
@@ -433,13 +444,15 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       bar.append(
         slider('Gutter', 0, 2, 0.01, L.gutter, (v) => `${v.toFixed(2)}″`, (v) => setLayout({ gutter: v }, false), (v) => setLayout({ gutter: v }, true)),
         slider('Border', 0, 0.12, 0.005, L.border, (v) => `${(v * 72).toFixed(1)}pt`, (v) => setLayout({ border: v }, false), (v) => setLayout({ border: v }, true)),
-        slider('Curve', 0, 5, 1, L.curve, (v) => String(v), (v) => setLayout({ curve: v }, false), (v) => setLayout({ curve: v }, true)),
+        h('span', { title: 'Rounds the bends in cuts you draw with the Knife. Straight cuts stay straight: bend a gutter with Curve edges (B).' },
+          slider('Smoothing', 0, 100, 5, Math.round(smoothOf(L) * 100), (v) => `${v}%`, (v) => setLayout({ smooth: v / 100 }, false), (v) => setLayout({ smooth: v / 100 }, true))),
+        h('button', { class: 'btn', type: 'button', disabled: !page.cuts.some((c) => isHandDrawn(c, page)), title: 'Take the wobble out of hand-drawn cuts: straight where they are nearly straight, curved where they curve', onclick: smoothCuts }, 'Smooth cuts'),
         h('button', { class: 'btn document-option', type: 'button', disabled: !canEvenOut(page), title: 'Evenly space a straight grid', onclick: () => studio.editPage(page, 'Even out', ['cuts'], (p) => (p.cuts = evenOut(p))) }, 'Even out'),
         h('span', { class: 'hint' }, mode.tool === 'knife' ? (cutMode() === 'panel' ? 'Draw a line through a panel. It runs on to the panel’s borders.' : 'Draw a line across the page. It runs on to the page edges.') : mode.tool === 'resize' ? 'Drag a gutter or panel handle' : mode.tool === 'curve' ? 'Select a gutter, then drag a Bézier handle' : 'Click a gutter to remove it'),
       );
     },
     inspector(el) {
-      if (codeOpen) { el.append(codePanel()); return; }
+      if (codeOpen && !prefs().classroom) { el.append(codePanel()); return; }
       el.append(side.switcher());
       if (side.bins()) { bins.refresh(); el.append(bins.el); return; }
       const ps = displayPanels();
@@ -459,6 +472,37 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       el.append(h('div', { class: 'sec' }, h('label', { class: 'mini' }, edge, 'Outline page edge')));
       const radius = layoutOf(page).cornerRadius ?? 0;
       el.append(h('div', { class: 'sec' }, slider('Round corners', 0, 0.5, 0.01, radius, (v) => `${v.toFixed(2)}″`, (v) => setLayout({ cornerRadius: v }, false), (v) => setLayout({ cornerRadius: v }, true))));
+      if (ps.length) {
+        el.append(rhythmSection(page, ps.length, sel, (i) => { sel = i; ctx.chrome(); ctx.request(); }, (i, value) => {
+          studio.editPage(page, 'Set transition', ['beats'], (pg) => {
+            while (pg.beats.length <= i) pg.beats.push({ id: newId('bt'), desc: '', lines: [] });
+            const b = pg.beats[i]!;
+            if (value) b.transition = value; else delete b.transition;
+          });
+          ctx.chrome();
+        }));
+        if (sel !== null && sel < ps.length) {
+          const edit = (label: string, fn: (pg: typeof page, b: Beat) => void) => {
+            const i = sel!;
+            studio.editPage(page, label, ['beats'], (pg) => {
+              while (pg.beats.length <= i) pg.beats.push({ id: newId('bt'), desc: '', lines: [] });
+              fn(pg, pg.beats[i]!);
+            });
+            ctx.chrome();
+          };
+          el.append(stagingSection(page.beats[sel], (staging) => edit('Edit staging notes', (_pg, b) => { if (staging) b.staging = staging; else delete b.staging; }), page.id + ':' + sel));
+          el.append(panelCraftSection(page, ps.length, sel,
+            (key, text) => edit('Edit panel intent', (_pg, b) => {
+              const intent = { ...b.intent };
+              if (text) intent[key] = text; else delete intent[key];
+              if (Object.keys(intent).length) b.intent = intent; else delete b.intent;
+            }),
+            (on) => edit(on ? 'Mark page turn' : 'Clear page turn', (pg, b) => {
+              for (const other of pg.beats) delete other.turn;
+              if (on) b.turn = true;
+            })));
+        }
+      }
       const downbeat = downbeatPanel(page, ps);
       const crossing = centreCrossing(page);
       const staggered = crossing ? staggerCentre(page) : undefined;
@@ -466,7 +510,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       const unused = page.cuts.length - activeCuts.size;
       el.append(
         h('div', { class: 'sec stack' }, h('h4', {}, 'Grids and saved layouts'),
-          h('p', { class: 'note', style: 'margin:0' }, 'Tap a grid to lay out the page, or drag it onto a panel to split just that panel.'),
+          h('p', { class: 'note flush' }, 'Tap a grid to lay out the page, or drag it onto a panel to split just that panel.'),
           h('button', { class: 'btn', type: 'button', onclick: () => side.open('bins') }, 'Open layout bins')),
       );
       const grid = page.grid ?? book.fixedGrid;
@@ -521,6 +565,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
         { label: 'One panel', checked: mode.tool === 'knife' && knife === 'panel', run: use('knife', 'panel') },
         { label: 'Uncut', key: 'E', checked: mode.tool === 'erase', run: use('erase') },
         { label: 'Resize gutters', key: 'R', checked: mode.tool === 'resize', run: use('resize') },
+        { label: 'Select', key: 'Q', checked: mode.tool === 'select', run: use('select') },
         { label: 'Transform panel', key: 'V', checked: mode.tool === 'place', run: use('place') },
         { label: 'Curve edges', key: 'B', checked: mode.tool === 'curve', run: use('curve') },
         { label: 'Reading order', key: 'O', checked: mode.tool === 'order', run: use('order') },
@@ -559,9 +604,26 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
         ctx.chrome();
         return;
       }
+      if (mode.tool === 'select') {
+        // pointer: a box handle first, then a gutter or its handle, otherwise the panel under the tap
+        const reach = (e.pointerType === 'touch' ? 15 : 8) / ctx.scale();
+        routed = null;
+        if (placement.tryGrab(p, e)) { routed = 'place'; return; }
+        const edge = handleAt(p, reach) ?? gutterAt(p, reach);
+        if (edge) {
+          routed = 'resize';
+          drag = { moves: [edge], start: p, before: page.cuts, count: ctx.panels().length, blocked: false, whole: false };
+          ctx.chrome();
+          return;
+        }
+        routed = 'place';
+        placement.down(p, e);
+        ctx.chrome();
+        return;
+      }
     },
     move(p, e) {
-      if (mode.tool === 'place') { placement.move(p, e); return; }
+      if (mode.tool === 'place' || (mode.tool === 'select' && routed === 'place')) { placement.move(p, e); return; }
       if (curveDrag !== undefined) {
         const original = page.cuts.find((c) => c.id === curveId);
         if (!original) return;
@@ -618,10 +680,10 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
     },
     hover(p) {
       hoverCut = null;
-      if (p && (mode.tool === 'erase' || mode.tool === 'resize')) hoverCut = gutterAt(p, 8 / ctx.scale());
+      if (p && (mode.tool === 'erase' || mode.tool === 'resize' || mode.tool === 'select')) hoverCut = gutterAt(p, 8 / ctx.scale());
     },
     up(p, e) {
-      if (mode.tool === 'place') { placement.up(p, e); return; }
+      if (mode.tool === 'place' || (mode.tool === 'select' && routed === 'place')) { placement.up(p, e); return; }
       clearTimeout(holdTimer);
       if (e.type === 'pointercancel') { cancelDrag(); ctx.chrome(); return; }
       if (mode.tool === 'erase') {
@@ -681,6 +743,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
         ctx.chrome();
       }
     },
+    pinchTransform: (g) => mode.tool === 'place' || mode.tool === 'select' ? placement.pinch(g) : false,
     layoutPreview: () => placement.preview() ?? preview,
     viewBleed: () => mode.tool === 'place' && placement.showBleed(),
     overlay(g, s) {
@@ -728,7 +791,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
         g.fillText(label, at.x * s, at.y * s + 1);
       }
       const p = selected();
-      if (mode.tool === 'place') placement.overlay(g, s, p);
+      if (mode.tool === 'place' || (mode.tool === 'select' && p)) placement.overlay(g, s, p);
       else if (p) {
         g.fillStyle = 'rgba(47,111,126,.10)';
         g.fill(panelPath(p.pts, s));
@@ -738,7 +801,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
         g.stroke(panelPath(p.pts, s));
         g.setLineDash([]);
       }
-      if (mode.tool === 'resize') {
+      if (mode.tool === 'resize' || mode.tool === 'select') {
         for (const hd of handles()) {
           g.fillStyle = '#FFFDF7';
           g.strokeStyle = '#2F6F7E';
@@ -797,6 +860,11 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       g.restore();
     },
     key(e) {
+      const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number] | undefined>)[e.key];
+      if (arrow && (mode.tool === 'place' || mode.tool === 'select') && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))) {
+        const step = e.shiftKey ? 0.1 : 0.01;
+        if (placement.nudge(arrow[0] * step, arrow[1] * step)) return true;
+      }
       if (e.key === 'Escape') {
         cancelDrag();
         sel = null;

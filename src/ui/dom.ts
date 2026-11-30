@@ -1,4 +1,7 @@
 /** Tiny DOM helpers: no framework (CLAUDE.md rule 6). */
+import { icon, type IconName } from './icons';
+import { openModal } from './modal';
+import { incrementNumber } from './numberstep';
 
 type Attrs = Record<string, string | number | boolean | null | undefined | ((e: Event) => void)>;
 type Child = Node | string | null | undefined | false;
@@ -55,59 +58,60 @@ export function slider(label: string, min: number, max: number, step: number, va
     onInput(v);
   });
   input.addEventListener('change', () => onCommit?.(Number(input.value)));
-  return h('label', { class: 'mini' }, label, input, out);
+  return h('label', { class: 'mini' }, label, numberStepper(input, step), out);
 }
 
-export function seg<T extends string>(options: { id: T; label: string }[], value: T, onPick: (v: T) => void, label = ''): HTMLElement {
+/** Visible, keyboard-reachable increment buttons use the input's existing live/commit path. */
+export function numberStepper(input: HTMLInputElement, step = Number(input.step) || 1): HTMLElement {
+  const label = input.getAttribute('aria-label') ?? 'Value';
+  const min = () => input.min === '' ? -Infinity : Number(input.min);
+  const max = () => input.max === '' ? Infinity : Number(input.max);
+  const buttons = [-1, 1].map((direction) => h('button', {
+    class: 'btn step-button', type: 'button', 'aria-label': `${direction < 0 ? 'Decrease' : 'Increase'} ${label}`,
+    title: `${direction < 0 ? 'Decrease' : 'Increase'} ${label} by ${step}`,
+    onclick: () => {
+      const next = incrementNumber(input.valueAsNumber, direction, step, min(), max());
+      if (next === input.valueAsNumber) return;
+      input.value = String(next);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      sync();
+    },
+  }, direction < 0 ? '−' : '+'));
+  const sync = () => { buttons[0]!.disabled = input.disabled || input.valueAsNumber <= min(); buttons[1]!.disabled = input.disabled || input.valueAsNumber >= max(); };
+  input.addEventListener('input', sync); input.addEventListener('change', sync); sync();
+  return h('span', { class: `number-stepper${input.type === 'range' ? ' range-stepper' : ''}`, role: 'group', 'aria-label': label + ' adjustment' }, buttons[0], input, buttons[1]);
+}
+
+export function seg<T extends string>(options: { id: T; label: string; icon?: IconName; hint?: string }[], value: T, onPick: (v: T) => void, label = ''): HTMLElement {
   const el = h('div', { class: 'seg', role: 'group', 'aria-label': label });
   for (const o of options) {
-    el.append(h('button', { type: 'button', 'aria-pressed': String(o.id === value), onclick: () => onPick(o.id) }, o.label));
+    el.append(h('button', { type: 'button', title: o.hint ?? o.label, 'aria-pressed': String(o.id === value), ...(o.icon ? { class: 'seg-icon' } : {}), onclick: () => onPick(o.id) }, o.icon ? icon(o.icon, 16) : null, o.label));
   }
   return el;
 }
 
+/** Make a segmented control icon-only: each button keeps its name as a tooltip and accessible name. */
+export function compactSeg(el: HTMLElement): HTMLElement {
+  el.classList.add('seg-compact');
+  for (const b of el.querySelectorAll('button')) b.setAttribute('aria-label', b.textContent ?? '');
+  return el;
+}
+
 export function confirmDialog(title: string, body: string, ok = 'OK'): Promise<boolean> {
-  return new Promise((resolve) => {
-    const d = h('dialog', {},
-      h('header', {}, h('h2', {}, title)),
-      h('div', { class: 'content' }, h('p', { class: 'note' }, body)),
-      h('footer', {},
-        h('button', { class: 'btn', type: 'button', onclick: () => { d.close(); resolve(false); } }, 'Cancel'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { d.close(); resolve(true); } }, ok)));
-    d.addEventListener('close', () => { d.remove(); resolve(false); });
-    document.body.append(d);
-    d.showModal();
-  });
+  const modal = openModal<'cancel' | 'ok'>({ title, content: body, actions: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: ok, primary: true }] });
+  return modal.done.then((id) => id === 'ok');
 }
 
 /** Ask for one line of text in a dialog. Resolves null on cancel. */
-export function askText(title: string, label: string, value: string, ok = 'OK'): Promise<string | null> {
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = (v: string | null) => {
-      if (done) return;
-      done = true;
-      d.close();
-      resolve(v);
-    };
-    const input = h('input', { value, 'aria-label': label, required: true });
-    const form = h('form', { method: 'dialog' },
-      h('header', {}, h('h2', {}, title)),
-      h('div', { class: 'content' }, h('label', { class: 'field' }, label, input)),
-      h('footer', {},
-        h('button', { class: 'btn', type: 'button', onclick: () => finish(null) }, 'Cancel'),
-        h('button', { class: 'btn primary', type: 'submit' }, ok)));
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      finish(input.value.trim() || value);
-    });
-    const d = h('dialog', {}, form);
-    d.addEventListener('close', () => {
-      d.remove();
-      finish(null);
-    });
-    document.body.append(d);
-    d.showModal();
-    input.select();
+export function askText(title: string, label: string, value: string, ok = 'OK', allowEmpty = false): Promise<string | null> {
+  const input = h('input', { value, 'aria-label': label, required: !allowEmpty });
+  // an empty field blocks Save (as the form's `required` did); Enter in the field saves
+  const modal = openModal<'cancel' | 'ok'>({
+    title, content: h('label', { class: 'field' }, label, input), focus: input,
+    actions: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: ok, primary: true, run: () => { if (!allowEmpty && input.value === '') { input.focus(); return false; } } }],
   });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); modal.buttons.ok.click(); } });
+  input.select();
+  return modal.done.then((id) => (id === 'ok' ? (allowEmpty ? input.value.trim() : input.value.trim() || value) : null));
 }

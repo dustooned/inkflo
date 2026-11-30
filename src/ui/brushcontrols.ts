@@ -1,4 +1,4 @@
-import { h } from './dom';
+import { h, numberStepper } from './dom';
 
 export function clampToolValue(value: number, min: number, max: number, step: number): number {
   return Math.max(min, Math.min(max, Math.round(value / step) * step));
@@ -24,5 +24,7 @@ export function brushControl(label: string, unit: string, value: number, min: nu
     commit();
   });
   number.addEventListener('keydown', (e) => { if (e.key === 'Enter') number.blur(); });
-  return h('div', { class: 'brush-control' }, h('span', {}, label), range, h('label', { class: 'brush-value' }, number, h('small', {}, unit)));
+  const stepped = numberStepper(number, step);
+  stepped.classList.add('brush-number-stepper');
+  return h('div', { class: 'brush-control' }, h('span', {}, label), range, h('label', { class: 'brush-value' }, stepped, h('small', {}, unit)));
 }

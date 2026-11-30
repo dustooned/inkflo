@@ -103,8 +103,10 @@ section[hidden] { display: none; }
     <li class="sub"><a href="#type">Type frames: text-led pages</a></li>
     <li><a href="#print">7. Print</a></li>
     <li><a href="#export">8. Export and sharing</a></li>
+    <li class="sub"><a href="#website">Publishing a website</a></li>
     <li class="sub"><a href="#scroll">Vertical scroll comics</a></li>
     <li class="sub"><a href="#psd">Export for drawing</a></li>
+    <li><a href="#offline">Working offline</a></li>
     <li><a href="#everywhere">9. Everywhere in inkflo</a></li>
     <li class="sub"><a href="#clipboard">Copy and paste</a></li>
     <li class="sub"><a href="#menus">Right-click and long press</a></li>
@@ -190,6 +192,12 @@ section[hidden] { display: none; }
 <p>Layout turns a blank page into panels. Panels are made by <strong>cutting</strong>: every cut splits the page or a panel in two, and the space a cut leaves is the <strong>gutter</strong>. The cuts are the page; the panels are worked out from them, so you can always move, curve or remove a cut later.</p>
 <div class="history">The gutter is where comics happen. The cartoonist and theorist Scott McCloud called it <em>closure</em> (in <em>Understanding Comics</em>, 1993): the reader's mind fills in what happens between two panels. A narrow gutter reads as a quick moment; a wide gutter, or a long walk across the page, reads as time passing. Will Eisner, who named the medium <em>sequential art</em> in 1985, treated the panel border itself as a storytelling tool.</div>
 
+<h3 id="comic-review">Comic review</h3>
+<p>Choose <strong>View → Comic review</strong> on any desk, or <strong>Review</strong> on the book screen. Switch between the original image, grayscale, two values or three values. Adjust the value threshold and squint blur to judge the large shapes. These are preview settings: they leave your artwork, saved layers and exports unchanged.</p>
+<p><strong>Page turn</strong> shows one page at a time. <strong>Print spread</strong> shows the pages visible together, including right-to-left books. <strong>Phone viewport</strong> lets you scroll within a narrow screen. <strong>Panel rehearsal</strong> hides the other panels, while <strong>Dialogue rehearsal</strong> reveals balloons in script order when you press Next. These rehearsal modes deliberately hide things that a reader might see on a printed page.</p>
+<p><strong>Reading path</strong> numbers the expected balloon and panel order; it is a planning guide, not a prediction of eye movement. Use <strong>Chapter thumbnails</strong> to compare up to twelve pages at a time. Pin a comparison, then change the value view or turn to another page. Hide dialogue to review the acting without words, or mirror the preview for a fresh look.</p>
+<p>Select a panel in Layout, then open <strong>Staging and acting</strong> for optional scene, gesture and screen-direction notes. Focal entry and exit markers use percentages within the panel bounds and appear in Comic review. An intentional axis crossing is a note you choose, not an error the app assigns.</p>
+
 <h3 id="knife">The Knife and Auto Shape</h3>
 <p>Choose the <strong>Knife</strong> (<kbd>K</kbd>) and draw a line through the page.</p>
 <ul>
@@ -198,7 +206,7 @@ section[hidden] { display: none; }
 <li>Draw anywhere: from the board around the page, or just across the part you want split. A line drawn inside the page runs on to the edges by itself.</li>
 <li>Hold <kbd>Shift</kbd> for a perfectly straight cut that turns in 15° steps. While you cut, a readout by the pen shows the angle in degrees with an arc from level; straight cuts click to level, upright and 45° when you get within a few degrees, and turn green with a guide across the page.</li>
 <li><strong>Auto Shape</strong> (on by default): pause at the end of a cut without lifting, and inkflo snaps it to the cleanest shape it sees: a <strong>straight line</strong>, an <strong>arc</strong>, a <strong>zig-zag</strong> for jagged action edges, or a <strong>smooth curve</strong> with the wobble taken out. Keep holding and drag to adjust the end, then lift.</li>
-<li><strong>Curve</strong> in the tool bar rounds every corner of the cut; set it to 0 for sharp zig-zags.</li>
+<li><strong>Smoothing</strong> in the tool bar (0–100%) rounds the bends of cuts you draw: 0% keeps sharp zig-zags, higher is rounder, smoothly. Straight cuts stay straight; to bend a gutter, use <strong>Curve edges</strong> (<kbd>B</kbd>). In Layout code it reads <code>smooth 75%</code>.</li>
 <li><strong>Uncut</strong> (<kbd>E</kbd>) removes a cut: click its gutter.</li>
 </ul>
 
@@ -239,6 +247,22 @@ section[hidden] { display: none; }
 
 <p><strong>QuickShape:</strong> end a pencil, ink or vector line by holding the pen still, and it snaps to the shape it looks like: a <strong>line</strong>, an <strong>arc</strong>, a smooth <strong>curve</strong> (an S, a wave, a flowing line keeps its sweep), a <strong>polyline</strong> when you drew real corners, or for closed shapes an <strong>ellipse</strong>, <strong>rectangle</strong> or <strong>polygon</strong>. Keep holding and drag to adjust it. When you lift, a pill offers the <strong>shape toggles</strong>: Line · Arc · Curve · Polyline for an open line, Ellipse · Circle · Rectangle · Square · Polygon for a closed one. Each tap fits the line you drew again as that shape (one undo step each), so you can try them until it looks right. Lines, ellipses and rectangles also have <strong>Edit shape</strong> handles.</p>
 
+<p><strong>Erasers</strong> come in four kinds, each with its own icon: Erase ink, Erase pencil, Erase vector lines and Erase painted tone. QuickShape works on all of them: hold at the end of an erase stroke and it snaps to a straight line, arc, curve or ellipse, so you can cut clean edges.</p>
+<p><strong>The transparent colour</strong> (the checkered swatch with a red slash), as in Clip Studio: with Brush, Pencil or Paint tone, painting with it erases in the brush's own shape, on that tool's own layer. With the Colour tool, filling with it clears an area.</p>
+
+<h3 id="perspective-setups">Saved perspective and construction</h3>
+<p>Use the visible <strong>− / +</strong> buttons to nudge numeric fields and sliders. Perspective distances change by 0.1 in, plane positions by 0.05, divisions by 1, and staging percentages by 1%. The buttons stop at the field limits; typed precision is retained. Brush size and opacity have matching buttons beside their numeric values.</p>
+<p><strong>Live preview:</strong> the settings window shows your actual page artwork beside the controls. Numeric edits, construction settings and guide opacity update immediately. <strong>Show guides</strong> and <strong>Show artwork</strong> let you compare the overlay with the page. Apply saves the setup; Cancel discards preview edits.</p>
+<p>Choose <strong>Adjust perspective</strong> in the preview to drag numbered vanishing points, <strong>H</strong> for the horizon, or <strong>C1–C4</strong> for the construction plane. <strong>Keep horizon level</strong> keeps the first two points at the same height. Choose <strong>Hand</strong> to pan; use the wheel or +/− to zoom. <strong>Fit handles</strong> brings off-page points into view, and <strong>Fit page</strong> returns to the artwork.</p>
+<p><strong>Try assist</strong> lets you draw a temporary sample over the preview. Purple shows the assisted stroke and a dashed line shows your original movement. Changing Assist strength updates the sample immediately. The trial is never saved as artwork; Clear trial removes it.</p>
+<p>On the Draw canvas, toggle <strong>Adjust perspective</strong> beside Rulers to move the same handles directly on the page. Empty-space gestures in this mode do not paint. Each completed drag is one undo step. <kbd>Escape</kbd> cancels an active adjustment and returns to drawing. The <strong>Guides</strong> toggle hides the overlay without clearing the saved setup. On narrow screens the settings scroll independently while the preview stays visible.</p>
+
+<p>In Draw, open <strong>Rulers → Saved setups &amp; construction…</strong>. Choose one, two or three vanishing points; their coordinates can sit outside the page. Save a named setup with the book, then apply an independent copy to a page or a selected panel. A saved panel setup overrides the page setup for strokes started inside that panel. Clear an override to return to the page or device ruler. Applied changes support Undo.</p>
+<p>Add a construction plane and drag its four corners in the preview, or edit their coordinates. Equal divisions represent equal distances on that plane; they become smaller toward the distance. Project a circle onto the plane for wheels or other circular forms. The plane is defined by its four corners separately from the ruler's vanishing points, so choose both to match your scene.</p>
+<p>Enable <strong>Diagonal measuring point</strong> to see the convergence of equal X/Y diagonals on your calibrated plane. The dialog reports its coordinates, and the drawing guides mark it with D. If those diagonals stay parallel, their point is at infinity and the equal-division grid remains usable.</p>
+<p>The figure-height guide transfers a reference height between two positions on the same ground plane. Foot positions use 0–1 coordinates on the plane, and the reference height is measured on the page. This guide assumes verticals stay parallel in the image, so it is available with one- and two-point setups. It does not generate anatomy. All construction lines remain guides and stay out of exports.</p>
+<p>Saved coordinates are relative to the page dimensions and follow page resizing. Panel setups are found by an anchor inside the panel; changing cuts can change which panel contains that anchor. Named setups travel in the book file, while applying a setup makes a separate copy.</p>
+
 <h3 id="layers">Layers and groups</h3>
 <p>Open <strong>Layers</strong> (tool bar or sidebar). Every panel has a group; there are also <strong>Background</strong>, <strong>Over panels</strong> (art that breaks out over the frames) and <strong>Gutters</strong> (art that lives in the gaps between panels).</p>
 <ul>
@@ -259,12 +283,13 @@ section[hidden] { display: none; }
 <tr><td>Edit lines</td><td><kbd>A</kbd></td><td>Pull, move, thicken or thin vector lines and edit their points.</td></tr>
 <tr><td>Rulers</td><td></td><td>Straight edges, perspective and symmetry guides that strokes snap to.</td></tr>
 </table>
-<p><strong>Brush Studio</strong> (the pencil button beside the brush name) edits a brush's tip, grain, spacing, taper and pressure response. <strong>Import brush</strong> reads Photoshop <code>.abr</code>, Clip Studio <code>.sut</code> and plain image tips.</p>
+<p><strong>Brush Studio</strong> (the pencil button beside the brush name) edits a brush's tip, grain, spacing, taper and pressure response. <strong>Import brush</strong> reads Procreate <code>.brush</code> and <code>.brushset</code>, Photoshop <code>.abr</code>, Clip Studio <code>.sut</code> and plain image tips. If a brush refers to a built-in Procreate tip or grain that the file doesn't include, Inkflo reports the missing image. Dual brushes, wet media and some rendering modes can look different.</p>
+<p>In <strong>Assets</strong>, choose a <strong>Paper preset</strong> and select <strong>Add paper</strong>. Comic newsprint, cold press paper, recycled kraft and thin riso paper are full-sheet textures sized to match the current page. Use <strong>Place</strong> in the Draw desk to add the paper as artwork and choose <strong>Full page</strong> for a background.</p>
 
 <h3 id="colour">Colour and fills</h3>
 <p>The <strong>Colour</strong> tool (<kbd>F</kbd>) fills areas enclosed by your ink lines, on a colour layer under the ink, so the lines stay crisp.</p>
 <ul>
-<li><strong>Bucket</strong>: tap an area. <strong>Close gaps</strong> treats small breaks in your lines as closed. Fills stop at panel edges even where your lines don't.</li>
+<li><strong>Bucket</strong>: tap an area. <strong>Close gaps</strong> treats small breaks in your lines as closed. <strong>Line sensitivity</strong> sets how faint a line can be and still stop the fill (higher: light pencil counts as a wall). Fills stop at panel edges even where your lines don't.</li>
 <li><strong>Drag fill</strong>, <strong>Enclose and fill</strong> (lasso a region), <strong>Fill leftovers</strong> (catch the specks a fill missed) and <strong>Auto flats</strong> (fill every closed area of a panel with flat colours at once).</li>
 <li><strong>Check gaps</strong> (<kbd>C</kbd>) previews where a fill would leak before you commit.</li>
 </ul>
@@ -272,7 +297,10 @@ section[hidden] { display: none; }
 
 <h3 id="tone">Screentone and comic lines</h3>
 <p><strong>Screentone</strong> (<kbd>T</kbd>) lays an editable dot or line pattern over a panel or a lassoed area; set dot shape, density (LPI), angle and colour. <strong>Comic lines</strong> (<kbd>L</kbd>) draws speed lines or focus lines as real ink strokes.</p>
+<p><strong>One tone layer per panel.</strong> Every flat, selection or gradient tone you add in a panel goes into that panel's one <strong>Screentone</strong> layer, so the Layers list stays short. Each added tone is its own <em>area</em> inside the layer: with more than one, an <strong>Area</strong> menu appears in the tool settings so you can pick one, <strong>Edit selected tone</strong>, or <strong>Remove this area</strong>. When you want a separate layer (to hide, lock or reorder some tone on its own), press <strong>New tone layer</strong>: the next tone starts a layer of its own, and tones you add after that go into it while it is selected. Older pages keep their one-tone layers and work the same.</p>
 <p><strong>Gradient tone:</strong> in Screentone, switch <strong>Flat</strong> to <strong>Gradient</strong> and drag across a panel; the tone runs from where you start to where you let go (Radial: out from where you start). The settings hold the gradient's <strong>stops</strong>: a stack of positions and tones (add up to 16, drag where each sits and how dark), with presets such as Fade out, Sky, Band, Spotlight and Glow. With a gradient selected, drag again in its panel to re-aim it. The dots grow smoothly, every cell printing the tone at its centre.</p>
+<p><strong>Paint tone</strong> (<kbd>Y</kbd>) brushes screentone on. Set the <strong>Tone</strong> percentage and paint: it lays a painted tone layer in the panel under the pen that prints as true halftone dots, so 30% paints 30% dots. A soft brush fades the tone out; a hard brush gives a crisp edge. <strong>Dots…</strong> sets the dot shape, lines per inch and angle. Erase it with <strong>Eraser → Tone</strong>.</p>
+<p><strong>Colour gradients</strong> (Colour tool → <strong>Gradient</strong>) are made for flats. Drag across an area and the gradient runs from where you start to where you let go (Radial: out from where you start). Choose where it goes: <strong>Inside lines</strong> (the area the line art encloses, like the bucket), <strong>Same colour</strong> (the flat you start on, so a shadow stays on the jacket and off the sky), <strong>Lasso</strong> (draw the area first, then drag), <strong>Selection</strong> (the area you last selected with the Transform tool, shown dashed; it stays ready after you switch tools, even over empty paper) or <strong>Panel</strong>. The inspector holds the <strong>types</strong> (Fade to clear, Two colours, Shadow, Light), the blend (Normal, Shadow for multiply, Light for screen) and opacity. Each gradient is one undo step and is saved with the fills.</p>
 <p><strong>Show as tone:</strong> open any painted layer's options in Layers and choose <strong>Show as tone…</strong>. Its greys print as halftone dots in one ink, at the shape, lines per inch and angle you pick, with a print-size preview of your own paint. Each dot carries the <em>average</em> grey of its cell, so a 30% grey prints as 30% ink; past 50% the dots join into a checkerboard and then become round paper holes, so the darks reach solid. Your painting stays as it is: <strong>Off</strong> shows it as painted again, and <strong>Bake</strong> turns the dots into the layer's pixels (undo brings the painting back). Exports screen the dots at their own resolution, crisp and in one ink; on screen, when the dots are too small to see, you see the same tone as grey.</p>
 <div class="history">Printed dot patterns are older than comic books: Benjamin Day patented his <em>Ben-Day dots</em> process in 1879, and it gave old newspaper and comic book colour its dotty texture (later celebrated in pop art). Artists also pressed adhesive tone sheets, such as Zip-A-Tone, onto their pages. Manga made screentone an art of its own, cutting and scraping tone sheets for shading, skies and mood. Speed lines and focus lines are another manga and cartooning staple for motion and emphasis.</div>
 
@@ -311,6 +339,7 @@ section[hidden] { display: none; }
 <section id="caption">
 <h2><span class="desk">Caption</span>Lettering</h2>
 <p>Caption places the words from your script onto the art. Click in a panel with <strong>Letter</strong> to place its next line, or use <strong>Place from script</strong> to letter the whole page. Drag a balloon to move it; drag the yellow dot to aim its tail at the speaker; the <strong>+</strong> beside a balloon adds a joined balloon, one underneath, or another tail.</p>
+<p><strong>Tails curve too.</strong> Each tail has a yellow <strong>tip</strong> (drag it to aim at the speaker) and a <strong>diamond</strong> halfway along (drag it to curve the tail around art or between characters; it fills in once the tail is curved). Tap the diamond twice to straighten. In the inspector, <strong>Curve: Left · Straight · Right</strong> bends a tail in one tap, and each tail kind has its own settings: base width, taper and tip for joined and pointed tails; spread, bubble count, size and shrink for thought bubbles; zigs, zig width, thickness and a filled bolt for lightning. Moving the balloon keeps the tip on the speaker and the curve in shape.</p>
 <div class="history">For most of comics history, lettering was done by hand, in ink, often by specialist letterers working with a ruled guide (the Ames Lettering Guide was a favourite) to keep letter heights even. American comics settled on all-capital letters, partly because they stayed legible on cheap, absorbent newsprint. Digital comic fonts now do the job, but letterers still decide balloon placement, reading order and sound effect design. That's a craft of its own.</div>
 
 <h3 id="balloons">Balloon kinds</h3>
@@ -362,6 +391,7 @@ section[hidden] { display: none; }
 <section id="print">
 <h2><span class="desk">Print</span>Getting ready to print</h2>
 <p>Choose a <strong>Print kind</strong>: US comic book, trade paperback, manga digest, European album, zine, picture book, webtoon and more. Each sets the trim size, bleed, safe area, binding and the resolution to draw at.</p>
+<p><strong>Your own page size.</strong> You are not limited to the presets. <strong>New book</strong> asks for a size: pick a preset to start from, or type a width and height in inches, millimetres or centimetres (the <strong>⇄</strong> button turns portrait into landscape). In the Print desk, <strong>Page size</strong> does the same for an existing book. A line under the boxes shows the size in inches, millimetres and pixels, and tells you in plain words if it is too small (under 1 in) or too large (over 60 in, or too many pixels to draw on). Typing a standard size, such as 210 × 297 mm, picks the matching preset for you. You can change the size until you start drawing; after that the page size is fixed, so start a new book if you need a different one.</p>
 <ul>
 <li><strong>Trim</strong> is where the page is cut. <strong>Bleed</strong> is extra art beyond the trim, so a cut that wanders slightly never leaves a white edge. Keep words and faces inside the <strong>safe area</strong>.</li>
 <li><strong>Saddle stitch</strong> (stapled through the fold, like most comic books and zines) needs a page count in multiples of 4; perfect binding needs an even count. inkflo adds blank pages where they're needed and tells you.</li>
@@ -384,16 +414,82 @@ section[hidden] { display: none; }
 <tr><td>Reader spreads PDF / Comic archive (.cbz)</td><td>Spreads for proofing; a file for comic reader apps</td><td>Reading and review</td></tr>
 <tr><td>Motion comic (.2dope)</td><td>A project that pans across your panels</td><td>Animated comics in 2Dope</td></tr>
 <tr><td>Game engine package (.zip)</td><td>Manifest, panel cut-outs, art and lettering apart, Yarn/Ink dialogue</td><td>Games, visual novels, custom readers</td></tr>
+<tr><td>Website (.zip)</td><td>A working comic site with its own reader</td><td>Putting your comic online</td></tr>
 <tr><td>Book file (.inkflo)</td><td>The whole editable book</td><td>Backups and moving devices</td></tr>
 </table>
 <div class="history">Two-colour printing on a <strong>risograph</strong>, a stencil duplicator from Japan, became a favourite of zine makers and small presses because it's cheap, fast and gives bold, slightly imperfect colour. Designing in two inks is a classic small-press skill.</div>
 
+<h3 id="website">Publishing a website</h3>
+<p><strong>Export &rarr; Website</strong> saves a ZIP that is already a comic site. Pick the pages, whether readers <em>turn pages</em> or <em>scroll down</em>, and the image width and format. Right-to-left books turn the right-to-left way. Only finished art is published: no pencil, script notes or blank print pages.</p>
+<ul>
+<li><strong>Look at it first.</strong> Unzip the file, then open <code>index.html</code>.</li>
+<li><strong>Put it online.</strong> <code>README-PUBLISH.md</code> in the ZIP has the steps for GitHub Pages and drag-and-drop hosts. Both need a free account to keep the site online.</li>
+<li><strong>Support links</strong> (optional): add your Patreon, Ko-fi, Gumroad, Discord or newsletter address and the site gets a support page. Addresses must start with <code>https://</code>. Anyone can see them.</li>
+<li><strong>Update it.</strong> Export again and follow <code>UPDATE.md</code>.</li>
+</ul>
+<p><strong>Students:</strong> a website is public. Ask a teacher or parent before publishing, and leave out your full name, school and photos of people.</p>
+
 <h3 id="scroll">Vertical scroll comics</h3>
-<p><strong>Vertical scroll</strong> stacks pages into one long episode for phones: numbered image strips, a ready-to-upload <code>index.html</code>, and an <code>episode.json</code>. Set the space between pages and the background. <strong>Page-break art</strong> draws an image of your choice, such as a divider, a logo or a "to be continued" banner, in the break after each page, and optionally after the last. It's written into the strips themselves, so it scrolls seamlessly. The preview shows the first pages as readers will see them.</p>
+<p><strong>Vertical scroll</strong> stacks the selected pages into one episode. Start with <strong>New vertical comic</strong> on the home screen: it asks for a title and a page size (8 &times; 32 in, which is 800 px wide, unless you change it). When you are ready to publish, open <strong>Export &rarr; Vertical scroll</strong>.</p>
+<h4>Set it up for where you publish</h4>
+<p>Sites differ in how wide, how tall and how heavy an image may be, so <strong>check the upload page of the site you use</strong>. Pick a starting point under <strong>Set up for</strong>, then adjust:</p>
+<table>
+<tr><th>Setup</th><th>Width</th><th>Format</th><th>Good for</th></tr>
+<tr><td>Standard web column</td><td>800 px</td><td>PNG</td><td>A safe start; works almost everywhere.</td></tr>
+<tr><td>Sharp on phones</td><td>1080 px</td><td>WebP</td><td>Crisp on modern screens, much smaller files.</td></tr>
+<tr><td>Small and fast</td><td>720 px</td><td>JPG</td><td>Upload limits and slow connections.</td></tr>
+<tr><td>Custom</td><td>320&ndash;2400 px</td><td>any</td><td>Your own numbers.</td></tr>
+</table>
+<ul>
+<li><strong>Width</strong> is the width of every image. <strong>Tallest image</strong> (400&ndash;4000 px) is how tall each piece can be: a long episode is cut into numbered pieces this tall.</li>
+<li><strong>Format.</strong> PNG is the sharpest and the heaviest. WebP and JPG are much lighter; slide <strong>Quality</strong> down for smaller files (80&ndash;90% looks good for most comics). JPG cannot be see-through, so transparent areas turn white.</li>
+<li><strong>Trim empty space</strong> removes the blank margin at the very top of the first page and the very bottom of the last, so the episode starts and ends on the art.</li>
+<li><strong>Space between pages</strong> is a pacing tool: a bigger gap is a longer pause. <strong>Page-break art</strong> adds a divider or &ldquo;to be continued&rdquo; banner between pages.</li>
+<li>The dialog tells you how many images you will get. When the download finishes it shows the exact total size and the largest image, so you can tell whether a site will accept it.</li>
+</ul>
+<p><strong>Download scroll package</strong> saves a ZIP with the numbered images, a simple reader page (<code>index.html</code>), an <code>episode.json</code> and a <em>READ ME</em> with publishing steps. Upload the numbered images in order. <strong>Download one long PNG</strong> saves the whole episode as a single PNG. Both use the same width, trimming, background and spacing.</p>
+<p><strong>Before you post:</strong> check that every drawing, character and font is yours or used with permission, and credit anyone who helped; zoom out and check the lettering reads on a phone; and keep your <code>.inkflo</code> file, because the images cannot be edited.</p>
+<p><strong>Single pages.</strong> <em>Export files &rarr; Web image</em> exports one page at a width you choose (Phone 1080, Web 1600, Large 2400 or your own) as PNG, WebP or JPG with the same quality slider.</p>
 <div class="history">Vertical scrolling comics took off on Korean web platforms in the early 2000s, where they became known as <em>webtoons</em>. Instead of pages and spreads, the reader scrolls one long column, so pacing comes from <em>space</em>: a long gap can be a pause, and a reveal lands when it scrolls into view. Page-break art and gap size are your pacing tools.</div>
 
 <h3 id="psd">Export for drawing</h3>
 <p>Plan and letter in inkflo, then keep drawing in Procreate, Photoshop, Affinity or Clip Studio Paint. <strong>Keep artwork</strong> writes a layered PSD of your art and groups; <strong>Drawing template</strong> writes the layout and lettering with empty Pencil, Ink and Colour layers in every panel. One page downloads a PSD; a range downloads a ZIP. Keep the .inkflo book for editable cuts, lettering and script.</p>
+</section>
+
+<section id="offline">
+<h2>Working offline (no internet)</h2>
+<p class="lead">inkflo can run with no internet at all. You set it up <strong>once</strong>, while you are online, and after that it opens like any other app.</p>
+
+<h3 id="offline-install">Option A: Install it (easiest)</h3>
+<p>On the inkflo home screen, press <strong>Offline</strong>. It tells you whether this device is <strong>Ready</strong> and shows an <strong>Install</strong> button. Or follow the steps for your device:</p>
+<table>
+<tr><th>Your device</th><th>Steps</th></tr>
+<tr><td>Windows or Mac<br>(Chrome or Edge)</td><td>1. Open inkflo while online. 2. Wait a few seconds, until <strong>Offline</strong> says <em>Ready</em>. 3. Click the small <strong>Install</strong> icon at the right end of the address bar, then <strong>Install</strong>. 4. Open inkflo from the Start menu, Dock or desktop from now on.</td></tr>
+<tr><td>iPad or iPhone<br>(Safari)</td><td>1. Open inkflo while online and wait for <em>Ready</em>. 2. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, then <strong>Add</strong>. 3. Open inkflo from the new icon.</td></tr>
+<tr><td>Android or Chromebook<br>(Chrome)</td><td>1. Open inkflo while online and wait for <em>Ready</em>. 2. Tap the menu (three dots), then <strong>Install app</strong> or <strong>Add to Home screen</strong>.</td></tr>
+</table>
+<div class="tip"><strong>Test it before you rely on it.</strong> After installing, turn off Wi-Fi (or switch on Airplane mode) and open inkflo. If your home screen appears, you are set. Firefox cannot install web apps on a computer, but the page still works offline once it has said <em>Ready</em>.</div>
+
+<h3 id="offline-kit">Option B: The offline folder (for labs and USB sticks)</h3>
+<p>Your instructor may give you <strong>inkflo-offline.zip</strong>. It needs no internet and no install. Unzip it first (right-click, <strong>Extract All</strong> on Windows), then double-click <strong>Start inkflo (Windows).bat</strong> or <strong>Start inkflo (Mac).command</strong>. A small window opens and inkflo opens in your browser. <strong>Keep that small window open</strong> while you draw. The <em>READ ME FIRST.txt</em> in the folder has the same steps and what to do if Windows or macOS shows a warning.</p>
+
+<h3 id="offline-save">Keeping your work safe</h3>
+<ul>
+<li><strong>Your drawings live in this browser on this computer.</strong> They are not uploaded anywhere, which also means a different browser, a different computer, or "clear browsing data" will not see them.</li>
+<li><strong>Use the same browser and the same way of opening inkflo every time.</strong> The installed app, the offline folder, and the website each keep their own separate shelf of books.</li>
+<li><strong>On a lab or shared computer, export before you leave.</strong> Open your book, then <strong>Export → Export files → Backup → Book file (.inkflo)</strong>. Save it to a USB stick, OneDrive or Google Drive. To carry on, press <strong>Import .inkflo</strong> on the home screen.</li>
+<li><strong>Export a backup at the end of every session</strong>, even on your own laptop. It takes ten seconds.</li>
+</ul>
+
+<h3 id="offline-help">If something is not working</h3>
+<table>
+<tr><th>What you see</th><th>What to do</th></tr>
+<tr><td>Offline says <em>Saving inkflo to this device…</em> for a long time</td><td>Stay online and keep the page open for a minute. If it never finishes, reload the page.</td></tr>
+<tr><td>Offline says it is not available</td><td>Open inkflo from its web address (starting with https), not from a downloaded file.</td></tr>
+<tr><td>No Install button</td><td>On iPad use Share → Add to Home Screen. In Firefox, just keep using the page; it still works offline.</td></tr>
+<tr><td>My books are missing</td><td>You are probably in a different browser or a different copy of inkflo. Open the one you used before, or Import your .inkflo backup.</td></tr>
+<tr><td>I want the newest version</td><td>Open inkflo once while online. It updates itself, and the new version is used the next time you open it.</td></tr>
+</table>
 </section>
 
 <section id="everywhere">
@@ -445,6 +541,7 @@ section[hidden] { display: none; }
 <li><strong>Studio roles.</strong> Swap .inkflo files between students so one writes, one draws and one letters, like a 1940s comic studio.</li>
 <li><strong>Zine project.</strong> Collage, a one-sheet mini-zine print, and a fold-and-staple class anthology using the booklet print mode.</li>
 <li><strong>Web comic.</strong> A vertical scroll episode with page-break art, uploaded as a simple web page.</li>
+<li><strong>No internet in the lab?</strong> Hand out the offline folder (<a href="#offline">Working offline</a>), or have students install inkflo once at home. Tell them to export an .inkflo backup at the end of every session.</li>
 <li><strong>Everything stays on the device.</strong> Nothing is uploaded; collect work as .inkflo files or exported PDFs.</li>
 </ul>
 </section>

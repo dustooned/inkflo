@@ -1,9 +1,11 @@
-import { findLayer, newLayer, PT, type Fill, type Layer, type LayerGroup, type LayerType, type Pass, type Pt, type Stroke } from '../../doc/model';
+import { findLayer, LIQUIFY_MODES, newLayer, PT, type LiquifyMode, type Fill, type Layer, type LayerGroup, type LayerType, type Pass, type Pt, type Stroke } from '../../doc/model';
+import { DEFAULT_TONE_SCREEN, openLayerTone } from '../layertone';
+import { gesturePrefs } from '../../app/gestureprefs';
 import { DEFAULT_BRUSH, entry, PASS_STYLE, withGPenPressure, type BrushEntry, type GPenPressure } from '../../draw/brushes';
 import { AssistLock, DEFAULT_RULER, focusLines, speedLines, type GenLine, type Ruler, type RulerKind } from '../../draw/assist';
 import { dabsForStroke } from '../../engine/brush/dabs';
 import { smoothStroke } from '../../engine/brush/smoothing';
-import { constrainInkShape, editInkShape, inkPressureProfile, recognizeInkShape, shapeName, type InkShape } from '../../draw/quickcurve';
+import { constrainInkShape, editInkShape, inkPressureProfile, inkShapeOutline, recognizeInkShape, shapeName, type InkShape } from '../../draw/quickcurve';
 import { shapeStrokePoints } from '../../draw/shapeedit';
 import { brushPicker, brushStudio, warmBrush } from '../brushui';
 import { brushControl, clampToolValue } from '../brushcontrols';
@@ -15,13 +17,15 @@ import { smudgeTool } from '../smudgetool';
 import { placementOf, toSource, type Placement } from '../placement';
 import { markTool } from '../marktool';
 import { moveStrokes, type ClipPayload } from '../../app/clipboard';
-import { screentoneTool } from '../screentone';
+import { screentoneTool, type BucketQuery, type BucketResult } from '../screentone';
+import { simplify as simplifyOutline, traceOutline } from '../../draw/contour';
+import { flatAround } from '../../draw/fillarea';
 import { openAdjustments } from '../adjustments';
 import { openBookAssets } from '../bookassets';
 import { MARQUEE_SHAPES, marqueeShape } from '../marquee';
 import { closePopover, popover } from '../popover';
 import type { SymmetryMode } from '../../engine/core/adjust';
-import { layerKit, paintFill, passForType, rebuildPage, refAlpha, strokeStyle, type FillPaint, type LinePass } from '../../draw/replay';
+import { layerKit, paintFill, passForType, rebuildPage, refAlpha, strokeStyle, wallLayers, type FillPaint, type LinePass } from '../../draw/replay';
 import { FILL_THRESHOLD, FillKit, flatColours, openEnds } from '../../draw/fillkit';
 import type { Panel } from '../../geom/carve';
 import { planeCanvas, touchLayer } from '../../draw/residency';
@@ -35,13 +39,17 @@ import { invert, type Mat } from '../../engine/core/selxform';
 import { nearestGuide } from '../../geom/composition';
 import { prefs } from '../prefs';
 import { groupAt, groupLabel, insertIndex, layerOfType, panelForGroup } from '../../geom/groups';
+import { outlinesOverlap } from '../../geom/selection';
 import { browserPlaneOps } from '../../io/canvasops';
 import { variantOf, type DeskCtx, type DeskMode } from '../desk';
-import { confirmDialog, h, seg, slider, toast } from '../dom';
+import { compactSeg, confirmDialog, h, seg, slider, toast } from '../dom';
 import { layersPanel, type LayerScope, type LayerTarget, type LayerView } from '../layerspanel';
 import { drawVectorStroke, renderVectorLayer } from '../../render/vector';
 import { applyPanelTransform, renderPage } from '../../render/page';
 import { assetBins } from '../assetbins';
+import { openPerspective, setupAt, commitSetupAt } from '../perspective';
+import { constructionLines, measuringPoint, type PerspectiveSetup } from '../../geom/perspective';
+import { drawPerspectiveGuides, movePerspectiveHandle, perspectiveHandles } from '../perspectiveguides';
 import { sideChoice } from '../binpanel';
 import { brushWidth, eraseStrokes, hitStroke, pointAt, removePoint, reshape, scaleWidth, simplify, smooth, type VectorErase } from '../../draw/vectoredit';
 
@@ -62,6 +70,9 @@ interface InkPrefs {
   vectorStabilize?: number;
   /** How hard the Vector pen thins out points as each line lands (missing = light). */
   vectorPoints?: PointsLevel;
+  /** Paint tone: its own brush and the tone it lays (0–1). */
+  toneBrush?: string;
+  toneDensity?: number;
   gPenPressure?: GPenPressure;
   symmetry?: SymmetryMode;
   sizes: Record<string, number>;
@@ -151,14 +162,23 @@ const state = {
   /** Closure check: open line ends + what a tap would fill. */
   check: false,
 };
-type FillVariant = 'bucket' | 'drag' | 'lasso' | 'leftover' | 'flats';
+type FillVariant = 'bucket' | 'drag' | 'lasso' | 'leftover' | 'flats' | 'gradient';
 const FILL_HINT: Record<FillVariant, string> = {
   bucket: 'Tap an area. Drag sideways before lifting to tighten or loosen what counts as a line.',
   drag: 'Sweep across areas: each one you cross fills.',
   lasso: 'Draw a loop: every closed area inside it fills (hair, lace, crowds).',
   leftover: 'Scrub over specks the fill missed: they take the colour around them.',
   flats: 'Click a panel: every closed area gets its own flat colour, ready to recolour.',
+  gradient: 'Drag across an area: the gradient runs from where you start to where you let go.',
 };
+type GradArea = 'lines' | 'colour' | 'lasso' | 'selection' | 'panel';
+/** Gradient kinds ready to use: the "types" in the inspector. */
+const GRADIENT_TYPES: { name: string; note: string; set: Partial<{ start: string; end: string; blend: 'normal' | 'multiply' | 'screen'; opacity: number }> }[] = [
+  { name: 'Fade to clear', note: 'Colour fading out', set: { end: 'transparent', blend: 'normal', opacity: 1 } },
+  { name: 'Two colours', note: 'One colour into another', set: { start: '#F2C230', end: '#C8553D', blend: 'normal', opacity: 1 } },
+  { name: 'Shadow', note: 'Darkens the flat, keeps its hue', set: { end: 'transparent', blend: 'multiply', opacity: 0.6 } },
+  { name: 'Light', note: 'Lightens the flat', set: { end: 'transparent', blend: 'screen', opacity: 0.7 } },
+];
 /** The selected layer per page, for the session. */
 const activeLayer = new Map<string, string>();
 const targetByPage = new Map<string, LayerTarget>();
@@ -211,8 +231,22 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   } | null = null;
   /** Vector edits in progress. */
   let vdrag: { layerId: string; before: Stroke[]; index: number; grabbed: Stroke; grab: number; from: Pt; moved: boolean; kind: 'pull' | 'move' } | null = null;
-  let vbrush: { layerId: string; before: Stroke[]; last: Pt } | null = null;
+  let vbrush: { layerId: string; before: Stroke[]; path: Pt[]; radius: number; factor: number; frame: number; changed: boolean } | null = null;
   let verase: Pt[] | null = null;
+  /** Vector eraser QuickShape: the snapped shape (layer pixels) and where the pen held. */
+  let veraseShape: { shape: InkShape; grab: Pt; hold: Pt | null; timer: number } | null = null;
+  /** True when the held eraser path snapped to a shape. */
+  const veraseSnap = (): boolean => {
+    if (!verase || verase.length < 4 || !veraseShape || veraseShape.hold === null) return false;
+    const shape = recognizeInkShape(verase.map((q) => ({ x: q.x * dpi, y: q.y * dpi })));
+    if (!shape) return false;
+    const last = verase[verase.length - 1]!;
+    veraseShape = { ...veraseShape, shape, grab: { x: last.x * dpi, y: last.y * dpi } };
+    verase = inkShapeOutline(shape, Math.max(1, dpi / 150)).map((q) => ({ x: q.x / dpi, y: q.y / dpi }));
+    toast(`${shapeName(shape)} · drag to adjust`, 1400);
+    ctx.request();
+    return true;
+  };
   /** The selected vector line (Edit lines). */
   let vsel: { layerId: string; index: number } | null = null;
   let selectedNode: number | null = null;
@@ -221,6 +255,18 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   let pickingColor = false;
   /** A ruler handle being dragged. */
   let dragHandle: ((p: Pt) => void) | null = null;
+  let rulerDraft: { setup: PerspectiveSetup; at: Pt } | null = null;
+  let perspectiveAdjust = false, perspectiveGuides = true;
+  let perspectiveAt = { x: page.widthIn / 2, y: page.heightIn / 2 };
+  let perspectiveDrag: { id: string; from: Pt; before: PerspectiveSetup } | null = null;
+  const adjustingSetup = (): PerspectiveSetup => rulerDraft?.setup ?? setupAt(ctx, perspectiveAt) ?? { ruler: { ...structuredClone(ink.ruler), kind: 'perspective' } };
+  function togglePerspectiveAdjust(): void {
+    perspectiveAdjust = !perspectiveAdjust;
+    if (perspectiveAdjust) { perspectiveGuides = true; perspectiveAt = hover && panelAt(ctx.panels(), hover) ? { ...hover } : { x: page.widthIn / 2, y: page.heightIn / 2 }; shapeEditor.clear(); }
+    else { perspectiveDrag = null; rulerDraft = null; }
+    ctx.hint(perspectiveAdjust ? 'Adjust perspective: drag numbered points, H for horizon, or C for plane corners. Empty space will not draw. Escape returns to drawing.' : 'Drawing mode', { timeout: 5000 });
+    ctx.chrome(); ctx.request();
+  }
   /** Speed lines: the drag that sets their angle. */
   let lineDrag: { from: Pt; to: Pt } | null = null;
   let hover: Pt | null = null;
@@ -241,15 +287,18 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   };
 
   const eraseType = (): LayerType => (variantOf(mode, 'eraser') === 'pencil' ? 'pencil' : 'ink');
-  const sizeTool = (): SizedTool | null => (mode.tool === 'vpen' ? 'ink' : mode.tool === 'pencil' || mode.tool === 'ink' || mode.tool === 'eraser' ? mode.tool : null);
+  /** Paint tone, or the eraser on tone: both work on a painted tone layer (shown as dots). */
+  const toneStroke = () => mode.tool === 'tonebrush' || (mode.tool === 'eraser' && variantOf(mode, 'eraser') === 'tone');
+  const toneDensity = () => Math.max(0.05, Math.min(1, ink.toneDensity ?? 0.3));
+  const sizeTool = (): SizedTool | null => (mode.tool === 'vpen' || mode.tool === 'tonebrush' ? 'ink' : mode.tool === 'pencil' || mode.tool === 'ink' || mode.tool === 'eraser' ? mode.tool : null);
   /** The brush slot a tool uses: the vector pen draws with the ink brush (as outlines). */
-  const brushTool = (): LinePass | null => (mode.tool === 'vpen' ? 'ink' : mode.tool === 'pencil' || mode.tool === 'ink' ? mode.tool : null);
+  const brushTool = (): LinePass | null => (mode.tool === 'vpen' || mode.tool === 'tonebrush' ? 'ink' : mode.tool === 'pencil' || mode.tool === 'ink' ? mode.tool : null);
   const vectorErase = () => mode.tool === 'eraser' && variantOf(mode, 'eraser') === 'vector';
   const currentBrush = (t: LinePass): BrushEntry => {
-    const e = entry(mode.tool === 'vpen' ? ink.vectorBrush ?? '2dope-vector-ink' : ink.brush[t]);
+    const e = entry(mode.tool === 'vpen' ? ink.vectorBrush ?? '2dope-vector-ink' : mode.tool === 'tonebrush' ? ink.toneBrush ?? 'maru-pen' : ink.brush[t]);
     return withGPenPressure(e ?? entry(DEFAULT_BRUSH[t])!, ink.gPenPressure ?? 'balanced');
   };
-  const brushKey = (t: SizedTool) => t === 'eraser' ? 'eraser' : (mode.tool === 'vpen' ? 'vector' : t) + ':' + currentBrush(t).id;
+  const brushKey = (t: SizedTool) => t === 'eraser' ? 'eraser' : (mode.tool === 'vpen' ? 'vector' : mode.tool === 'tonebrush' ? 'tone' : t) + ':' + currentBrush(t).id;
   const sizeIn = (t: SizedTool) => {
     const saved = ink.sizes[brushKey(t)];
     const base = t === 'eraser' ? 0.09 : currentBrush(t).w;
@@ -274,6 +323,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   const stabilizeOf = (t: LinePass): number => (mode.tool === 'vpen' ? ink.vectorStabilize : ink.stabilize[t]) ?? currentBrush(t).settings.smoothing;
   function pickBrush(t: LinePass, e: BrushEntry): void {
     if (mode.tool === 'vpen') { ink.vectorBrush = e.id; delete ink.vectorStabilize; }
+    else if (mode.tool === 'tonebrush') ink.toneBrush = e.id;
     else { ink.brush[t] = e.id; delete ink.stabilize[t]; }
     saveInk();
     ctx.chrome();
@@ -288,7 +338,65 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     const paint = group?.layers.find((l) => l.visible && !l.locked && !l.vector && !l.image && !l.screenTone && art.planes[l.id]);
     openAdjustments(ctx, target === 'layer' ? active()?.layer.id ?? null : paint?.id ?? null, keepResident);
   }
-  const tone = screentoneTool(ctx, (id) => { activeLayer.set(page.id, id); ctx.chrome(); }, () => active()?.layer.id ?? null);
+  /** The Tone tool's Bucket: the closed line area around a tap, traced to an outline in panel space. */
+  let toneKitCache: { key: string; panels: Panel[]; kit: FillKit } | null = null;
+  function bucketTone(q: BucketQuery): BucketResult {
+    const panels = ctx.panels();
+    const vis = page.groups.map((g) => `${g.visible ? 1 : 0}${g.layers.map((l) => `${l.id}${l.visible ? 1 : 0}${l.fillRef ? 1 : 0}`).join('')}`).join('|');
+    const key = `${q.group.id}|${Object.entries(art.revs).map(([id, r]) => `${id}:${r}`).join(',')}|${vis}`;
+    let kit: FillKit;
+    if (toneKitCache && toneKitCache.key === key && toneKitCache.panels === panels) kit = toneKitCache.kit;
+    else {
+      kit = new FillKit((refer) => refAlpha(wallLayers(page, q.group, refer).filter((l) => !l.screenTone), art, art.width, art.height), art.width, art.height, dpi, panels.map((p) => p.source ?? p));
+      toneKitCache = { key, panels, kit };
+    }
+    const found = kit.mask({ at: q.at, color: '#000000', gap: q.gap, threshold: q.threshold, ...(q.grow ? { grow: q.grow } : {}), ...(q.referAll ? { refer: 'all' as const } : {}) });
+    if (!found || found.res.count < 16) return { problem: 'No closed area there. Tap in the white between lines, or raise Close gaps.' };
+    const panel = panelForGroup(panels, q.group);
+    const poly = (panel?.source ?? panel)?.pts ?? [];
+    const panelPx = Math.abs(poly.reduce((sum, a, i) => { const b = poly[(i + 1) % poly.length]!; return sum + (a.x * b.y - b.x * a.y); }, 0)) / 2 * dpi * dpi;
+    if (panelPx && found.res.count > panelPx * 0.9) return { problem: 'The lines here are open, so the bucket would fill the whole panel. Raise Close gaps or close the line.' };
+    const outline = simplifyOutline(traceOutline(found.res.mask, art.width, art.height, found.res), Math.max(0.75, dpi / 400));
+    if (outline.length < 3) return { problem: 'That area is too small to tone.' };
+    return { region: outline.map((p) => ({ x: p.x / dpi, y: p.y / dpi })) };
+  }
+  /** The colour of the flat fill under a point (the colour layers alone), or null where nothing is painted. */
+  function fillColourAt(p: Pt): string | null {
+    if (p.x < 0 || p.y < 0 || p.x >= page.widthIn || p.y >= page.heightIn) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const g = canvas.getContext('2d', { willReadFrequently: true })!;
+    const s = Math.min(dpi, 150);
+    g.translate(-Math.floor(p.x * s), -Math.floor(p.y * s));
+    renderPage(g, page, art, { scale: s, panels: ctx.panels(), frame: false, balloons: false, types: { pencil: false, ink: false, tone: false, reference: false } });
+    const data = g.getImageData(0, 0, 1, 1).data;
+    if (data[3]! < 128) return null;
+    return '#' + Array.from(data.slice(0, 3), (n) => n.toString(16).padStart(2, '0')).join('');
+  }
+
+  /** The Tone Bucket's Fill source: the painted flat around a tap, traced to an outline in panel space. */
+  function bucketFill(q: { at: Pt; group: LayerGroup }): BucketResult {
+    const w = art.width;
+    const hh = art.height;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = hh;
+    const cg = canvas.getContext('2d', { willReadFrequently: true })!;
+    for (let i = q.group.layers.length - 1; i >= 0; i--) {
+      const l = q.group.layers[i]!;
+      const plane = art.planes[l.id];
+      if (l.type === 'colour' && !l.screenTone && !l.image && l.visible && plane?.width) cg.drawImage(plane, 0, 0);
+    }
+    const data = cg.getImageData(0, 0, w, hh).data;
+    canvas.width = 0;
+    const flat = flatAround(data, w, hh, Math.floor(q.at.x * dpi), Math.floor(q.at.y * dpi));
+    if (!flat || flat.count < 16) return { problem: 'No painted fill there. Tap on a colour, or use the Lines source.' };
+    const outline = simplifyOutline(traceOutline(flat.mask, w, hh, flat), Math.max(0.75, dpi / 400));
+    if (outline.length < 3) return { problem: 'That fill is too small to tone.' };
+    return { region: outline.map((p) => ({ x: p.x / dpi, y: p.y / dpi })) };
+  }
+
+  const tone = screentoneTool(ctx, (id) => { activeLayer.set(page.id, id); ctx.chrome(); }, () => active()?.layer.id ?? null, { bucket: (q) => bucketTone(q), fillArea: (q) => bucketFill(q), fillColourAt: (p) => fillColourAt(p), pageColourAt: (p) => colourAt(p) });
   const selectImage = (id: string) => {
     activeLayer.set(page.id, id);
     contextGroupId = active()?.group.id ?? null;
@@ -332,6 +440,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
 
   function setTarget(next: LayerTarget): void {
     pixels.clear();
+    selection.clear();
     smudge.clear();
     shapeEditor.clear();
     target = next;
@@ -440,6 +549,30 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
    * Where the next mark goes. Returns the layer id and whether a layer was just created (so the
    * mark and the new layer combine into one undo step), or a reason it can't draw.
    */
+  /** The painted tone layer in the panel under the pen (made, shown as tone, when painting starts). */
+  function resolveTone(p: Pt, create: boolean): { layerId: string; created: boolean } | string {
+    if (target === 'layer') return resolve(p, 'tone', create);
+    const group = groupAt(page, ctx.panels(), p);
+    if (group.locked || !group.visible) return `${groupLabel(page, ctx.panels(), group)} is ${group.locked ? 'locked' : 'hidden'}.`;
+    const existing = group.layers.find((l) => l.type === 'tone' && !l.screenTone && !l.vector);
+    if (existing) {
+      if (existing.locked) return `“${existing.name}” in ${groupLabel(page, ctx.panels(), group)} is locked.`;
+      if (!existing.visible) return `“${existing.name}” in ${groupLabel(page, ctx.panels(), group)} is hidden.`;
+      return { layerId: existing.id, created: false };
+    }
+    if (!create) return `No painted tone in ${groupLabel(page, ctx.panels(), group)} to erase.`;
+    const layer = newLayer('tone');
+    layer.name = 'Painted tone';
+    layer.fillRef = false;
+    layer.asTone = { ...DEFAULT_TONE_SCREEN };
+    const gid = group.id;
+    studio.editPage(page, 'New tone layer', ['groups'], (pg) => {
+      const g = pg.groups.find((x) => x.id === gid)!;
+      g.layers.splice(insertIndex(g, 'tone'), 0, layer);
+    });
+    return { layerId: layer.id, created: true };
+  }
+
   function resolve(p: Pt, type: LayerType, create: boolean, vector = false): { layerId: string; created: boolean } | string {
     if (target === 'layer') {
       const a = active();
@@ -486,26 +619,37 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
 
   function colourControls(fill: boolean): HTMLElement[] {
     const name = fill ? 'Fill colour' : 'Ink colour';
-    const input = h('input', { type: 'color', value: fill ? state.color : ink.color, 'aria-label': name });
+    const hex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#ffffff');
+    const input = h('input', { type: 'color', value: hex(fill ? state.color : ink.color), 'aria-label': name });
     input.addEventListener('input', () => {
       if (fill) state.color = input.value;
-      else { ink.color = input.value; saveInk(); }
+      else { ink.color = input.value; inkClear = false; saveInk(); ctx.chrome(); }
     });
-    return [h('label', { class: 'mini' }, name, input),
+    // the transparent colour: painting with it erases in the brush's own shape
+    const clearBtn = fill || mode.tool === 'vpen' ? null : h('button', { type: 'button', class: 'swatch-clear', 'aria-pressed': String(inkClear), 'aria-label': 'Transparent colour: paint to erase', title: 'Transparent colour: the brush erases, in its own shape', onclick: () => { inkClear = !inkClear; ctx.chrome(); } });
+    return [h('label', { class: 'mini' }, name, input), ...(clearBtn ? [clearBtn] : []),
       h('button', { type: 'button', class: 'btn', 'aria-pressed': String(pickingColor), onclick: () => { pickingColor = !pickingColor; ctx.chrome(); ctx.request(); } }, pickingColor ? 'Tap the canvas' : 'Eyedropper')];
   }
+  /** Colour gradient settings (session) and the drag / area being drawn. */
+  const grad = { kind: 'linear' as 'linear' | 'radial', start: '#3F6C9E', end: 'transparent', blend: 'normal' as 'normal' | 'multiply' | 'screen', opacity: 1, area: 'lines' as GradArea };
+  let gradDrag: { from: Pt; to: Pt } | null = null;
+  let gradLasso: Pt[] | null = null;
   let t0 = 0;
   let createdForStroke = false;
+  /** The transparent colour is chosen for Brush, Pencil and Paint tone (they erase, CSP-style). */
+  let inkClear = false;
 
   function beginStroke(p: Pt, e: PointerEvent): void {
     const tool = sizeTool()!;
-    const erase = tool === 'eraser';
+    // painting with the transparent colour erases on the tool's own layer, in its brush's shape
+    const clearing = inkClear && tool !== 'eraser' && mode.tool !== 'vpen';
+    const erase = tool === 'eraser' || clearing;
     const vector = mode.tool === 'vpen';
-    const type: LayerType = erase ? eraseType() : tool;
+    const type: LayerType = tool === 'eraser' ? eraseType() : clearing ? (tool as LayerType) : tool;
     const { guide, snapGuide } = prefs();
     const snap = !erase && snapGuide ? nearestGuide(guide, page.widthIn, page.heightIn, p, 8 / ctx.scale()) : undefined;
     if (snap) p = snap.point;
-    const target = resolve(p, type, !erase, vector);
+    const target = toneStroke() ? resolveTone(p, !erase) : resolve(p, type, !erase, vector);
     if (typeof target === 'string') {
       toast(target);
       return;
@@ -518,10 +662,12 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     p = mapPanelPoint(p, inverse);
     // the brush's own pass (pencil blue / ink black), recorded when it differs from the layer's
     const pass: LinePass = erase ? passForType(layer.type) : currentBrush(tool as LinePass).pass;
-    const brushId = erase ? DEFAULT_BRUSH[pass] : studio.brushId(currentBrush(tool as LinePass));
+    const brushId = clearing ? studio.brushId(currentBrush(tool as LinePass)) : erase ? DEFAULT_BRUSH[pass] : studio.brushId(currentBrush(tool as LinePass));
     const w = sizeIn(tool);
     const opacity = toolOpacity(tool);
-    const color = !erase && pass === 'ink' && ink.color !== PASS_STYLE.ink.color ? ink.color : undefined;
+    // Paint tone lays a grey whose darkness is the tone: 30% tone prints as 30% dots
+    const toneGrey = mode.tool === 'tonebrush' ? '#' + Math.round(255 * (1 - toneDensity())).toString(16).padStart(2, '0').repeat(3) : undefined;
+    const color = toneGrey ?? (!erase && pass === 'ink' && ink.color !== PASS_STYLE.ink.color ? ink.color : undefined);
     const seed = (Date.now() % 1_000_000) * 100 + (seedCounter++ % 100);
     const record: StrokeRecord = { id: `s${seed}`, ...strokeStyle(brushId, w, pass, dpi, erase, opacity, color), seed, points: [] };
     const sym = ink.symmetry;
@@ -543,7 +689,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       walker: new DabWalker(record.brush, seed),
       smoother: erase ? new Smoother(0, false) : new Smoother(stabilizeOf(tool as LinePass), b.pulledString, ctx.scale() / dpi, { stabilize: b.stabilize, motion: b.motionFilter, expression: b.expression }),
       assist: new AssistLock<StrokePoint>(
-        snap ? { ...ink.ruler, kind: 'parallel', angle: snap.angle } : erase ? { ...ink.ruler, kind: 'off' } : rulerInPx(),
+        snap ? { ...ink.ruler, kind: 'parallel', angle: snap.angle } : erase ? { ...ink.ruler, kind: 'off' } : rulerInPx(p),
         { x: p.x * dpi, y: p.y * dpi },
         0.06 * dpi,
       ),
@@ -560,8 +706,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   }
 
   /** The ruler in canvas pixels (the stroke's units). */
-  function rulerInPx(): Ruler {
-    const r = ink.ruler;
+  function rulerInPx(p: Pt): Ruler {
+    const r = setupAt(ctx, p)?.ruler ?? ink.ruler;
     return { ...r, center: { x: r.center.x * dpi, y: r.center.y * dpi }, vps: r.vps.map((v) => ({ x: v.x * dpi, y: v.y * dpi })) };
   }
 
@@ -576,8 +722,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       }
     }
     if (live.vector) ctx.request();
-    // QuickShape: hold still at the end of a freehand stroke
-    if (ink.quickShape && !live.assist.active && !live.stroke.erase) {
+    // QuickShape: hold still at the end of a freehand stroke (erasers too)
+    if (ink.quickShape && !live.assist.active) {
       const hold = live.holdAt;
       if (!hold || Math.hypot(sp.x - hold.x, sp.y - hold.y) * ctx.scale() / dpi >= 2) {
         live.holdAt = sp;
@@ -758,7 +904,9 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       if (created) studio.undo();
       return 0;
     }
-    const kept = done.map((d) => d.fill);
+    // remember where in the layer's strokes each fill falls, so a rebuild lays them in order
+    const strokeCount = findLayer(page, layerId)?.layer.strokes.length ?? 0;
+    const kept = done.map((d) => ({ ...d.fill, strokes: strokeCount }));
     keepResident();
     studio.run(
       {
@@ -830,6 +978,12 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   function fillDown(p: Pt, e: PointerEvent): void {
     const v = fillVariant();
     if (v === 'flats') { sweep = [p]; return; }
+    if (v === 'gradient') {
+      // Lasso area: draw the area first, then drag the direction inside it
+      if (grad.area === 'lasso' && !gradLasso) { sweep = [p]; return; }
+      gradDrag = { from: p, to: p };
+      return;
+    }
     if (v === 'bucket') {
       const t = fillTarget(p);
       if (!t) return;
@@ -840,6 +994,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   }
 
   function fillMove(p: Pt, e: PointerEvent): void {
+    if (gradDrag) { gradDrag.to = p; ctx.request(); return; }
     if (pour) {
       const dx = e.clientX - pour.x0;
       if (Math.abs(dx) < 6 && !preview) return;
@@ -861,6 +1016,20 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   }
 
   function fillUp(): void {
+    if (gradDrag) {
+      const d = gradDrag;
+      gradDrag = null;
+      commitGradient(d.from, d.to);
+      ctx.request();
+      return;
+    }
+    if (sweep && fillVariant() === 'gradient') {
+      const path = sweep;
+      sweep = null;
+      if (path.length >= 3) { gradLasso = path; ctx.hint('Area set. Now drag the gradient\u2019s direction inside it.', { timeout: 2600 }); }
+      ctx.request();
+      return;
+    }
     if (pour) {
       const pr = pour;
       pour = null;
@@ -911,6 +1080,71 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     ctx.request();
   }
 
+  /** Lay a colour gradient from `from` to `to` over the chosen area (one undo step). */
+  function commitGradient(from: Pt, to: Pt): void {
+    if (Math.hypot(to.x - from.x, to.y - from.y) * ctx.scale() < 8) { toast('Drag across the area to set the gradient\u2019s direction.'); return; }
+    const t = fillTarget(from);
+    if (!t) return;
+    const at = pointInLayer(from, t.layerId);
+    let area: 'lines' | 'colour' | 'lasso' = grad.area === 'panel' || grad.area === 'selection' ? 'lasso' : grad.area;
+    let lasso: Pt[] | undefined;
+    if (grad.area === 'lasso') lasso = gradLasso?.map((q) => pointInLayer(q, t.layerId));
+    if (grad.area === 'selection') {
+      const sel = pixels.lastArea();
+      if (!sel || sel.length < 3) { toast('Select an area with the Transform tool first (or use Lasso).'); return; }
+      area = 'lasso';
+      lasso = sel.map((q) => pointInLayer(q, t.layerId));
+    }
+    if (grad.area === 'panel') {
+      const panel = panelAt(ctx.panels(), from);
+      lasso = (panel?.source ?? panel)?.pts.map((q) => ({ ...q }));
+    }
+    if (area === 'lasso' && (!lasso || lasso.length < 3)) { area = 'lines'; lasso = undefined; }
+    const fill: Fill = {
+      ...baseFill(at),
+      color: grad.start === 'transparent' ? grad.end : grad.start,
+      gradient: {
+        kind: grad.kind, from: at, to: pointInLayer(to, t.layerId), start: grad.start, end: grad.end,
+        ...(grad.blend !== 'normal' ? { blend: grad.blend } : {}), ...(grad.opacity < 1 ? { opacity: grad.opacity } : {}),
+        area, ...(lasso ? { lasso } : {}),
+      },
+    };
+    const n = commitFills(t.layerId, [fill], t.created, 'Gradient');
+    if (!n) toast(grad.area === 'colour' ? 'Start the drag on a flat colour (or choose Inside lines).' : 'Nothing to fill there: start inside an area.');
+    if (grad.area === 'lasso') gradLasso = null;
+  }
+
+  const gradShape = () => seg<'linear' | 'radial'>([{ id: 'linear', label: 'Linear' }, { id: 'radial', label: 'Radial' }], grad.kind, (v) => { grad.kind = v; ctx.chrome(); }, 'Gradient shape');
+  const gradAreaSeg = () => seg<GradArea>([{ id: 'lines', label: 'Inside lines' }, { id: 'colour', label: 'Same colour' }, { id: 'lasso', label: 'Lasso' }, { id: 'selection', label: 'Selection' }, { id: 'panel', label: 'Panel' }], grad.area, (v) => { grad.area = v; gradLasso = null; ctx.chrome(); ctx.request(); }, 'Gradient area');
+
+  function gradientControls(): HTMLElement[] {
+    const colour = (label: string, value: string, set: (v: string) => void) => {
+      const input = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff', 'aria-label': label });
+      input.addEventListener('input', () => { set(input.value); });
+      input.addEventListener('change', () => ctx.chrome());
+      const clear = h('button', { type: 'button', class: 'swatch-clear', 'aria-pressed': String(value === 'transparent'), 'aria-label': label + ': transparent', title: label + ': transparent', onclick: () => { set('transparent'); ctx.chrome(); } });
+      return h('span', { class: 'mini' }, label, input, clear);
+    };
+    return [gradShape(), colour('From', grad.start, (v) => (grad.start = v)), colour('To', grad.end, (v) => (grad.end = v)), gradAreaSeg()];
+  }
+
+  function gradientInspector(): HTMLElement {
+    const opacity = slider('Opacity', 5, 100, 5, Math.round(grad.opacity * 100), (v) => `${v}%`, (v) => { grad.opacity = v / 100; });
+    const note = grad.area === 'colour' ? 'Same colour follows the flat you start on, so a shadow stays on the jacket and off the sky.'
+      : grad.area === 'lasso' ? (gradLasso ? 'Area drawn: drag the direction inside it.' : 'Draw the area first, then drag the direction.')
+        : grad.area === 'selection' ? (pixels.lastArea() ? 'Uses the area you last selected with the Transform tool (dashed outline).' : 'Select an area with the Transform tool first; it stays ready here.')
+        : grad.area === 'panel' ? 'Covers the whole panel you start in.' : 'Fills the area the line art encloses, like the bucket.';
+    return h('div', { class: 'sec stack gradient-settings' },
+      h('h4', {}, 'Gradient'),
+      h('div', { class: 'tone-presets', role: 'group', 'aria-label': 'Gradient types' }, GRADIENT_TYPES.map((t) =>
+        h('button', { type: 'button', class: 'btn', title: t.note, onclick: () => { Object.assign(grad, t.set); ctx.chrome(); } }, t.name))),
+      h('div', { class: 'field' }, 'Shape', gradShape()),
+      h('div', { class: 'field' }, 'Area', gradAreaSeg()),
+      h('div', { class: 'field' }, 'Blend', seg<'normal' | 'multiply' | 'screen'>([{ id: 'normal', label: 'Normal' }, { id: 'multiply', label: 'Shadow' }, { id: 'screen', label: 'Light' }], grad.blend, (v) => { grad.blend = v; ctx.chrome(); }, 'Gradient blend')),
+      opacity,
+      h('p', { class: 'note flush' }, note));
+  }
+
   function autoFlats(p: Pt): void {
     const panel = panelAt(ctx.panels(), p);
     const t = fillTarget(p);
@@ -947,6 +1181,28 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       if (panel) applyPanelTransform(g, panel, s);
       g.imageSmoothingEnabled = false;
       g.drawImage(preview.img, (preview.x0 / dpi) * s, (preview.y0 / dpi) * s, (preview.img.width / dpi) * s, (preview.img.height / dpi) * s);
+      g.restore();
+    }
+    const selArea = mode.tool === 'fill' && fillVariant() === 'gradient' && grad.area === 'selection' ? pixels.lastArea() : null;
+    if (selArea && selArea.length > 2) {
+      g.save();
+      g.strokeStyle = '#5eafc1'; g.lineWidth = 2; g.setLineDash([5, 4]);
+      g.beginPath(); selArea.forEach((q, i) => (i ? g.lineTo(q.x * s, q.y * s) : g.moveTo(q.x * s, q.y * s))); g.closePath(); g.stroke();
+      g.restore();
+    }
+    if (gradLasso && gradLasso.length > 2 && fillVariant() === 'gradient') {
+      g.save();
+      g.strokeStyle = '#2F6F7E'; g.lineWidth = 2; g.setLineDash([6, 4]);
+      g.beginPath(); gradLasso.forEach((q, i) => (i ? g.lineTo(q.x * s, q.y * s) : g.moveTo(q.x * s, q.y * s))); g.closePath(); g.stroke();
+      g.restore();
+    }
+    if (gradDrag) {
+      const { from, to } = gradDrag;
+      g.save();
+      g.strokeStyle = '#2F6F7E'; g.fillStyle = '#FFFDF7'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(from.x * s, from.y * s); g.lineTo(to.x * s, to.y * s); g.stroke();
+      if (grad.kind === 'radial') { g.setLineDash([5, 4]); g.beginPath(); g.arc(from.x * s, from.y * s, Math.hypot(to.x - from.x, to.y - from.y) * s, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); }
+      for (const q of [from, to]) { g.beginPath(); g.arc(q.x * s, q.y * s, 6, 0, Math.PI * 2); g.fill(); g.stroke(); }
       g.restore();
     }
     if (sweep && sweep.length > 1) {
@@ -1104,9 +1360,12 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
 
   /** Ruler handles (page inches) and how to move them. */
   function handles(): { at: Pt; move: (p: Pt) => void }[] {
-    const r = ink.ruler;
+    const at = hover ?? { x: page.widthIn / 2, y: page.heightIn / 2 };
+    const saved = rulerDraft?.setup ?? setupAt(ctx, at);
+    const r = saved?.ruler ?? ink.ruler;
+    const moved = () => { if (saved) rulerDraft ??= { setup: saved, at }; };
     if (r.kind === 'radial') return [{ at: r.center, move: (p) => (r.center = p) }];
-    if (r.kind === 'perspective') return r.vps.map((v, i) => ({ at: v, move: (p: Pt) => (r.vps[i] = p) }));
+    if (r.kind === 'perspective') return r.vps.map((v, i) => ({ at: v, move: (p: Pt) => { r.vps[i] = p; moved(); } }));
     return [];
   }
 
@@ -1115,6 +1374,9 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       const r = ink.ruler;
       const kids: HTMLElement[] = [
         h('h4', {}, 'Ruler'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { closePopover(); openPerspective(ctx, ink.ruler); } }, 'Saved setups & construction…'),
+        h('button', { class: 'btn', type: 'button', 'aria-pressed': String(perspectiveAdjust), onclick: () => { closePopover(); togglePerspectiveAdjust(); } }, 'Adjust perspective on page'),
+        ...(page.perspective || page.perspectivePanels?.length ? [h('p', { class: 'note' }, 'Saved page/panel setups override this device ruler. Edit or clear them in Saved setups.')] : []),
         seg<RulerKind>(RULERS, r.kind, (v) => { r.kind = v; ctx.hint(v === 'off' ? 'Drawing assist off' : 'Drawing assist · ' + RULERS.find((x) => x.id === v)!.label, { timeout: 2200 }); saveInk(); rebuildMenu(); ctx.request(); anchor.textContent = `📐 ${RULERS.find((x) => x.id === v)!.label}`; }, 'Ruler'),
       ];
       if (r.kind === 'parallel') kids.push(slider('Angle', -90, 90, 1, r.angle, (v) => `${v}°`, (v) => { r.angle = v; ctx.request(); }, () => saveInk()));
@@ -1136,9 +1398,9 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
           : r.kind === 'parallel' ? 'Strokes run at the ruler angle.'
           : r.kind === 'radial' ? 'Strokes aim at the centre. Drag the handle to move it.'
           : 'Strokes pick the vanishing point that matches their direction. Drag the handles; they can sit off the page.';
-        kids.push(h('p', { class: 'note', style: 'margin:4px 8px' }, tip));
+        kids.push(h('p', { class: 'note m-4-8' }, tip));
       }
-      return h('div', { style: 'width:250px' }, ...kids);
+      return h('div', { class: 'w-250' }, ...kids);
     };
     const holder = h('div', {}, build());
     const rebuildMenu = () => holder.replaceChildren(build());
@@ -1147,12 +1409,17 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
 
   /** Faint guides for the active ruler, and its handles. */
   function drawRuler(g: CanvasRenderingContext2D, s: number): void {
-    const r = ink.ruler;
+    if (!perspectiveGuides) return;
+    if (perspectiveAdjust) { drawPerspectiveGuides(g, adjustingSetup(), page.widthIn, page.heightIn, s, { handles: true }); return; }
+    const setup = rulerDraft?.setup ?? setupAt(ctx, hover ?? { x: page.widthIn / 2, y: page.heightIn / 2 });
+    const r = setup?.ruler ?? ink.ruler;
     if (r.kind === 'off' || r.kind === 'straight' || !brushTool()) return;
+    if (r.kind === 'perspective') { drawPerspectiveGuides(g, setup ?? { ruler: r }, page.widthIn, page.heightIn, s); return; }
     g.save();
     g.strokeStyle = 'rgba(200,85,61,.35)';
     g.lineWidth = 1;
     g.beginPath();
+    if (setup) for (const line of constructionLines(setup)) line.forEach((p, i) => i ? g.lineTo(p.x * s, p.y * s) : g.moveTo(p.x * s, p.y * s));
     const ray = (o: Pt, a: number) => {
       g.moveTo(o.x * s, o.y * s);
       g.lineTo((o.x + Math.cos(a) * 40) * s, (o.y + Math.sin(a) * 40) * s);
@@ -1164,13 +1431,23 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     } else if (r.kind === 'radial') {
       for (let k = 0; k < 36; k++) ray(r.center, (k / 36) * Math.PI * 2);
     } else {
-      for (const v of r.vps) for (let k = 0; k < 48; k++) ray(v, (k / 48) * Math.PI * 2);
+      // Aim through the trim perimeter so even very distant vanishing points have visible guides.
+      for (const v of r.vps) for (let k = 0; k <= 12; k++) {
+        const t = k / 12;
+        for (const p of [{ x: t * page.widthIn, y: 0 }, { x: t * page.widthIn, y: page.heightIn }, { x: 0, y: t * page.heightIn }, { x: page.widthIn, y: t * page.heightIn }]) {
+          g.moveTo(v.x * s, v.y * s); g.lineTo((p.x + (p.x - v.x) * .05) * s, (p.y + (p.y - v.y) * .05) * s);
+        }
+      }
       if (r.vps.length > 1) {
         g.moveTo(r.vps[0]!.x * s, r.vps[0]!.y * s);
         g.lineTo(r.vps[1]!.x * s, r.vps[1]!.y * s);
       }
     }
     g.stroke();
+    if (setup?.measure && setup.plane) {
+      const at = measuringPoint(setup.plane);
+      if (at) { g.fillStyle = '#317d9b'; g.beginPath(); g.arc(at.x * s, at.y * s, 5, 0, Math.PI * 2); g.fill(); g.font = '12px sans-serif'; g.fillText('D', at.x * s + 8, at.y * s); }
+    }
     for (const hd of handles()) {
       g.fillStyle = 'rgba(255,255,255,.9)';
       g.strokeStyle = '#C8553D';
@@ -1225,16 +1502,42 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     return page.groups.filter((g) => g.visible && !g.locked).flatMap((g) => g.layers.filter((l) => l.vector && l.visible && !l.locked)).reverse();
   }
 
-  const selection = vectorSelection(ctx, (p) => {
-    const layers = editableVectors();
-    if (target === 'layer') return layers;
-    const id = groupAt(page, ctx.panels(), p).id;
-    const inContext = (l: Layer) => findLayer(page, l.id)?.group.id === id;
-    return [...layers.filter(inContext), ...layers.filter((l) => !inContext(l))];
-  }, editVector, (id) => layerPlacement(id));
+  /** Start with the pen's group, then look for artwork elsewhere inside the finished outline. */
+  function layersInSelection(outline: Pt[], from: Pt, accepts: (layer: Layer) => boolean): Layer[] {
+    const editable = (layer: Layer) => layer.visible && !layer.locked && layer.opacity > 0 &&
+      (state.showPencil || layer.type !== 'pencil') && accepts(layer);
+    if (target === 'layer') {
+      const a = active();
+      return a && a.group.visible && !a.group.locked && a.group.opacity > 0 && editable(a.layer) ? [a.layer] : [];
+    }
+    const panels = ctx.panels();
+    const first = groupAt(page, panels, from);
+    const groups = [first, ...page.groups.filter((g) => g !== first)];
+    return groups.flatMap((group) => {
+      if (!group.visible || group.locked || group.opacity <= 0) return [];
+      const panel = group.kind === 'panel' ? panelForGroup(panels, group) : null;
+      const inside = !(group.kind === 'panel' && (group.mask || panel?.transform)) ||
+        !!panel && outlinesOverlap(outline, panel.pts);
+      return group.layers.filter((layer) => editable(layer) && (inside || layer.overFrame))
+        .sort((a, b) => Number(b.overFrame) - Number(a.overFrame));
+    });
+  }
 
+  const paintLayer = (l: Layer) => !l.vector && !l.image && !l.screenTone;
+  const selectionHint = (vector: boolean) => {
+    const a = target === 'layer' ? active() : null;
+    if (a?.layer.locked || a?.group.locked) return 'That layer is locked. Unlock it in Layers to select its art.';
+    if (a?.layer.image) return 'Use Position image to move or resize this placed image.';
+    if (a?.layer.screenTone) return 'Open this layer in Screentone to edit its tone areas.';
+    if (a?.layer.vector && !vector) return 'This is a vector layer. Use Select lines to move its strokes.';
+    if (a && !a.layer.vector && vector) return 'This is a paint layer. Use Transform to move the selected pixels.';
+    return vector ? 'No editable vector lines inside the outline. Use Transform for paint.'
+      : 'No editable paint inside the outline. You can still use the area for a Colour gradient.';
+  };
+  const selection = vectorSelection(ctx, (outline, from) => layersInSelection(outline, from, (layer) => !!layer.vector),
+    editVector, layerPlacement, () => selectionHint(true));
   const rasterLayersAt = (p: Pt) => {
-    const allowed = (l: Layer) => l.visible && !l.locked && !l.vector && !l.image && !l.screenTone && (state.showPencil || l.type !== 'pencil');
+    const allowed = (l: Layer) => l.visible && !l.locked && paintLayer(l) && (state.showPencil || l.type !== 'pencil');
     if (target === 'layer') {
       const a = active();
       return a && a.group.visible && !a.group.locked && allowed(a.layer) ? [a.layer] : [];
@@ -1243,13 +1546,72 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     if (!group.visible || group.locked) return [];
     return group.layers.filter(allowed).sort((a, b) => Number(b.overFrame) - Number(a.overFrame));
   };
-  const pixels = rasterSelection(ctx, rasterLayersAt, keepResident, (id) => layerPlacement(id));
+  const pixels = rasterSelection(ctx, (outline, from) => layersInSelection(outline, from, paintLayer),
+    keepResident, layerPlacement, () => selectionHint(false));
+  /** The Select tool hands each pick to the line or paint controller; this is the one holding it. */
+  let picked: 'selection' | 'pixels' | null = null;
+  const heldBy = () => (picked === 'selection' ? selection : picked === 'pixels' ? pixels : null);
+  const using = (id: 'selection' | 'pixels') => mode.tool === id || (mode.tool === 'select' && picked === id);
+  const clearPicks = () => { pixels.clear(); selection.clear(); picked = null; };
+  /** A paint layer that has ink under `p`, topmost first. */
+  function paintAt(p: Pt): Layer | null {
+    const visible = page.groups.filter((g) => g.visible && !g.locked && g.opacity > 0)
+      .flatMap((g) => g.layers).filter((l) => l.visible && !l.locked && l.opacity > 0 && paintLayer(l) && (state.showPencil || l.type !== 'pencil'));
+    for (const layer of visible.reverse()) {
+      const plane = art.planes[layer.id];
+      if (!plane) continue;
+      const q = pointInLayer(p, layer.id);
+      // a few screen pixels of reach, so a thin line can be tapped
+      const r = Math.max(1, Math.round(6 / ctx.scale() * book.dpi));
+      const x0 = Math.max(0, Math.floor(q.x * book.dpi) - r), y0 = Math.max(0, Math.floor(q.y * book.dpi) - r);
+      const w = Math.min(plane.width, Math.floor(q.x * book.dpi) + r + 1) - x0, h = Math.min(plane.height, Math.floor(q.y * book.dpi) + r + 1) - y0;
+      if (w <= 0 || h <= 0) continue;
+      const px = plane.getContext('2d')!.getImageData(x0, y0, w, h).data;
+      for (let i = 3; i < px.length; i += 4) if (px[i]! > 8) return layer;
+    }
+    return null;
+  }
+  function selectDown(p: Pt, e: PointerEvent): void {
+    const held = heldBy();
+    if (picked === 'pixels' && pixels.wantsPress()) { pixels.down(p, e, 'rectangle'); return; }
+    if (picked === 'selection' && selection.wantsPress()) { selection.down(p, e, 'rectangle'); return; }
+    if (e.shiftKey && picked === 'selection' && selection.hasSelection() && hitVector(p) && selection.addAt(p, 8 / ctx.scale())) return;
+    if (held?.tryGrab(p, e)) return;
+    if (held?.pending()) { toast('Apply or cancel the transform before selecting something else.'); return; }
+    clearPicks();
+    if (hitVector(p) && selection.pickAt(p, 8 / ctx.scale())) {
+      picked = 'selection';
+      selection.tryGrab(p, e);
+    } else {
+      const paint = paintAt(p);
+      if (paint && pixels.pickLayer(paint)) {
+        picked = 'pixels';
+        pixels.tryGrab(p, e);
+      } else if (images.hits(p)) {
+        // a placed image: its own tool moves and resizes it (Q returns to Select)
+        picked = null;
+        mode.tool = 'image';
+        images.start(p);
+      } else if (marks.hits(p)) {
+        picked = null;
+        mode.tool = 'mark';
+        marks.down(p);
+      } else {
+        // empty space: drag a box round lines
+        picked = 'selection';
+        selection.down(p, e, 'rectangle');
+      }
+    }
+    ctx.chrome();
+    ctx.request();
+  }
   const smudge = smudgeTool(ctx, rasterLayersAt, keepResident, (id) => layerPlacement(id));
   let smudgeSize = 18;
   let smudgeStrength = 0.55;
   let cloneFrom: Pt | undefined;
   let pickingClone = false;
-  const pixelBrush = () => mode.tool === 'smudge' || mode.tool === 'clone';
+  const pixelBrush = () => mode.tool === 'smudge' || mode.tool === 'clone' || mode.tool === 'liquify';
+  const liquifyMode = (): LiquifyMode => LIQUIFY_MODES.find((m) => m === variantOf(mode, 'liquify')) ?? 'push';
   const smudgePoint = (p: Pt, e: PointerEvent) => ({ ...p, pressure: e.pointerType === 'pen' ? e.pressure : 1 });
 
   function hitVector(p: Pt): { layer: Layer; index: number; at: number } | null {
@@ -1282,6 +1644,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   }
 
   const editVariant = (): EditVariant => (variantOf(mode, 'vedit') || 'pull') as EditVariant;
+  const widthEditing = () => mode.tool === 'vedit' && (editVariant() === 'wider' || editVariant() === 'thinner');
 
   function vectorDown(p: Pt, addNode = false): void {
     if (vectorErase()) {
@@ -1290,6 +1653,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         return;
       }
       verase = [p];
+      veraseShape = ink.quickShape ? { shape: { kind: 'line', a: { x: 0, y: 0 }, b: { x: 0, y: 0 } }, grab: { x: 0, y: 0 }, hold: p, timer: 0 } : null;
       return;
     }
     const v = editVariant();
@@ -1325,30 +1689,64 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       toast('No vector lines here. The Vector pen (V) makes them.');
       return;
     }
-    vbrush = { layerId: layer.id, before: structuredClone(layer.strokes), last: pointInLayer(p, layer.id) };
+    vbrush = { layerId: layer.id, before: layer.strokes, path: [], radius: vstate.widthR,
+      factor: v === 'wider' ? 1.2 : 1 / 1.2, frame: 0, changed: false };
+    studio.drawing = true;
     widthBrush(p);
   }
 
-  function widthBrush(p: Pt): void {
-    if (!vbrush) return;
-    const layer = findLayer(page, vbrush.layerId)?.layer;
+  function previewWidth(brush: NonNullable<typeof vbrush>): void {
+    const layer = findLayer(page, brush.layerId)?.layer;
     if (!layer) return;
-    p = pointInLayer(p, layer.id);
-    const factor = editVariant() === 'wider' ? 1.08 : 1 / 1.08;
     let any = false;
-    layer.strokes = layer.strokes.map((st) => {
-      const next = brushWidth(st, [vbrush!.last, p], vstate.widthR, factor);
+    const strokes = brush.before.map((st) => {
+      const next = brushWidth(st, brush.path, brush.radius, brush.factor);
       if (next) any = true;
       return next ?? st;
     });
-    vbrush.last = p;
-    if (any) redrawVector(layer.id);
+    if (any || brush.changed) {
+      layer.strokes = any ? strokes : brush.before;
+      redrawVector(layer.id);
+    }
+    brush.changed = any;
+  }
+
+  function widthBrush(p: Pt, finish = false): void {
+    const brush = vbrush;
+    if (!brush) return;
+    p = pointInLayer(p, brush.layerId);
+    const last = brush.path.at(-1);
+    const spacing = finish ? 1e-6 : Math.min(0.008, brush.radius / 8);
+    const add = !last || Math.hypot(p.x - last.x, p.y - last.y) >= spacing;
+    if (add) brush.path.push(p);
+    if (finish) {
+      if (brush.frame) cancelAnimationFrame(brush.frame);
+      if (brush.frame || add) previewWidth(brush);
+      brush.frame = 0;
+    } else if (add && !brush.frame) {
+      brush.frame = requestAnimationFrame(() => {
+        brush.frame = 0;
+        if (vbrush === brush) previewWidth(brush);
+      });
+    }
   }
 
   function vectorMove(p: Pt): void {
+    if (verase && veraseShape && veraseShape.hold === null) {
+      // snapped: the pen adjusts the shape, as with a brush
+      const shape = editInkShape(veraseShape.shape, veraseShape.grab, { x: p.x * dpi, y: p.y * dpi });
+      verase = inkShapeOutline(shape, Math.max(1, dpi / 150)).map((q) => ({ x: q.x / dpi, y: q.y / dpi }));
+      ctx.request();
+      return;
+    }
     if (verase) {
       const last = verase[verase.length - 1]!;
       if (Math.hypot(p.x - last.x, p.y - last.y) > 0.01) verase.push(p);
+      if (veraseShape && veraseShape.hold && Math.hypot(p.x - veraseShape.hold.x, p.y - veraseShape.hold.y) * ctx.scale() >= 2) {
+        veraseShape.hold = p;
+        clearTimeout(veraseShape.timer);
+        veraseShape.timer = window.setTimeout(() => { if (veraseShape && veraseSnap()) veraseShape.hold = null; }, QUICKSHAPE_MS);
+      }
       ctx.request();
       return;
     }
@@ -1371,6 +1769,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     if (verase) {
       const path = verase;
       verase = null;
+      if (veraseShape) clearTimeout(veraseShape.timer);
+      veraseShape = null;
       const r = sizeIn('eraser') / 2;
       let n = 0;
       for (const layer of editableVectors()) {
@@ -1403,16 +1803,22 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     if (vbrush) {
       const b = vbrush;
       vbrush = null;
+      studio.drawing = false;
       const layer = findLayer(page, b.layerId)?.layer;
-      if (!layer) return;
-      if (JSON.stringify(layer.strokes) === JSON.stringify(b.before)) return;
-      editVector(b.layerId, editVariant() === 'wider' ? 'Thicken lines' : 'Thin lines', layer.strokes, b.before);
+      if (!layer || !b.changed) return;
+      editVector(b.layerId, b.factor > 1 ? 'Thicken lines' : 'Thin lines', layer.strokes, b.before);
     }
   }
 
   /** Change the selected vector line as one undo step. */
   function cancelVector(): void {
     const edit = vdrag ?? vbrush;
+    if (vbrush) {
+      if (vbrush.frame) cancelAnimationFrame(vbrush.frame);
+      studio.drawing = false;
+    }
+    if (veraseShape) clearTimeout(veraseShape.timer);
+    veraseShape = null;
     vdrag = vbrush = verase = null;
     if (edit) {
       const layer = findLayer(page, edit.layerId)?.layer;
@@ -1459,7 +1865,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       g.stroke();
       g.restore();
     }
-    if (mode.tool === 'vedit' && vsel) {
+    if (mode.tool === 'vedit' && vsel && !widthEditing()) {
       const st = findLayer(page, vsel.layerId)?.layer.strokes[vsel.index];
       if (!st) return;
       g.save();
@@ -1515,10 +1921,15 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     tools: [
       { id: 'ink', label: 'Brush', glyph: '✒', key: 'i', group: 'paint' },
       { id: 'smudge', label: 'Smudge', glyph: '≈', key: 's', group: 'paint' },
+      { id: 'liquify', label: 'Liquify', glyph: '☄', key: 'u', group: 'paint', variants: [
+        { id: 'push', label: 'Push', glyph: '→' }, { id: 'twirl', label: 'Twirl', glyph: '↻' },
+        { id: 'pinch', label: 'Pinch', glyph: '⇥' }, { id: 'bloat', label: 'Bloat', glyph: '◎' },
+      ] },
       { id: 'eraser', label: 'Eraser', glyph: '⌫', key: 'e', group: 'paint', variants: [
         { id: 'ink', label: 'Erase ink', glyph: '⌫' },
         { id: 'pencil', label: 'Erase pencil', glyph: '⌦' },
         { id: 'vector', label: 'Erase vector lines', glyph: '⌧' },
+        { id: 'tone', label: 'Erase painted tone', glyph: '░' },
       ] },
       { id: 'pencil', label: 'Pencil', glyph: '✏', key: 'p', group: 'paint' },
       { id: 'clone', label: 'Clone', glyph: '⧉', group: 'paint' },
@@ -1540,22 +1951,28 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         { id: 'lasso', label: 'Enclose and fill', glyph: '◌' },
         { id: 'leftover', label: 'Fill leftovers', glyph: '⁘' },
         { id: 'flats', label: 'Auto flats', glyph: '▦' },
+        { id: 'gradient', label: 'Gradient', glyph: '◧' },
       ] },
       { id: 'tone', label: 'Screentone', glyph: '▦', key: 't', group: 'colour' },
+      { id: 'tonebrush', label: 'Paint tone', glyph: '░', key: 'y', group: 'colour' },
+      { id: 'select', label: 'Select', glyph: '↖', key: 'q', group: 'edit' },
       { id: 'selection', label: 'Select lines', glyph: '⬚', key: 'm', group: 'edit', variants: [...MARQUEE_SHAPES] },
       { id: 'pixels', label: 'Transform', glyph: '↗', key: 'r', group: 'edit', variants: [...MARQUEE_SHAPES] },
       { id: 'image', label: 'Position image', glyph: '▧', group: 'image' },
       { id: 'mark', label: 'Artist mark', glyph: '✍', group: 'image' },
     ],
     tool: 'ink',
-    cursor: () => (pickingColor ? 'cross' : mode.tool === 'image' || shapeEditor.active() ? 'move' : ['fill', 'tone', 'lines', 'vedit', 'selection', 'pixels'].includes(mode.tool) ? 'cross' : 'brush'),
+    cursor: () => (perspectiveAdjust ? 'cross' : pickingColor ? 'cross' : mode.tool === 'select' ? 'default' : mode.tool === 'image' || shapeEditor.active() ? 'move' : ['fill', 'tone', 'lines', 'vedit', 'selection', 'pixels'].includes(mode.tool) ? 'cross' : 'brush'),
     ctx(bar) {
-      if (mode.tool !== 'pixels') pixels.clear();
-      if (mode.tool !== 'selection') selection.resetMarquee();
+      if (vbrush && !widthEditing()) cancelVector();
+      if (mode.tool !== 'pixels' && mode.tool !== 'select') pixels.clear();
+      if (mode.tool !== 'selection' && mode.tool !== 'select') selection.clear();
+      if (mode.tool !== 'select') picked = null;
       if (mode.tool !== 'tone') tone.clear();
       if (!pixelBrush()) smudge.clear();
       refreshShapeActions();
       const bt = brushTool();
+      if (!bt) { perspectiveAdjust = false; perspectiveDrag = null; rulerDraft = null; }
       const hasInkColor = bt !== null && currentBrush(bt).pass === 'ink';
       if (!hasInkColor && mode.tool !== 'fill') pickingColor = false;
       if (bt) {
@@ -1564,14 +1981,20 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         void warmBrush(cur.settings);
         pick.addEventListener('click', () => brushPicker(pick, studio, bt, cur.id, (e) => pickBrush(bt, e), mode.tool === 'vpen'));
         bar.append(pick, h('button', { class: 'icon', type: 'button', title: 'Brush Studio: edit this brush', 'aria-label': 'Edit brush', onclick: () => brushStudio(studio, cur, (e) => pickBrush(bt, e), mode.tool === 'vpen') }, '✎'));
-        if (hasInkColor) bar.append(...colourControls(false));
+        if (hasInkColor && mode.tool !== 'tonebrush') bar.append(...colourControls(false));
+        // Pencil and Paint tone have no ink colour, but can paint with the transparent colour too
+        else if (mode.tool === 'pencil' || mode.tool === 'tonebrush') bar.append(h('button', { type: 'button', class: 'swatch-clear', 'aria-pressed': String(inkClear), 'aria-label': 'Transparent colour: paint to erase', title: 'Transparent colour: the brush erases, in its own shape', onclick: () => { inkClear = !inkClear; ctx.chrome(); } }));
       }
       showBrushControls(sizeTool() ?? (mode.tool === 'lines' ? 'ink' : null));
       if (pixelBrush()) bar.append(
         ...(mode.tool === 'clone' ? [h('button', { class: 'btn', type: 'button', 'aria-pressed': String(pickingClone), onclick: () => { pickingClone = !pickingClone; ctx.chrome(); } }, pickingClone ? 'Tap the source' : 'Set source')] : []),
         brushControl('Size', 'pt', smudgeSize, 1, 72, 0.5, (v) => { smudgeSize = v; ctx.request(); }, () => {}),
         brushControl('Strength', '%', smudgeStrength * 100, 1, 100, 1, (v) => { smudgeStrength = v / 100; }, () => {}),
-        h('span', { class: 'hint' }, mode.tool === 'clone' ? 'Alt-click or tap Set source, then paint on the same layer.' : 'Drag through paint to blend it'),
+        ...(mode.tool === 'liquify' ? [seg<LiquifyMode>([
+          { id: 'push', label: 'Push', icon: 'liquifyPush', hint: 'Drag paint along the stroke' }, { id: 'twirl', label: 'Twirl', icon: 'liquifyTwirl', hint: 'Swirl paint round the brush' },
+          { id: 'pinch', label: 'Pinch', icon: 'liquifyPinch', hint: 'Draw paint in towards the brush centre' }, { id: 'bloat', label: 'Bloat', icon: 'liquifyBloat', hint: 'Push paint out from the brush centre' },
+        ], liquifyMode(), (v) => { ctx.setVariant('liquify', v); }, 'Liquify mode')] : []),
+        h('span', { class: 'hint' }, mode.tool === 'clone' ? 'Alt-click or tap Set source, then paint on the same layer.' : mode.tool === 'liquify' ? 'Drag over paint to bend it' : 'Drag through paint to blend it'),
       );
       if (bt) {
         const stroke = h('button', { class: 'btn', type: 'button', 'aria-haspopup': 'dialog' }, 'Stroke ▾');
@@ -1579,8 +2002,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
           const qs = h('input', { type: 'checkbox', checked: ink.quickShape });
           qs.addEventListener('change', () => { ink.quickShape = qs.checked; saveInk(); });
           popover(stroke, h('div', { class: 'stroke-options' },
-            slider('Stabilize', 0, 1, 0.05, stabilizeOf(bt), (v) => `${Math.round(v * 100)}%`, (v) => { if (mode.tool === 'vpen') ink.vectorStabilize = v; else ink.stabilize[bt] = v; }, saveInk),
-            slider('Correct', 0, 1, 0.05, ink.correct, (v) => (v ? `${Math.round(v * 100)}%` : 'off'), (v) => { ink.correct = v; }, saveInk),
+            h('span', { title: 'Steadies the line while you draw: higher is smoother but trails the pen a little more.' }, slider('Stabilize', 0, 1, 0.05, stabilizeOf(bt), (v) => `${Math.round(v * 100)}%`, (v) => { if (mode.tool === 'vpen') ink.vectorStabilize = v; else ink.stabilize[bt] = v; }, saveInk)),
+            h('span', { title: 'Smooths the whole stroke after you lift the pen, without lag while drawing. 0% leaves it as drawn.' }, slider('Correct', 0, 1, 0.05, ink.correct, (v) => `${Math.round(v * 100)}%`, (v) => { ink.correct = v; }, saveInk)),
             h('label', { class: 'mini', title: 'Hold at the end of a stroke to snap it to a clean shape' }, qs, 'QuickShape')), 'below', 'Stroke settings');
         });
         const ruler = RULERS.find((x) => x.id === ink.ruler.kind)!;
@@ -1599,7 +2022,9 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
           ), 'below', 'G-pen pressure');
           bar.append(pressure);
         }
-        bar.append(stroke, rb);
+        bar.append(stroke, rb,
+          h('button', { class: 'btn', type: 'button', 'aria-pressed': String(perspectiveAdjust), onclick: togglePerspectiveAdjust }, 'Adjust perspective'),
+          h('button', { class: 'btn', type: 'button', 'aria-label': 'Show perspective guides', 'aria-pressed': String(perspectiveGuides), onclick: () => { perspectiveGuides = !perspectiveGuides; if (!perspectiveGuides) { perspectiveAdjust = false; perspectiveDrag = null; rulerDraft = null; } ctx.chrome(); ctx.request(); } }, 'Guides'));
       }
       if (mode.tool === 'lines') {
         const v = variantOf(mode, 'lines');
@@ -1608,20 +2033,31 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
           bar.append(
             slider('Lines', 20, 240, 5, ink.focus.count, String, (x) => (ink.focus.count = x), () => saveInk()),
             slider('Clear zone', 0.1, 0.85, 0.05, ink.focus.inner, (x) => `${Math.round(x * 100)}%`, (x) => (ink.focus.inner = x), () => saveInk()),
-            slider('Rough', 0, 1, 0.05, ink.focus.jitter, (x) => `${Math.round(x * 100)}%`, (x) => (ink.focus.jitter = x), () => saveInk()),
+            h('span', { title: 'How uneven the line ends and lengths are: 0% is machine-even, higher looks hand-inked.' }, slider('Wobble', 0, 1, 0.05, ink.focus.jitter, (x) => `${Math.round(x * 100)}%`, (x) => (ink.focus.jitter = x), () => saveInk())),
             h('span', { class: 'hint' }, 'Click the focus point in a panel.'),
           );
         } else {
           bar.append(
             slider('Lines', 8, 120, 1, ink.speed.count, String, (x) => (ink.speed.count = x), () => saveInk()),
             slider('Length', 0.2, 1, 0.05, ink.speed.length, (x) => `${Math.round(x * 100)}%`, (x) => (ink.speed.length = x), () => saveInk()),
-            slider('Rough', 0, 1, 0.05, ink.speed.jitter, (x) => `${Math.round(x * 100)}%`, (x) => (ink.speed.jitter = x), () => saveInk()),
+            h('span', { title: 'How uneven the line ends and lengths are: 0% is machine-even, higher looks hand-inked.' }, slider('Wobble', 0, 1, 0.05, ink.speed.jitter, (x) => `${Math.round(x * 100)}%`, (x) => (ink.speed.jitter = x), () => saveInk())),
             h('span', { class: 'hint' }, `Drag in a panel along the motion (or click: ${ink.speed.angle}°).`),
           );
         }
         bar.append(h('span', { class: 'hint' }, `Uses ${currentBrush('ink').name} at the ink size.`));
       }
-      if (mode.tool === 'eraser' && target === 'auto') bar.append(seg([{ id: 'ink', label: 'Ink' }, { id: 'pencil', label: 'Pencil' }, { id: 'vector', label: 'Vector' }], variantOf(mode, 'eraser') || 'ink', (v) => ctx.setVariant('eraser', v), 'Erase on'));
+      if (mode.tool === 'eraser' && target === 'auto') bar.append(seg([{ id: 'ink', label: 'Ink' }, { id: 'pencil', label: 'Pencil' }, { id: 'vector', label: 'Vector' }, { id: 'tone', label: 'Tone' }], variantOf(mode, 'eraser') || 'ink', (v) => ctx.setVariant('eraser', v), 'Erase on'));
+      if (mode.tool === 'tonebrush') {
+        bar.append(
+          h('span', { title: 'How dark the painted tone is: its share of ink. Same scale as Screentone density.' }, slider('Tone density', 5, 100, 5, Math.round(toneDensity() * 100), (v) => `${v}%`, (v) => { ink.toneDensity = v / 100; }, () => { saveInk(); ctx.chrome(); })),
+          h('button', { class: 'btn', type: 'button', title: 'Dot shape, lines per inch and angle for this panel’s painted tone', onclick: () => {
+            const a = active();
+            const layer = a && a.layer.type === 'tone' && !a.layer.screenTone ? a.layer : page.groups.flatMap((g) => g.layers).find((l) => l.type === 'tone' && !l.screenTone && l.asTone);
+            if (layer) openLayerTone(studio, page, art, layer.id, () => { ctx.chrome(); ctx.request(); });
+            else toast('Paint some tone first; then set its dots here.');
+          } }, 'Dots…'),
+          h('span', { class: 'hint' }, 'Paints true halftone: the tone sets the dots, a soft brush fades them. Erase with Eraser → Tone.'));
+      }
       if (vectorErase()) {
         bar.append(seg<VectorErase>([{ id: 'intersection', label: 'Touched part' }, { id: 'crossing', label: 'To crossings' }, { id: 'whole', label: 'Whole line' }], vstate.erase, (v) => { vstate.erase = v; ctx.chrome(); }, 'Vector erase'),
           h('span', { class: 'hint' }, vstate.erase === 'crossing' ? 'Cleans overshoots: removes the piece up to the nearest crossing lines.' : vstate.erase === 'whole' ? 'Removes every line the eraser touches.' : 'Cuts only where the eraser crosses a line.'));
@@ -1639,7 +2075,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       if (mode.tool === 'vedit') {
         const v = editVariant();
         bar.append(seg<EditVariant>([{ id: 'pull', label: 'Pull' }, { id: 'nodes', label: 'Points' }, { id: 'move', label: 'Move line' }, { id: 'wider', label: 'Thicken' }, { id: 'thinner', label: 'Thin' }], v, (x) => { selectedNode = null; ctx.setVariant('vedit', x); }, 'Edit'));
-        if (v === 'pull') bar.append(slider('Reach', 0, 2, 0.05, vstate.pullR, (x) => (x ? `${x.toFixed(2)}″` : 'one point'), (x) => (vstate.pullR = x)));
+        if (v === 'pull') bar.append(slider('Reach', 0, 2, 0.05, vstate.pullR, (x) => (x ? `${(x * 72).toFixed(0)}pt` : 'single point'), (x) => (vstate.pullR = x)));
         else if (v === 'nodes') bar.append(h('span', { class: 'hint' }, 'Drag a point. Shift-click the line to add one.'),
           h('button', { class: 'btn', type: 'button', disabled: selectedNode === null, onclick: () => { const index = selectedNode; if (index !== null) changeSelected('Delete vector point', (s) => removePoint(s, index)); } }, 'Delete point'));
         else if (v !== 'move') bar.append(slider('Brush', 0.03, 0.5, 0.01, vstate.widthR, (x) => `${(x * 2 * 72).toFixed(0)}pt`, (x) => (vstate.widthR = x)));
@@ -1659,20 +2095,22 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       }
       if (mode.tool === 'fill') {
         const swatches = h('div', { class: 'swatches', role: 'group', 'aria-label': 'Fill colour' },
-          PALETTE.map((c) => h('button', { type: 'button', 'aria-label': c, 'aria-pressed': String(c === state.color), style: `background:${c}`, onclick: () => { state.color = c; ctx.chrome(); } })));
+          PALETTE.map((c) => h('button', { type: 'button', 'aria-label': c, 'aria-pressed': String(c === state.color), style: `background:${c}`, onclick: () => { state.color = c; ctx.chrome(); } })),
+          h('button', { type: 'button', class: 'swatch-clear', 'aria-label': 'Transparent: the fill clears its area', title: 'Transparent: the fill clears its area', 'aria-pressed': String(state.color === 'transparent'), onclick: () => { state.color = 'transparent'; ctx.chrome(); } }));
         const fv = fillVariant();
         bar.append(
-          seg<FillVariant>([{ id: 'bucket', label: 'Bucket' }, { id: 'drag', label: 'Drag' }, { id: 'lasso', label: 'Enclose' }, { id: 'leftover', label: 'Leftovers' }, { id: 'flats', label: 'Flats' }], fv, (v) => ctx.setVariant('fill', v), 'Fill kind'),
+          seg<FillVariant>([{ id: 'bucket', label: 'Bucket' }, { id: 'drag', label: 'Drag' }, { id: 'lasso', label: 'Enclose' }, { id: 'leftover', label: 'Leftovers' }, { id: 'flats', label: 'Flats' }, { id: 'gradient', label: 'Gradient' }], fv, (v) => ctx.setVariant('fill', v), 'Fill kind'),
         );
-        if (fv !== 'flats') bar.append(...colourControls(true), swatches);
+        if (fv === 'gradient') bar.append(...gradientControls());
+        else if (fv !== 'flats') bar.append(...colourControls(true), swatches);
         else pickingColor = false;
         bar.append(
-          slider('Close gaps', 0, 0.08, 0.005, state.gap, (v) => `${Math.round(v * dpi)}px`, (v) => (state.gap = v), () => ctx.request()),
-          slider('Threshold', 1, 254, 1, state.threshold, String, (v) => {
-            state.threshold = v;
-            ctx.hint('Gap closing · line threshold ' + v, { timeout: 1800 });
-          }, () => ctx.request()),
-          slider('Grow', -0.02, 0.02, 0.001, state.grow, (v) => `${v > 0 ? '+' : ''}${Math.round(v * dpi)}px`, (v) => (state.grow = v)),
+          h('span', { title: 'Treat breaks in your lines up to this size as closed, so the fill does not leak.' }, slider('Close gaps', 0, 0.08, 0.005, state.gap, (v) => `${(v * 72).toFixed(1)}pt`, (v) => (state.gap = v), () => ctx.request())),
+          h('span', { title: 'How faint a line can be and still stop the fill. Higher: even light pencil acts as a wall. Lower: only solid ink does.' }, slider('Line sensitivity', 1, 254, 1, 255 - state.threshold, (v) => `${Math.round((v / 254) * 100)}%`, (v) => {
+            state.threshold = 255 - v;
+            ctx.hint('Gap closing · line sensitivity ' + Math.round((v / 254) * 100) + '%', { timeout: 1800 });
+          }, () => ctx.request())),
+          h('span', { title: 'Spread the fill under your lines (+) or pull it back from them (−).' }, slider('Grow', -0.02, 0.02, 0.001, state.grow, (v) => `${v > 0 ? '+' : ''}${(v * 72).toFixed(1)}pt`, (v) => (state.grow = v))),
         );
         if (fv === 'leftover') bar.append(slider('Brush', 0.02, 0.25, 0.01, state.leftR, (v) => `${(v * 2 * 72).toFixed(0)}pt`, (v) => (state.leftR = v)));
         bar.append(h('span', { class: 'mini' }, 'Walls',
@@ -1698,20 +2136,27 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       bar.prepend(actions, contextLayers, h('button', { class: 'btn', type: 'button', onclick: () => openBookAssets(studio, images.open) }, 'Assets'));
       if (mode.tool === 'image') bar.append(h('span', { class: 'hint' }, 'Drag the image to move it. Drag its corner to resize.'));
       if (mode.tool === 'selection') bar.append(
-        seg([...MARQUEE_SHAPES], marqueeShape(variantOf(mode, 'selection')), (x) => { selection.resetMarquee(); ctx.setVariant('selection', x); }, 'Selection shape'),
+        compactSeg(seg([...MARQUEE_SHAPES], marqueeShape(variantOf(mode, 'selection')), (x) => { selection.resetMarquee(); ctx.setVariant('selection', x); }, 'Selection shape')),
         ...selection.controls(),
       );
+      if (mode.tool === 'select') bar.append(...(picked === 'pixels' ? pixels.controls() : picked === 'selection' ? selection.controls() : []),
+        ...(picked && (picked === 'pixels' ? pixels.hasSelection() : selection.hasSelection()) ? [] : [h('span', { class: 'hint' }, 'Tap a line or painted art to select it, then drag to move, or use the handles. Drag on empty space to box-select lines.')]));
       if (mode.tool === 'pixels') bar.append(
-        seg([...MARQUEE_SHAPES], marqueeShape(variantOf(mode, 'pixels')), (x) => { pixels.resetMarquee(); ctx.setVariant('pixels', x); }, 'Pixel selection shape'),
+        compactSeg(seg([...MARQUEE_SHAPES], marqueeShape(variantOf(mode, 'pixels')), (x) => { pixels.resetMarquee(); ctx.setVariant('pixels', x); }, 'Pixel selection shape')),
         ...pixels.controls(),
       );
       refreshPicker();
       const show = h('input', { type: 'checkbox', checked: state.showPencil });
-      show.addEventListener('change', () => { state.showPencil = show.checked; if (mode.tool === 'pixels') { pixels.clear(); ctx.chrome(); } ctx.request(); });
+      show.addEventListener('change', () => {
+        state.showPencil = show.checked;
+        if (mode.tool === 'pixels' || mode.tool === 'selection') { pixels.clear(); selection.clear(); ctx.chrome(); }
+        ctx.request();
+      });
       bar.append(h('label', { class: 'mini' }, show, 'Show pencil'));
     },
     inspector(el) {
       if (mode.tool === 'mark') { marks.inspector(el); return; }
+      if (mode.tool === 'fill' && fillVariant() === 'gradient') el.append(gradientInspector());
       updateLayerButton(inspectorLayers);
       if (mode.tool === 'image') {
         bins.refresh();
@@ -1731,8 +2176,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       renderLayers(docked, false);
     },
     copy(): ClipPayload | null {
-      if (mode.tool === 'pixels') { const c = pixels.clipboard(); if (c) return { kind: 'pixels', ...c }; }
-      if (mode.tool === 'selection') { const c = selection.clipboard(); if (c) return { kind: 'strokes', ...c }; }
+      if (using('pixels')) { const c = pixels.clipboard(); if (c) return { kind: 'pixels', ...c }; }
+      if (using('selection')) { const c = selection.clipboard(); if (c) return { kind: 'strokes', ...c }; }
       if (mode.tool === 'image') { const c = images.clipboard(); if (c) return { kind: 'image', ...c }; }
       return null;
     },
@@ -1795,6 +2240,12 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       ];
     },
     down(p, e) {
+      if (perspectiveAdjust && brushTool()) {
+        const before = structuredClone(adjustingSetup());
+        const hit = perspectiveHandles(before, page.widthIn).find((h) => Math.hypot(h.at.x - p.x, h.at.y - p.y) < (e.pointerType === 'touch' ? 24 : 16) / ctx.scale());
+        if (hit) { perspectiveDrag = { id: hit.id, from: p, before }; rulerDraft = { setup: before, at: perspectiveAt }; }
+        return;
+      }
       if (shapeEditor.active()) { shapeEditor.down(p, e); return; }
       if (!shapeActions.hidden) { shapeEditor.clear(); refreshShapeActions(); }
       if (pickingColor) {
@@ -1808,6 +2259,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       }
       if (mode.tool === 'image') { images.start(p); return; }
       if (mode.tool === 'mark') { marks.down(p); return; }
+      if (mode.tool === 'select') { selectDown(p, e); return; }
       if (mode.tool === 'selection') { selection.down(p, e, marqueeShape(variantOf(mode, 'selection'))); return; }
       if (target === 'auto') {
         lastCanvasGroupId = groupAt(page, ctx.panels(), p).id;
@@ -1818,6 +2270,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       }
       if (mode.tool === 'tone') { tone.down(p); return; }
       if (mode.tool === 'smudge') { smudge.down(smudgePoint(p, e), smudgeSize / PT, smudgeStrength); return; }
+      if (mode.tool === 'liquify') { smudge.down(smudgePoint(p, e), smudgeSize / PT, smudgeStrength, undefined, liquifyMode()); return; }
       if (mode.tool === 'clone') {
         if (!cloneFrom || pickingClone || e.altKey) { cloneFrom = p; pickingClone = false; ctx.chrome(); ctx.request(); }
         else smudge.down(smudgePoint(p, e), smudgeSize / PT, smudgeStrength, cloneFrom);
@@ -1836,7 +2289,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         vectorDown(p, e.shiftKey);
         return;
       }
-      if (brushTool()) {
+      if (brushTool() && perspectiveGuides && (setupAt(ctx, p)?.ruler ?? ink.ruler).kind !== 'perspective') {
         const reach = 12 / ctx.scale();
         const hit = handles().find((x) => Math.hypot(x.at.x - p.x, x.at.y - p.y) < reach);
         if (hit) {
@@ -1848,14 +2301,18 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     },
     move(p, e) {
       hover = p;
+      if (perspectiveAdjust && brushTool()) {
+        if (perspectiveDrag) rulerDraft = { setup: movePerspectiveHandle(perspectiveDrag.before, perspectiveDrag.id, perspectiveDrag.from, p), at: perspectiveAt };
+        ctx.request(); return;
+      }
       if (shapeEditor.active()) { shapeEditor.move(p, e); return; }
       if (mode.tool === 'image') { images.move(p); return; }
       if (mode.tool === 'mark') { marks.move(p); return; }
-      if (mode.tool === 'selection') { selection.move(p, e); return; }
-      if (mode.tool === 'pixels') { pixels.move(p, e); return; }
+      if (using('selection')) { selection.move(p, e); return; }
+      if (using('pixels')) { pixels.move(p, e); return; }
       if (mode.tool === 'tone') { tone.move(p); return; }
       if (pixelBrush()) { smudge.move(smudgePoint(p, e)); return; }
-      if (pour || sweep) {
+      if (pour || sweep || gradDrag) {
         fillMove(p, e);
         return;
       }
@@ -1879,27 +2336,34 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       else addPoint(sample(p, e));
     },
     up(p, e) {
+      if (perspectiveAdjust && brushTool()) {
+        const changed = perspectiveDrag && rulerDraft && JSON.stringify(perspectiveDrag.before) !== JSON.stringify(rulerDraft.setup);
+        if (changed && e.type !== 'pointercancel') commitSetupAt(ctx, perspectiveAt, rulerDraft!.setup);
+        perspectiveDrag = null; rulerDraft = null; ctx.request(); return;
+      }
       if (shapeEditor.active()) { shapeEditor.up(p, e); return; }
       if (mode.tool === 'image') { if (e.type !== 'pointercancel') images.move(p); images.end(e.type === 'pointercancel'); return; }
       if (mode.tool === 'mark') { if (e.type !== 'pointercancel') marks.move(p); marks.up(e.type === 'pointercancel'); return; }
-      if (mode.tool === 'selection') { selection.up(p, e); return; }
-      if (mode.tool === 'pixels') { pixels.up(p, e); return; }
+      if (using('selection')) { selection.up(p, e); return; }
+      if (using('pixels')) { pixels.up(p, e); return; }
       if (mode.tool === 'tone') { tone.up(p, e.type === 'pointercancel'); return; }
       if (pixelBrush()) {
         if (e.type !== 'pointercancel' && e.pointerType !== 'pen') smudge.move(smudgePoint(p, e));
         smudge.up(e.type === 'pointercancel');
         return;
       }
-      if (pour || sweep) {
+      if (pour || sweep || gradDrag) {
         if (e.type === 'pointercancel') {
           const created = pour?.created;
-          pour = null; sweep = null; preview = null;
+          pour = null; sweep = null; preview = null; gradDrag = null;
           if (created) studio.undo();
         } else fillUp();
         return;
       }
       if (dragHandle) {
         dragHandle = null;
+        if (rulerDraft && e.type !== 'pointercancel') commitSetupAt(ctx, rulerDraft.at, rulerDraft.setup);
+        rulerDraft = null;
         saveInk();
         return;
       }
@@ -1911,15 +2375,18 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       }
       if (vdrag || vbrush || verase) {
         if (e.type === 'pointercancel') cancelVector();
-        else vectorUp();
+        else {
+          if (vbrush) widthBrush(p, true);
+          vectorUp();
+        }
         return;
       }
       endStroke(e.type !== 'pointercancel');
     },
     hover(p) {
       hover = p;
-      if (p && mode.tool === 'selection') selection.hover(p);
-      if (p && mode.tool === 'pixels') pixels.hover(p);
+      if (p && using('selection')) selection.hover(p);
+      if (p && using('pixels')) pixels.hover(p);
       if (p && mode.tool === 'tone') tone.hover(p);
       if (mode.tool === 'fill' && p) checkHover(p);
     },
@@ -1927,17 +2394,23 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       constrainTouch = active;
       if (live?.shape) adjustShape(live.shape.at, live.shape.shift);
     },
-    live: () => shapeEditor.active() ? shapeEditor.live() : pixelBrush() ? smudge.live() : mode.tool === 'pixels' ? pixels.live() : mode.tool === 'selection' ? selection.live() : live && !live.vector ? { [live.layerId]: engine.displaySource() } : {},
+    live: () => shapeEditor.active() ? shapeEditor.live() : pixelBrush() ? smudge.live() : using('pixels') ? pixels.live() : using('selection') ? selection.live() : live && !live.vector ? { [live.layerId]: engine.displaySource() } : {},
     placement: () => mode.tool === 'image' ? images.preview() : undefined,
     types: () => ({ pencil: state.showPencil }),
+    pinchTransform: (g) => using('pixels') ? pixels.pinch(g) : using('selection') ? selection.pinch(g) : false,
+    toolSelected(id) {
+      // Transform takes the active layer's paint straight away, so the box is there to grab
+      if (id === 'pixels' && target === 'layer' && !pixels.hasSelection()) pixels.selectLayer();
+    },
     overlay(g, s) {
       if (shapeEditor.active()) { shapeEditor.overlay(g, s); return; }
       if (mode.tool === 'image') { images.overlay(g, s); return; }
       if (mode.tool === 'mark') { marks.overlay(g, s); return; }
-      if (mode.tool === 'selection') { selection.overlay(g, s); return; }
-      if (mode.tool === 'pixels') { pixels.overlay(g, s); return; }
+      if (using('selection')) { selection.overlay(g, s); return; }
+      if (using('pixels')) { pixels.overlay(g, s); return; }
       if (mode.tool === 'tone') { tone.overlay(g, s); return; }
       drawRuler(g, s);
+      if (perspectiveAdjust && brushTool()) return;
       const sym = ink.symmetry;
       if (sym && sym !== 'off' && mode.tool !== 'vpen' && sizeTool()) {
         const w = page.widthIn * s, h = page.heightIn * s;
@@ -1968,8 +2441,9 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         g.save(); g.strokeStyle = '#2F7FD8'; g.lineWidth = 2; g.beginPath();
         g.arc(cloneFrom.x * s, cloneFrom.y * s, 7, 0, Math.PI * 2); g.stroke(); g.restore();
       }
-      if (!hover || (!t && !pixelBrush()) || pickingColor) return;
-      const r = Math.max(2, ((t ? sizeIn(t) : smudgeSize / PT) * s) / 2);
+      const widthRadius = widthEditing() ? (vbrush?.radius ?? vstate.widthR) * (vbrush ? layerPlacement(vbrush.layerId)?.k ?? 1 : 1) : 0;
+      if (!hover || (!t && !pixelBrush() && !widthRadius) || pickingColor) return;
+      const r = Math.max(2, (widthRadius || (t ? sizeIn(t) : smudgeSize / PT) / 2) * s);
       g.save();
       g.lineWidth = 1;
       g.strokeStyle = 'rgba(255,255,255,.9)';
@@ -1983,7 +2457,17 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       g.stroke();
       g.restore();
     },
+    cancelInteraction() {
+      if (!perspectiveAdjust) return false;
+      perspectiveDrag = null; rulerDraft = null; perspectiveAdjust = false; ctx.chrome(); ctx.request(); return true;
+    },
     key(e) {
+      const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number] | undefined>)[e.key];
+      if (arrow && (using('pixels') || using('selection')) && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))) {
+        const step = (e.shiftKey ? 10 : 1) / book.dpi;
+        const moved = using('pixels') ? pixels.nudge(arrow[0] * step, arrow[1] * step) : selection.nudge(arrow[0] * step, arrow[1] * step);
+        if (moved) return true;
+      }
       if (e.key === 'Enter' && mode.tool === 'selection' && selection.isMarquee()) { selection.closePolygon(); return true; }
       if (e.key === 'Enter' && mode.tool === 'pixels' && pixels.isMarquee()) { pixels.closePolygon(); return true; }
       if (mode.tool === 'tone' && tone.isMarquee()) {
@@ -1999,9 +2483,10 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       }
       if (pickingColor && e.key === 'Escape') { pickingColor = false; ctx.chrome(); ctx.request(); return true; }
       if (mode.tool === 'image' && e.key === 'Escape') { images.end(true); ctx.request(); return true; }
-      if (mode.tool === 'selection' && e.key === 'Escape') { selection.cancel(true); return true; }
-      if (mode.tool === 'pixels' && e.key === 'Escape') { pixels.clear(); ctx.chrome(); ctx.request(); return true; }
-      if (mode.tool === 'pixels' && e.key === 'Enter' && !(e.target instanceof Element && e.target.closest('button, a, [role="button"]'))) { pixels.apply(); return true; }
+      if (using('selection') && e.key === 'Escape') { selection.cancel(true); return true; }
+      if (mode.tool === 'select' && e.key === 'Escape') { clearPicks(); ctx.chrome(); ctx.request(); return true; }
+      if (using('pixels') && e.key === 'Escape') { pixels.clear(); ctx.chrome(); ctx.request(); return true; }
+      if (using('pixels') && e.key === 'Enter' && !(e.target instanceof Element && e.target.closest('button, a, [role="button"]'))) { pixels.apply(); return true; }
       if (e.key === 'Escape' && (vdrag || vbrush || verase)) { cancelVector(); return true; }
       if (mode.tool === 'fill' && (e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey) {
         state.check = !state.check;
@@ -2017,12 +2502,13 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         else changeSelected('Delete line', () => null);
         return true;
       }
-      if (e.key === '[' || e.key === ']') {
+      const bigger = gesturePrefs.matches('key.brush.bigger', e);
+      if (bigger || gesturePrefs.matches('key.brush.smaller', e)) {
         const t = sizeTool() ?? (mode.tool === 'lines' ? 'ink' : null);
         if (!t) return false;
         const pt = sizeIn(t) * PT;
         const step = Math.max(SIZE_STEP, pt * 0.12);
-        ink.sizes[brushKey(t)] = clampToolValue(pt + (e.key === ']' ? step : -step), MIN_SIZE, maxSize(t), SIZE_STEP);
+        ink.sizes[brushKey(t)] = clampToolValue(pt + (bigger ? step : -step), MIN_SIZE, maxSize(t), SIZE_STEP);
         saveInk();
         ctx.chrome();
         ctx.request();
@@ -2032,6 +2518,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     },
     dispose() {
       clearTimeout(holdTimer);
+      if (vbrush) cancelVector();
       bins.dispose();
       selection.dispose();
       tone.clear();

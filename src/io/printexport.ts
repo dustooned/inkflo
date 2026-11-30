@@ -1,10 +1,11 @@
 import type { Studio } from '../app/studio';
 import { sheetOf, type Book, type LayerType, type Page } from '../doc/model';
+import { bookFileStem, pageFileStem, publicationLabel } from './publication';
 import type { PageArt } from '../draw/residency';
 import { writeZip, type ZipFile } from '../engine/io/zip';
 import { groupLabel } from '../geom/groups';
 import { derivePanels } from '../geom/carve';
-import { bookletSheets, checkCount, miniZineCells, printOrder, printOf, readerSpreads } from '../geom/printkinds';
+import { bookletSheets, checkCount, coverLayout, miniZineCells, printOrder, printOf, readerSpreads } from '../geom/printkinds';
 import { lettersReady } from '../render/fonts';
 import { drawLayerBitmap, renderPage } from '../render/page';
 import { drawLayerAsTone } from '../render/tone';
@@ -138,7 +139,7 @@ export async function exportPrintPdf(studio: Studio, opt: PrintOptions, progress
   const spec = printOf(book);
   const dpi = opt.dpi ?? book.dpi;
   const plan = planPrint(book, opt.mode);
-  const doc = new PdfDoc(browserDeflate, book.title);
+  const doc = new PdfDoc(browserDeflate, book.title, book.author, publicationLabel(book.publication));
   return withPages(studio, async (artOf) => {
     const first = book.pages[0]!;
     const render = async (slot: number | null): Promise<HTMLCanvasElement> => {
@@ -237,6 +238,72 @@ export async function exportPrintPdf(studio: Studio, opt: PrintOptions, progress
   });
 }
 
+/** Keep the outer part of a bled canvas: drop `px` columns from the spine side. */
+function dropSide(c: HTMLCanvasElement, side: 'left' | 'right', px: number): HTMLCanvasElement {
+  if (px <= 0) return c;
+  const out = makeCanvas(c.width - px, c.height);
+  out.getContext('2d')!.drawImage(c, side === 'left' ? px : 0, 0, out.width, c.height, 0, 0, out.width, c.height);
+  return out;
+}
+
+export interface CoverOptions {
+  /** Spine width in inches (the printer's number; see spineWidth for an estimate). */
+  spine: number;
+  marks: boolean;
+  dpi?: number;
+}
+
+/**
+ * The flat cover for a perfect-bound or hardcover book: back cover, spine and front cover on one
+ * PDF page. The first book page is the front cover and the last is the back cover. Art runs past
+ * the trim by the bleed (and the wrap for a hardcover); the spine is paper with the title on it.
+ */
+export async function exportCoverPdf(studio: Studio, opt: CoverOptions, progress: Progress = () => {}): Promise<Blob> {
+  const book = studio.book!;
+  if (book.pages.length < 2) throw new Error('A cover needs at least two pages: the first is the front, the last is the back.');
+  const spec = printOf(book);
+  const dpi = opt.dpi ?? book.dpi;
+  const front = book.pages[0]!;
+  const back = book.pages[book.pages.length - 1]!;
+  const lay = coverLayout(front.widthIn, front.heightIn, opt.spine, spec.bleed, spec.binding, !!spec.rtl);
+  const outerPx = Math.round(lay.outer * dpi);
+  const doc = new PdfDoc(browserDeflate, book.title, book.author, publicationLabel(book.publication));
+  return withPages(studio, async (artOf) => {
+    const m = (opt.marks ? 0.375 : 0) * PT;
+    const o = lay.outer * PT;
+    const pw = lay.pageW * PT;
+    const ph = lay.trimH * PT;
+    const p = new PdfPage(lay.trimW * PT + 2 * (o + m), ph + 2 * (o + m));
+    const x0 = m + o;
+    const frontIsRight = lay.frontX > lay.backX;
+    for (const [label, page, isFront] of [['front', front, true], ['back', back, false]] as const) {
+      progress(`Drawing the ${label} cover…`);
+      await yieldToUi();
+      await lettersReady(page.balloons.map((l) => l.cap));
+      const right = isFront === frontIsRight;
+      const canvas = dropSide(withBleed(await renderSeparation(page, artOf(page), dpi, book, 'all'), outerPx), right ? 'left' : 'right', outerPx);
+      const img = await pdfImage(doc, canvas);
+      p.image(img, right ? x0 + (lay.trimW - lay.pageW) * PT : m, m, pw + o, ph + 2 * o);
+    }
+    const sx = x0 + pw;
+    const sw = lay.spine * PT;
+    if (sw >= 0.2 * PT) {
+      const size = Math.min(14, sw * 0.55);
+      const cx = sx + sw / 2 - size * 0.35;
+      p.textDown(book.title, cx, m + o + ph - 0.4 * PT, size, true);
+      if (book.author) p.textDown(book.author, cx, m + o + ph / 2 - 0.3 * PT, size * 0.8);
+    }
+    if (opt.marks) {
+      p.cropMarks(x0, m + o, lay.trimW * PT, ph, o + 3);
+      for (const x of [sx, sx + sw]) p.line(x, m + o + ph + 3, x, m + o + ph + 3 + 14, 0.25, 0.4, [2, 2]).line(x, m + o - 3, x, m + o - 3 - 14, 0.25, 0.4, [2, 2]);
+      p.text(`${book.title} - cover, spine ${lay.spine} in${spec.binding === 'hardcover' ? ', hardcover wrap included' : ''}`, x0, 9, 6);
+    }
+    doc.addPage(p, { trim: [x0, m + o, x0 + lay.trimW * PT, m + o + ph], bleed: [m, m, m + lay.trimW * PT + 2 * o, m + ph + 2 * o] });
+    progress('Writing the PDF…');
+    return new Blob([(await doc.build()) as BlobPart], { type: 'application/pdf' });
+  });
+}
+
 function instructions(book: Book, opt: PrintOptions, plan: PrintPlan, W: number, H: number): PdfPage {
   const p = new PdfPage(W, H);
   const paper = PAPER[opt.paper].label;
@@ -318,13 +385,14 @@ export interface FilesOptions {
   dpi?: number;
 }
 
-/** Page images per separation in a zip: `inks/page-001.png` and so on. */
+/** Individually named page images per separation in a zip. */
 export async function exportPageFiles(studio: Studio, opt: FilesOptions, progress: Progress = () => {}): Promise<Blob> {
   const book = studio.book!;
   const dpi = opt.dpi ?? book.dpi;
   const pages = pagesIn(book, opt.range);
   const files: ZipFile[] = [];
   const bg = opt.format === 'jpg' ? 'white' : opt.background;
+  const stem = bookFileStem(book);
   await withPages(studio, async (artOf) => {
     for (const page of pages) {
       const n = book.pages.indexOf(page) + 1;
@@ -334,7 +402,8 @@ export async function exportPageFiles(studio: Studio, opt: FilesOptions, progres
         const c = await renderSeparation(page, artOf(page), dpi, book, sep, bg, opt.borders);
         tone(c, sep === 'inks' || sep === 'pencils' ? opt.colour : opt.colour === 'hard' ? 'grey' : opt.colour);
         const folder = opt.seps.length > 1 ? `${sep}/` : '';
-        files.push({ name: `${folder}page-${String(n).padStart(3, '0')}.${opt.format}`, data: await encode(c, opt.format) });
+        const suffix = sep === 'all' ? '' : `-${sep}`;
+        files.push({ name: `${folder}${pageFileStem(page, n, stem)}${suffix}.${opt.format}`, data: await encode(c, opt.format) });
       }
     }
   });
@@ -343,7 +412,7 @@ export async function exportPageFiles(studio: Studio, opt: FilesOptions, progres
 
 const safe = (s: string) => s.replace(/[^A-Za-z0-9 _.-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'layer';
 
-/** Every layer separately, `page-001/02-panel-2/ink.png`: transparent, page-sized, so they stack. */
+/** Every layer separately: transparent and page-sized, so they stack. */
 export async function exportLayerFiles(studio: Studio, range?: PageRange, progress: Progress = () => {}): Promise<Blob> {
   const book = studio.book!;
   const files: ZipFile[] = [];
@@ -352,7 +421,7 @@ export async function exportLayerFiles(studio: Studio, range?: PageRange, progre
       const n = book.pages.indexOf(page) + 1;
       const art = artOf(page);
       const panels = derivePanels(page);
-      const dir = `page-${String(n).padStart(3, '0')}`;
+      const dir = pageFileStem(page, n, bookFileStem(book));
       // bottom of the stack first, so names sort in stacking order
       const groups = [...page.groups].reverse();
       for (const [gi, group] of groups.entries()) {
@@ -386,7 +455,7 @@ export async function exportLayerFiles(studio: Studio, range?: PageRange, progre
 export async function exportSpreadsPdf(studio: Studio, progress: Progress = () => {}): Promise<Blob> {
   const book = studio.book!;
   const spec = printOf(book);
-  const doc = new PdfDoc(browserDeflate, book.title);
+  const doc = new PdfDoc(browserDeflate, book.title, book.author, publicationLabel(book.publication));
   const dpi = Math.min(book.dpi, 150);
   return withPages(studio, async (artOf) => {
     const first = book.pages[0]!;

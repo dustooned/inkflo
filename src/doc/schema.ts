@@ -4,9 +4,13 @@ import { BUNDLED_FONTS } from '../engine/lettering/fonts';
 import { readBrush } from '../engine/core/brushlib';
 import type { BrushSettings } from '../engine/core/brush';
 import { invert } from '../engine/core/selxform';
-import type { DialogueLine, ModularGrid, PageMark, PixelEdit, PixelTransform, PlacedImage, SavedBalloon, ScreenTone, TextFrame, ToneGradient, ToneScreen } from './model';
-import { TONE_SHAPES } from './model';
+import { meshFromFlat } from '../geom/meshwarp';
+import { planeMap, type PerspectiveSetup } from '../geom/perspective';
+import type { LiquifyMode, SavedSelection, SelectionStep, DialogueLine, ModularGrid, PageMark, PixelEdit, PixelTransform, PlacedImage, SavedBalloon, ScreenTone, TextFrame, ToneGradient, ToneScreen, FillGradient } from './model';
+import { INTENT_KEYS, LIQUIFY_MODES, isTransition, MAX_INTENT_CHARS, MAX_TONES_PER_LAYER, TONE_SHAPES, type PanelIntent } from './model';
 import type { BookAsset } from './model';
+import { SUPPORT_KINDS, type SupportLink } from './model';
+import { usableSupport } from './support';
 import { baseGroups, DEFAULT_SHEET, groupOf, LAYER_TYPES, newLayer, PT, STAGES, type Letter, type LetterSheet, type Beat, type Book, type Cut, type Fill, type GroupKind, type Layer, type LayerGroup, type Page, type PageLayout, type Pt, type Stage, type StageState, type Stroke } from './model';
 
 /**
@@ -115,6 +119,35 @@ function cut(v: unknown, path: string): Cut {
 function beat(v: unknown, path: string): Beat {
   const o = obj(v, path);
   const b: Beat = { id: str(o.id, `${path}.id`), desc: str(o.desc, `${path}.desc`), lines: arr(o.lines, `${path}.lines`).map((l, i) => str(l, `${path}.lines[${i}]`)) };
+  if (o.turn === true) b.turn = true;
+  if (o.staging !== undefined) {
+    const s = obj(o.staging, `${path}.staging`);
+    const staging: NonNullable<Beat['staging']> = {};
+    for (const key of ['entry', 'exit'] as const) if (s[key] !== undefined) staging[key] = relativePoint(s[key], `${path}.staging.${key}`);
+    for (const key of ['scene', 'acting'] as const) if (s[key] !== undefined) {
+      const text = str(s[key], `${path}.staging.${key}`).trim();
+      if (text.length > 200) fail(`${path}.staging.${key}`, 'has more than 200 characters');
+      if (text) staging[key] = text;
+    }
+    if (s.facing !== undefined) staging.facing = oneOf(s.facing, ['left', 'right', 'neutral'] as const, `${path}.staging.facing`);
+    if (s.crossing === true) staging.crossing = true;
+    if (Object.keys(staging).length) b.staging = staging;
+  }
+  if (o.intent !== undefined) {
+    const raw = obj(o.intent, `${path}.intent`);
+    const intent: PanelIntent = {};
+    for (const { id } of INTENT_KEYS) {
+      if (raw[id] === undefined) continue;
+      const text = str(raw[id], `${path}.intent.${id}`);
+      if (text.length > MAX_INTENT_CHARS) fail(`${path}.intent.${id}`, `has more than ${MAX_INTENT_CHARS} characters`);
+      if (text) intent[id] = text;
+    }
+    if (Object.keys(intent).length) b.intent = intent;
+  }
+  if (o.transition !== undefined) {
+    if (!isTransition(o.transition)) fail(`${path}.transition`, 'is not a known transition');
+    b.transition = o.transition;
+  }
   if (o.dialogue !== undefined) {
     b.dialogue = arr(o.dialogue, `${path}.dialogue`).map((v, i) => {
       const key = `${path}.dialogue[${i}]`;
@@ -259,6 +292,26 @@ function toneScreen(v: unknown, path: string): ToneScreen {
   return { shape: oneOf(o.shape, TONE_SHAPES, `${path}.shape`), frequency, angle, color };
 }
 
+/** The steps of a selection recipe, checked. */
+function selectionSteps(value: unknown, path: string): SelectionStep[] {
+  const raw = arr(value, path);
+  if (raw.length < 1 || raw.length > 64) fail(path, 'needs 1 to 64 steps');
+  return raw.map((v, j): SelectionStep => {
+    const q = `${path}[${j}]`, s = obj(v, q);
+    if (s.op === 'invert') return { op: 'invert' };
+    if (s.op === 'feather') { const radius = num(s.radius, `${q}.radius`); if (radius < 0 || radius > 2) fail(`${q}.radius`, 'should be 0 to 2 inches'); return { op: 'feather', radius }; }
+    if (s.op !== 'replace' && s.op !== 'add' && s.op !== 'subtract') fail(`${q}.op`, 'is not a selection step');
+    const shape = obj(s.shape, `${q}.shape`);
+    if (shape.kind === 'polygon') {
+      const points = pts(shape.pts, `${q}.shape.pts`);
+      if (points.length < 3 || points.length > 8192) fail(`${q}.shape.pts`, 'needs 3 to 8192 points');
+      return { op: s.op as 'replace' | 'add' | 'subtract', shape: { kind: 'polygon', pts: points } };
+    }
+    if (shape.kind !== 'colour') fail(`${q}.shape.kind`, 'is not a selection shape');
+    return { op: s.op as 'replace' | 'add' | 'subtract', shape: { kind: 'colour', at: pt(shape.at, `${q}.shape.at`), tolerance: unit(shape.tolerance, `${q}.shape.tolerance`, 0.2), contiguous: shape.contiguous !== false } };
+  });
+}
+
 function layer(v: unknown, path: string): Layer {
   const o = obj(v, path);
   const type = oneOf(o.type, LAYER_TYPES, `${path}.type`);
@@ -274,7 +327,10 @@ function layer(v: unknown, path: string): Layer {
     fillRef: bool(o.fillRef, `${path}.fillRef`, d.fillRef),
     overFrame: bool(o.overFrame, `${path}.overFrame`, false),
     ...(o.vector === true ? { vector: true } : {}),
+    ...(o.blend === 'multiply' ? { blend: 'multiply' as const } : {}),
+    ...(o.clipToFill === true ? { clipToFill: true as const } : {}),
     ...(o.screenTone !== undefined ? { screenTone: screenTone(o.screenTone, `${path}.screenTone`) } : {}),
+    ...(o.screenTone !== undefined && o.moreTones !== undefined && arr(o.moreTones, `${path}.moreTones`).length ? { moreTones: arr(o.moreTones, `${path}.moreTones`).slice(0, MAX_TONES_PER_LAYER - 1).map((x, i) => screenTone(x, `${path}.moreTones[${i}]`)) } : {}),
     ...(o.asTone !== undefined ? { asTone: toneScreen(o.asTone, `${path}.asTone`) } : {}),
     ...(o.image !== undefined ? { image: placedImage(o.image, `${path}.image`) } : {}),
     ...(o.outline !== undefined ? { outline: paperEdge(o.outline, `${path}.outline`) } : {}),
@@ -298,7 +354,7 @@ function layer(v: unknown, path: string): Layer {
         if (Math.abs(hue) > 180 || Math.abs(sat) > 100 || Math.abs(bright) > 100 || blur < 0 || blur > 0.15) fail(p, 'has an adjustment out of range');
         return { kind: 'adjustment', hue, sat, bright, blur, strokes, fills };
       }
-      if (op.kind === 'smudge' || op.kind === 'clone') {
+      if (op.kind === 'smudge' || op.kind === 'clone' || op.kind === 'liquify') {
         const raw = arr(op.points, `${p}.points`);
         if (raw.length < 2 || raw.length > 8192) fail(`${p}.points`, 'needs 2 to 8192 points');
         const points = raw.map((v, j) => {
@@ -308,6 +364,10 @@ function layer(v: unknown, path: string): Layer {
         const size = pos(op.size, `${p}.size`);
         if (size > 1) fail(`${p}.size`, 'should be no more than one inch');
         const edit = { points, size, strength: unit(op.strength, `${p}.strength`, 0.5), strokes, fills };
+        if (op.kind === 'liquify') {
+          if (!(LIQUIFY_MODES as readonly unknown[]).includes(op.mode)) fail(`${p}.mode`, 'is not a Liquify mode');
+          return { kind: 'liquify', mode: op.mode as LiquifyMode, ...edit };
+        }
         return op.kind === 'clone' ? { kind: 'clone', ...edit, offset: pt(op.offset, `${p}.offset`) } : { kind: 'smudge', ...edit };
       }
       const polygon = pts(op.polygon, `${p}.polygon`);
@@ -316,7 +376,15 @@ function layer(v: unknown, path: string): Layer {
       if (raw.length !== 6) fail(`${p}.matrix`, 'needs six values');
       const matrix = raw.map((v, j) => num(v, `${p}.matrix[${j}]`)) as PixelTransform['matrix'];
       if (!invert(matrix)) fail(`${p}.matrix`, 'should be invertible');
-      return { polygon, matrix, strokes, fills, ...(op.copy === true ? { copy: true } : {}) };
+      const selection = op.selection !== undefined ? selectionSteps(op.selection, `${p}.selection`) : undefined;
+      let mesh: PixelTransform['mesh'];
+      if (op.mesh !== undefined) {
+        const m = obj(op.mesh, `${p}.mesh`);
+        const flat = { cols: num(m.cols, `${p}.mesh.cols`), rows: num(m.rows, `${p}.mesh.rows`), pts: arr(m.pts, `${p}.mesh.pts`).map((v, j) => num(v, `${p}.mesh.pts[${j}]`)) };
+        if (!meshFromFlat(flat)) fail(`${p}.mesh`, 'is not a valid mesh');
+        mesh = flat;
+      }
+      return { polygon, matrix, strokes, fills, ...(op.copy === true ? { copy: true } : {}), ...(op.crisp === true ? { crisp: true } : {}), ...(mesh ? { mesh } : {}), ...(selection ? { selection } : {}) };
     });
   }
   return l;
@@ -486,7 +554,32 @@ function fill(v: unknown, path: string): Fill {
     if (!path2.length) fail(`${path}.leftover.path`, 'is empty');
     f.leftover = { path: path2, r: pos(lo.r, `${path}.leftover.r`) };
   }
+  if (o.gradient !== undefined) f.gradient = fillGradient(o.gradient, `${path}.gradient`);
+  if (o.strokes !== undefined) {
+    const n = num(o.strokes, `${path}.strokes`);
+    if (!Number.isInteger(n) || n < 0) fail(`${path}.strokes`, 'should be a whole number of strokes');
+    f.strokes = n;
+  }
   return f;
+}
+
+function fillGradient(v: unknown, path: string): FillGradient {
+  const o = obj(v, path);
+  const colour = (c: unknown, p: string) => {
+    const s = str(c, p);
+    if (s !== 'transparent' && !/^#[0-9a-f]{6}$/i.test(s)) fail(p, 'should be a six-digit hex colour or transparent');
+    return s;
+  };
+  const g: FillGradient = { kind: oneOf(o.kind, ['linear', 'radial'] as const, `${path}.kind`), from: pt(o.from, `${path}.from`), to: pt(o.to, `${path}.to`), start: colour(o.start, `${path}.start`), end: colour(o.end, `${path}.end`) };
+  if (o.blend !== undefined) g.blend = oneOf(o.blend, ['normal', 'multiply', 'screen'] as const, `${path}.blend`);
+  if (o.opacity !== undefined) g.opacity = unit(o.opacity, `${path}.opacity`, 1);
+  if (o.area !== undefined) g.area = oneOf(o.area, ['lines', 'colour', 'lasso'] as const, `${path}.area`);
+  if (o.lasso !== undefined) {
+    const l = pts(o.lasso, `${path}.lasso`);
+    if (l.length < 3) fail(`${path}.lasso`, 'needs at least 3 points');
+    g.lasso = l;
+  }
+  return g;
 }
 
 function layout(v: unknown, path: string): PageLayout | undefined {
@@ -510,6 +603,7 @@ function layout(v: unknown, path: string): PageLayout | undefined {
     return { at: relativePoint(item.at, `${entry}.at`), radius };
   });
   const edgeBorder = o.edgeBorder === undefined ? undefined : bool(o.edgeBorder, `${path}.edgeBorder`, false);
+  const smooth = o.smooth === undefined ? undefined : unit(o.smooth, `${path}.smooth`, 0.75);
   const panelTransforms = o.panelTransforms === undefined ? undefined : arr(o.panelTransforms, `${path}.panelTransforms`).map((value, i) => {
     const entry = `${path}.panelTransforms[${i}]`, item = obj(value, entry);
     const raw = arr(item.matrix, `${entry}.matrix`);
@@ -519,7 +613,7 @@ function layout(v: unknown, path: string): PageLayout | undefined {
     return { at: relativePoint(item.at, `${entry}.at`), matrix, order: num(item.order, `${entry}.order`) };
   });
   const order = o.order === undefined ? undefined : arr(o.order, `${path}.order`).slice(0, 200).map((v, i) => relativePoint(v, `${path}.order[${i}]`));
-  return { gutter, border, curve, ...(gutterPaper !== undefined ? { gutterPaper } : {}), ...(edgeBorder !== undefined ? { edgeBorder } : {}), ...(cornerRadius !== undefined ? { cornerRadius } : {}), ...(panelCorners ? { panelCorners } : {}), ...(panelTransforms?.length ? { panelTransforms } : {}), ...(order?.length ? { order } : {}) };
+  return { gutter, border, curve, ...(smooth !== undefined ? { smooth } : {}), ...(gutterPaper !== undefined ? { gutterPaper } : {}), ...(edgeBorder !== undefined ? { edgeBorder } : {}), ...(cornerRadius !== undefined ? { cornerRadius } : {}), ...(panelCorners ? { panelCorners } : {}), ...(panelTransforms?.length ? { panelTransforms } : {}), ...(order?.length ? { order } : {}) };
 }
 
 function source(o: Obj, path: string): Letter['src'] | undefined {
@@ -629,6 +723,35 @@ function stageState(v: unknown, path: string): Record<Stage, StageState> {
   return out;
 }
 
+function perspective(v: unknown, path: string): PerspectiveSetup {
+  const o = obj(v, path), r = obj(o.ruler, `${path}.ruler`);
+  const vps = pts(r.vps, `${path}.ruler.vps`);
+  if (!vps.length || vps.length > 3 || vps.some((p) => Math.abs(p.x) > 10000 || Math.abs(p.y) > 10000)) fail(path, 'needs 1–3 finite vanishing points within 10000 page lengths');
+  const strength = num(r.strength, `${path}.ruler.strength`);
+  if (strength < 0 || strength > 1) fail(path, 'strength should be from 0 to 1');
+  const setup: PerspectiveSetup = { ruler: { kind: oneOf(r.kind, ['off', 'straight', 'parallel', 'radial', 'perspective'], `${path}.ruler.kind`),
+    angle: num(r.angle, `${path}.ruler.angle`), center: pt(r.center, `${path}.ruler.center`), vps,
+    vertical: vps.length < 3 && bool(r.vertical, `${path}.ruler.vertical`, false), strength } };
+  if (o.plane !== undefined) {
+    const plane = pts(o.plane, `${path}.plane`);
+    if (!planeMap(plane)) fail(`${path}.plane`, 'needs four ordered convex corners without a horizon crossing');
+    setup.plane = plane as [Pt, Pt, Pt, Pt];
+  }
+  if (o.divisions !== undefined) {
+    const n = num(o.divisions, `${path}.divisions`);
+    if (!Number.isInteger(n) || n < 1 || n > 32) fail(path, 'divisions should be an integer from 1 to 32');
+    setup.divisions = n;
+  }
+  if (o.circle === true) setup.circle = true;
+  if (o.measure === true) setup.measure = true;
+  if (o.figure !== undefined) {
+    const f = obj(o.figure, `${path}.figure`), height = pos(f.height, `${path}.figure.height`);
+    if (height > 100) fail(path, 'reference height is too large');
+    setup.figure = { from: relativePoint(f.from, `${path}.figure.from`), to: relativePoint(f.to, `${path}.figure.to`), height };
+  }
+  return setup;
+}
+
 function page(v: unknown, path: string, v1Keys?: Obj): Page {
   const o = obj(v, path);
   const lay = layout(o.layout, `${path}.layout`);
@@ -646,12 +769,32 @@ function page(v: unknown, path: string, v1Keys?: Obj): Page {
     state: stageState(o.state, `${path}.state`),
     updatedAt: num(o.updatedAt, `${path}.updatedAt`),
   };
+  const title = optStr(o.title, `${path}.title`)?.trim().slice(0, 120);
+  if (title) pg.title = title;
   if (lay) pg.layout = lay;
+  if (o.perspective !== undefined) pg.perspective = perspective(o.perspective, `${path}.perspective`);
+  if (o.perspectivePanels !== undefined) {
+    const list = arr(o.perspectivePanels, `${path}.perspectivePanels`);
+    if (list.length > 100) fail(path, 'holds at most 100 panel perspective setups');
+    pg.perspectivePanels = list.map((v, i) => {
+      const key = `${path}.perspectivePanels[${i}]`, p = obj(v, key);
+      return { at: relativePoint(p.at, `${key}.at`), setup: perspective(p.setup, `${key}.setup`) };
+    });
+  }
   if (o.grid !== undefined) pg.grid = modularGrid(o.grid, `${path}.grid`);
   if (o.downbeat !== undefined) pg.downbeat = relativePoint(o.downbeat, `${path}.downbeat`);
   if (o.autoLetter === true) pg.autoLetter = true;
   if (o.texts !== undefined) pg.texts = arr(o.texts, `${path}.texts`).map((t, i) => textFrame(t, `${path}.texts[${i}]`));
   if (o.marks !== undefined) pg.marks = arr(o.marks, `${path}.marks`).map((m, i) => pageMark(m, `${path}.marks[${i}]`));
+  if (o.savedSelections !== undefined) {
+    const list = arr(o.savedSelections, `${path}.savedSelections`);
+    if (list.length > 32) fail(`${path}.savedSelections`, 'holds at most 32 selections');
+    pg.savedSelections = list.map((v, i): SavedSelection => {
+      const q = `${path}.savedSelections[${i}]`, s = obj(v, q);
+      return { id: str(s.id, `${q}.id`), name: str(s.name, `${q}.name`).trim().slice(0, 60) || 'Selection', layerId: str(s.layerId, `${q}.layerId`),
+        steps: selectionSteps(s.steps, `${q}.steps`), feather: unit(s.feather, `${q}.feather`, 0) };
+    });
+  }
   const earlier = new Set<string>();
   const grouped = pg.balloons.some((l) => l.continuation);
   for (const [i, l] of pg.balloons.entries()) {
@@ -686,6 +829,36 @@ function book(v: unknown, v1Art?: Obj): Book {
     createdAt: num(o.createdAt, 'book.createdAt'),
     updatedAt: num(o.updatedAt, 'book.updatedAt'),
   };
+  if (o.publication !== undefined) {
+    const p = obj(o.publication, 'book.publication');
+    const publication: NonNullable<Book['publication']> = {};
+    for (const key of ['series', 'volume', 'chapter'] as const) {
+      const value = optStr(p[key], `book.publication.${key}`)?.trim().slice(0, 120);
+      if (value) publication[key] = value;
+    }
+    if (Object.keys(publication).length) b.publication = publication;
+  }
+  if (o.perspectivePresets !== undefined) {
+    const list = arr(o.perspectivePresets, 'book.perspectivePresets');
+    if (list.length > 64) fail('book.perspectivePresets', 'holds at most 64 presets');
+    b.perspectivePresets = list.map((v, i) => {
+      const key = `book.perspectivePresets[${i}]`, p = obj(v, key);
+      return { id: str(p.id, `${key}.id`), name: str(p.name, `${key}.name`).trim().slice(0, 80) || 'Perspective', setup: perspective(p.setup, `${key}.setup`) };
+    });
+    if (new Set(b.perspectivePresets.map((p) => p.id)).size !== b.perspectivePresets.length) fail('book.perspectivePresets', 'needs unique ids');
+  }
+  if (o.web !== undefined) {
+    const w = obj(o.web, 'book.web');
+    const links = w.support === undefined ? [] : arr(w.support, 'book.web.support').map((v, i): SupportLink => {
+      const path = `book.web.support[${i}]`;
+      const l = obj(v, path);
+      const label = optStr(l.label, `${path}.label`);
+      return { kind: oneOf(l.kind, SUPPORT_KINDS, `${path}.kind`), url: str(l.url, `${path}.url`), ...(label ? { label } : {}) };
+    });
+    // a hand-edited file must not be able to put an unsafe link on a published site
+    const support = usableSupport(links);
+    if (support.length) b.web = { support };
+  }
   if (o.print !== undefined) {
     const p = obj(o.print, 'book.print');
     const bleed = num(p.bleed, 'book.print.bleed');

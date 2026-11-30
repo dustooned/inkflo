@@ -1,3 +1,4 @@
+import { prefs } from '../prefs';
 import type { Beat, Letter } from '../../doc/model';
 import { dialogueText, linesFromDialogueText, reconcileDialogue, replaceDialogue } from '../../geom/lettering';
 import { newId } from '../../doc/model';
@@ -163,7 +164,7 @@ export function scriptDesk(ctx: DeskCtx): DeskMode {
       jsonButtons(`${book.title} page ${book.pages.indexOf(page) + 1}`, () => pageData(book, page)),
       jsonButtons(book.title, () => bookData(book), 'Whole book (JSON)'));
     el.replaceChildren(h('div', { class: 'script-code' }, h('div', { class: 'script-code-main' }, editor, problems,
-      h('div', { class: 'beat-actions' }, h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('span', { class: 'spacer' }),
+      h('div', { class: 'beat-actions' }, h('div', { class: 'flex-wrap-8' }, h('span', { class: 'spacer' }),
         // enabled from the start: the click applies what was typed, so a new page's first script can go straight to Layout
         h('button', { class: 'btn primary', type: 'button', onclick: () => { applyCode(); commit('Edit script'); sendToLayout(); } }, 'Send to Layout →')))), legend));
   }
@@ -212,7 +213,7 @@ export function scriptDesk(ctx: DeskCtx): DeskMode {
         list.append(section);
       });
       const actions = h('div', { class: 'beat-actions' },
-        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+        h('div', { class: 'flex-wrap-8' },
           h('button', { class: 'btn', type: 'button', onclick: () => {
             addPanel(page.beats.length);
           } }, '+ Add panel beat'),
@@ -227,7 +228,10 @@ export function scriptDesk(ctx: DeskCtx): DeskMode {
       el.replaceChildren(list, actions);
     },
     ctx(bar) {
-      bar.append(seg<'cards' | 'code'>([{ id: 'cards', label: 'Cards' }, { id: 'code', label: 'Code' }], view, (v) => { if (view === 'code') { applyCode(); commit('Edit script'); } setView(v); }, 'Script view'));
+      if (prefs().classroom && view === 'code') { applyCode(); setView('cards'); }
+      const views = seg<'cards' | 'code'>([{ id: 'cards', label: 'Cards' }, { id: 'code', label: 'Code' }], view, (v) => { if (view === 'code') { applyCode(); commit('Edit script'); } setView(v); }, 'Script view');
+      views.classList.add('code-tool'); // hidden in classroom mode
+      bar.append(views);
       bar.append(h('button', { class: 'btn document-option', type: 'button', onclick: () => openDialogue(ctx) }, 'Dialogue & panels'));
       const panels = ctx.panels().length;
       const mismatch = page.beats.length > 0 && panels !== page.beats.length;

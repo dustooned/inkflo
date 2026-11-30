@@ -16,14 +16,18 @@ src/                     the app (see docs/BUILD-STATUS.md for the module map)
 docs/
   BUILD-STATUS.md        ← what is built, verified and missing. Read this first.
   BUILD-HANDOFF.md       ← the build spec. Read this second.
+  CODEX-HANDOFF.md       ← single entry point for the CSP pass, build queue and backlog (2026-11-29)
   2DOPE-REUSE-INVENTORY.md  what came from 2Dope's engine and how
   BRUSH-AND-INK.md       brush engine + inking requirements (Procreate / CSP parity)
   REA-QUEUE.md           what to reverse-engineer and why
   research/procreate-interface.md  the reference's chrome, panels and interface settings
   research/procreate-drawing-features.md  every drawing tool, brush and adjustment, with decisions
   research/procreate-ui-style.md   the control kit, metrics and surfaces, as a build spec
-  research/procreate-integration-matrix.md  feature → inkflo gap → decision → order of work
+  research/procreate-integration-matrix.md  feature → inkflo gap → decision → order of work; now also carries the CSP rows
   research/dreams-1.0.15-motion.md  what the Dreams package says about timeline and cues
+  research/csp-page-model.md       the .clip container and the page/frame/layer model, from saved documents
+  research/csp-inking.md           CSP's 255 sub-tools and 406 parameter sets, read from its tool database
+  research/csp-ui-and-palettes.md  the 47/37 palette kinds, the 22-item command bar, the 868 commands
   research/csp-simple-mode.md      the tablet/Simple Mode UI that CSP ships on Windows
   research/comics-craft-source-map.md  craft books → feature map (panel choices, transitions, composition)
   research/craft-taxonomy.json     our own enums: transitions, shots, word-image relations, checks

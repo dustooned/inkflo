@@ -1,7 +1,7 @@
 import { cutoutPath } from '../geom/collage';
 import { drawTypeFrames } from './typeset';
 import { drawMarks } from './marks';
-import { DEFAULT_SHEET, type Layer, type LayerGroup, type LayerType, type LetterSheet, type Page, type PlacedImage } from '../doc/model';
+import { DEFAULT_SHEET, tonesOf, type Layer, type LayerGroup, type LayerType, type LetterSheet, type Page, type PlacedImage } from '../doc/model';
 import type { PageArt } from '../draw/residency';
 import { area, cornerOverrides, derivePanels, gutterPaths, layoutOf, panelStack, type Panel } from '../geom/carve';
 import { panelForGroup } from '../geom/groups';
@@ -342,18 +342,21 @@ function makeCanvasLike(w: number, h: number): HTMLCanvasElement {
 }
 
 /**
- * One printing layer as the page shows it, with its looks (outline, Show as tone, screen tone)
- * and at `alpha`: the exports use this so a layer looks the same in every file (rule 5).
+ * One printing layer as the page shows it, with its looks (tone, outline, Show as tone) and at
+ * `alpha`: the exports use this so a layer looks the same in every file (rule 5).
  */
-export function paintLayerLook(g: CanvasRenderingContext2D, l: Layer, art: PageArt, W: number, H: number, scale: number, alpha: number): void {
+export function paintLayerLook(g: CanvasRenderingContext2D, l: Layer, group: LayerGroup, art: PageArt, W: number, H: number, scale: number, alpha: number): void {
   g.globalAlpha = alpha;
-  if (l.screenTone) drawScreenTone(g, l.screenTone, W, H, scale, undefined, l.id);
-  const c = art.parked ? null : art.planes[l.id];
-  if (c && c.width) {
-    const rev = String(art.revs[l.id] ?? 0);
-    const done = l.outline && l.outline.width > 0 ? outlinedLayer(c, W, H, scale, l.image, l.outline, rev) : null;
-    if (done) g.drawImage(done, 0, 0, W, H);
-    else if (!(l.asTone && drawLayerAsTone(g, l, c, rev, W, H, scale, l.image, undefined, drawLayerBitmap))) drawLayerBitmap(g, c, W, H, scale, l.image);
+  if (l.screenTone) drawToneLayer(g, l, group, art, { scale }, W, H);
+  else {
+    tonesOf(l).forEach((t, n) => drawScreenTone(g, t, W, H, scale, undefined, n ? `${l.id}:${n}` : l.id));
+    const c = art.parked ? null : art.planes[l.id];
+    if (c && c.width) {
+      const rev = String(art.revs[l.id] ?? 0);
+      const done = l.outline && l.outline.width > 0 ? outlinedLayer(c, W, H, scale, l.image, l.outline, rev) : null;
+      if (done) g.drawImage(done, 0, 0, W, H);
+      else if (!(l.asTone && drawLayerAsTone(g, l, c, rev, W, H, scale, l.image, undefined, drawLayerBitmap))) drawLayerBitmap(g, c, W, H, scale, l.image);
+    }
   }
   g.globalAlpha = 1;
 }
@@ -369,6 +372,39 @@ export function layerLooks(l: Layer): string[] {
   return out;
 }
 
+/**
+ * A tone layer: its areas, optionally multiplied over what is under them and optionally kept to the
+ * painted pixels of the group's colour layers (clip to fill). Clipping draws the tone on a page-sized
+ * scratch canvas first, then keeps only where the colour layers have paint.
+ */
+function drawToneLayer(g: CanvasRenderingContext2D, l: Layer, group: LayerGroup, art: PageArt | null, opts: RenderOptions, W: number, H: number, area?: ToneArea): void {
+  const draw = (t: CanvasRenderingContext2D) => tonesOf(l).forEach((tone, n) => drawScreenTone(t, tone, W, H, opts.scale, area, n ? `${l.id}:${n}` : l.id));
+  const w = Math.ceil(W), h = Math.ceil(H);
+  const fills = l.clipToFill && art && !art.parked ? group.layers.filter((x) => x.type === 'colour' && !x.screenTone && x.visible && art.planes[x.id]?.width) : [];
+  const alpha = g.globalAlpha;
+  if (!fills.length || w * h > 40_000_000) {
+    if (l.clipToFill && art && !art.parked && !fills.length) return; // clipped to fills that do not exist: nothing shows
+    if (l.blend === 'multiply') { g.save(); g.globalCompositeOperation = 'multiply'; draw(g); g.restore(); } else draw(g);
+    return;
+  }
+  const scratch = makeCanvasLike(w, h);
+  const sg = scratch.getContext('2d')!;
+  draw(sg);
+  // keep only where the colour layers have paint
+  const paint = makeCanvasLike(w, h);
+  const pg = paint.getContext('2d')!;
+  for (let i = fills.length - 1; i >= 0; i--) drawLayerBitmap(pg, art!.planes[fills[i]!.id]!, W, H, opts.scale, fills[i]!.image);
+  sg.globalCompositeOperation = 'destination-in';
+  sg.drawImage(paint, 0, 0);
+  g.save();
+  g.globalAlpha = alpha;
+  if (l.blend === 'multiply') g.globalCompositeOperation = 'multiply';
+  g.drawImage(scratch, 0, 0, W, H);
+  g.restore();
+  scratch.width = 0;
+  paint.width = 0;
+}
+
 /** Draw a group's layers bottom to top (`which` picks masked or over-frame layers). */
 function drawLayers(g: CanvasRenderingContext2D, group: LayerGroup, art: PageArt | null, opts: RenderOptions, W: number, H: number, which: 'all' | 'framed' | 'over', area?: ToneArea): void {
   for (let i = group.layers.length - 1; i >= 0; i--) {
@@ -377,7 +413,8 @@ function drawLayers(g: CanvasRenderingContext2D, group: LayerGroup, art: PageArt
     if (which === 'over' && !l.overFrame) continue;
     if (!shows(l, group, opts)) continue;
     g.globalAlpha = l.opacity * group.opacity;
-    if (l.screenTone) drawScreenTone(g, l.screenTone, W, H, opts.scale, area, l.id);
+    if (l.screenTone) { drawToneLayer(g, l, group, art, opts, W, H, area); continue; }
+    tonesOf(l).forEach((t, n) => drawScreenTone(g, t, W, H, opts.scale, area, n ? `${l.id}:${n}` : l.id));
     const live = opts.live?.[l.id];
     const c = live ?? (art && !art.parked ? art.planes[l.id] : null);
     if (!c || !c.width) continue;

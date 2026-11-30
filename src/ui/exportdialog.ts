@@ -3,21 +3,28 @@ import type { Studio } from '../app/studio';
 import { sheetOf } from '../doc/model';
 import { derivePanels } from '../geom/carve';
 import { preflightPage } from '../geom/preflight';
-import { kindById, printOf } from '../geom/printkinds';
+import { checkCount, kindById, printOf, spineWidth } from '../geom/printkinds';
 import { exportCbz, exportMotionComic, exportPageArtwork, exportPanelArtwork } from '../io/exports';
-import { exportLayerFiles, exportPageFiles, exportPrintPdf, exportSpreadsPdf, planPrint, renderSeparation, SEPARATION_LABEL, tone, type FilesOptions, type Paper, type PrintMode, type Separation } from '../io/printexport';
+import { exportCoverPdf, exportLayerFiles, exportPageFiles, exportPrintPdf, exportSpreadsPdf, planPrint, renderSeparation, SEPARATION_LABEL, tone, type FilesOptions, type Paper, type PrintMode, type Separation } from '../io/printexport';
 import { exportPsd, psdPlan, type PsdMode } from '../io/psd';
-import { DEFAULT_SCROLL_GAP, exportScroll, scrollPreview, type BreakArt, type ScrollOptions } from '../io/scroll';
+import { DEFAULT_SCROLL_GAP, exportScroll, exportScrollPng, scrollEstimate, scrollPreview, type BreakArt, type ScrollOptions } from '../io/scroll';
+import { clampQuality, clampSlice, clampWidth, DEFAULT_QUALITY, formatBytes, formatInfo, SCROLL_SETUPS, SCROLL_SLICE_RANGE, SCROLL_WIDTH_RANGE, setupMatching, WEB_FORMATS, type WebFormat } from '../io/webformat';
 import { IMAGE_ACCEPT, prepareAsset } from '../io/bookassets';
 import { exportWebImage, WEB_WIDTH, webSize } from '../io/webimage';
+import { exportSite, siteDefaults } from '../io/publishsite';
+import { checkSupportUrl, MAX_SUPPORT_LABEL, SUPPORT_NAMES } from '../doc/support';
+import { SUPPORT_KINDS, type SupportKind } from '../doc/model';
 import { exportGamePackage, type DialogueFormat } from '../io/gameexport';
 import { loadMarks, markKeys } from '../render/marks';
 import { DEFAULT_MOTION, type MotionOptions } from '../io/to2dope';
+import { MOTION_TEMPLATES, templateById, type MotionTemplateId } from '../io/motionplan';
 import { exportTwoInks, inkMix, twoInkProof, type InkPair } from '../io/twoink';
 import { letterBox } from '../render/caption';
-import { download, h, seg, slug } from './dom';
+import { download, h, seg } from './dom';
+import { openModal } from './modal';
+import { bookFileStem, pageFileStem } from '../io/publication';
 
-type Tab = 'print' | 'files' | 'apps' | 'scroll';
+type Tab = 'print' | 'files' | 'apps' | 'scroll' | 'web';
 type FilesGroup = 'share' | 'production' | 'apps' | 'backup';
 const FILES_NOTE: Record<FilesGroup, string> = {
   share: 'For readers: a web image, a comic-reader file, or spreads to proof.',
@@ -42,7 +49,7 @@ export interface ExportOpen {
 export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpen = {}): void {
   const book = studio.book;
   if (!book) return;
-  const name = slug(book.title);
+  const name = bookFileStem(book);
   const progress = h('div', { class: 'progress', role: 'status', 'aria-live': 'polite' });
   const buttons: HTMLButtonElement[] = [];
   let exporting = false;
@@ -53,7 +60,7 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
   let tab: Tab = start;
   let filesGroup: FilesGroup = (() => { try { const g = localStorage.getItem('inkflo:export-group'); return g === 'production' || g === 'apps' || g === 'backup' ? g : 'share'; } catch { return 'share'; } })();
 
-  const run = async (label: string, make: () => Promise<Blob>, file: string) => {
+  const run = async (label: string, make: () => Promise<Blob>, file: string, note?: () => string) => {
     if (exporting) return;
     busy(true);
     progress.textContent = `${label}…`;
@@ -63,7 +70,7 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
       const t0 = performance.now();
       const blob = await make();
       download(blob, file);
-      progress.textContent = `${label}: ${(blob.size / 1024 / 1024).toFixed(1)} MB in ${((performance.now() - t0) / 1000).toFixed(1)} s. Saved to your downloads as ${file}.`;
+      progress.textContent = `${label}: ${(blob.size / 1024 / 1024).toFixed(1)} MB in ${((performance.now() - t0) / 1000).toFixed(1)} s. Saved to your downloads as ${file}.${note?.() ? ' ' + note() : ''}`;
     } catch (e) {
       progress.textContent = `${label} failed: ${e instanceof Error ? e.message : String(e)}`;
     } finally {
@@ -101,7 +108,8 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
 
   // ---- Print it
 
-  const pr = { mode: 'shop' as PrintMode, paper: 'letter' as Paper, marks: true };
+  const pr = { mode: 'shop' as PrintMode, paper: 'letter' as Paper, marks: true, dpi: book.dpi };
+  const cover = { spine: null as number | null };
   function printTab(): HTMLElement {
     const spec = printOf(book!);
     const kind = kindById(spec.kind);
@@ -115,27 +123,48 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
     const cards = h('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'How it is printed' },
       PRINT_MODES.map((m) => h('button', { type: 'button', role: 'radio', class: 'option modecard', 'aria-checked': String(m.id === pr.mode), onclick: () => { pr.mode = m.id; render(); } },
         h('div', {}, h('b', {}, m.title), h('p', {}, m.body)))));
-    const settings = h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;align-items:end' });
+    const settings = h('div', { class: 'xd-row-wrap-end' });
     if (pr.mode === 'booklet' || pr.mode === 'minizine') settings.append(select('Paper', [['letter', 'Letter'], ['a4', 'A4']], pr.paper, (v) => (pr.paper = v)));
     if (pr.mode === 'shop') settings.append(check('Crop marks', pr.marks, (v) => (pr.marks = v)));
+    const dpiChoices = [...new Set([book!.dpi, 300, 600])].sort((a, b) => a - b);
+    settings.append(select('Resolution', dpiChoices.map((n): [number, string] => [n, n === book!.dpi ? `${n} dpi (book)` : `${n} dpi`]), pr.dpi, (v) => { pr.dpi = v; render(); }));
+    const first = book!.pages[0]!;
+    const pagePx = (first.widthIn + spec.bleed * 2) * pr.dpi * (first.heightIn + spec.bleed * 2) * pr.dpi;
+    const heavy = pr.dpi > 300 && (pr.mode === 'shop' || pr.mode === 'pod') ? `At ${pr.dpi} dpi each page is about ${Math.round(pagePx / 1e6)} megapixels. A long book can run out of memory in the browser; try 300 dpi if it fails.` : '';
+    const bound = spec.binding === 'perfect' || spec.binding === 'hardcover';
+    let coverBlock: HTMLElement | null = null;
+    if (bound && book!.pages.length >= 2) {
+      const estimate = spineWidth(checkCount(book!.pages.length, spec.binding).total);
+      if (cover.spine === null) cover.spine = estimate;
+      const spineIn = h('input', { type: 'number', min: '0', max: '5', step: '0.001', value: String(cover.spine), 'aria-label': 'Spine width in inches' });
+      spineIn.addEventListener('change', () => { const v = Number(spineIn.value); cover.spine = Number.isFinite(v) && v >= 0 ? v : estimate; });
+      coverBlock = h('div', { class: 'sec stack' },
+        h('h4', { class: 'label' }, 'Cover wrap'),
+        h('p', { class: 'note flush' }, `One flat PDF page: back cover, spine and front cover. The first page is the front and the last is the back.${spec.binding === 'hardcover' ? ' Includes the board wrap.' : ''} Ask your printer for the real spine width; ${estimate} in is an estimate.`),
+        h('div', { class: 'xd-row-end-wrap' },
+          h('label', { class: 'field' }, 'Spine width (in)', spineIn),
+          btn('Make the cover PDF', () => void run('Cover PDF', () => exportCoverPdf(studio, { spine: cover.spine ?? estimate, marks: pr.marks, dpi: pr.dpi }, (m) => (progress.textContent = m)), `${name}-cover.pdf`))));
+    }
     const order = h('div', { class: 'order', 'aria-label': 'Page order' },
       plan.order.map((s) => h('span', { class: `chip${s === null ? ' blank' : ''}`, title: s === null ? 'Blank page, added' : `Page ${s + 1}` }, s === null ? 'blank' : String(s + 1))));
     const file = `${name}-${pr.mode === 'shop' ? 'print' : pr.mode === 'pod' ? 'interior' : pr.mode}.pdf`;
     return h('div', { class: 'stack' },
-      h('p', { class: 'note', style: 'margin:0' }, `${kind ? kind.label : 'Custom'}: ${book!.pages[0]!.widthIn}″ × ${book!.pages[0]!.heightIn}″, ${spec.bleed}″ bleed. Change it in the Print desk.`),
+      h('p', { class: 'note flush' }, `${kind ? kind.label : 'Custom'}: ${book!.pages[0]!.widthIn}″ × ${book!.pages[0]!.heightIn}″, ${spec.bleed}″ bleed. Change it in the Print desk.`),
       cards, settings,
       h('div', {}, h('h4', { class: 'label' }, 'Page order'), order),
       plan.message ? h('p', { class: 'warnline' }, plan.message) : null,
+      heavy ? h('p', { class: 'warnline' }, heavy) : null,
       issues.length
         ? h('details', {}, h('summary', {}, issues.length + (issues.length === 1 ? ' page to review' : ' pages to review')),
           ...issues.map(({ page, number, warnings }) => h('section', { class: 'print-review-page' },
             h('button', { class: 'btn', type: 'button', onclick: () => {
-              d.close();
+              modal.close('closed');
               location.hash = '#desk/' + book!.id + '/' + page.id + '/print';
             } }, 'Review page ' + number),
             h('ul', { class: 'check' }, warnings.map((c) => h('li', { class: 'warn' }, c.text))))))
-        : h('p', { class: 'note', style: 'margin:0' }, 'Preflight: nothing to fix.'),
-      h('div', { style: 'display:flex;justify-content:flex-end' },
+        : h('p', { class: 'note flush' }, 'Preflight: nothing to fix.'),
+      coverBlock,
+      h('div', { class: 'xd-end' },
         btn('Make the PDF', () => void run('Print PDF', () => exportPrintPdf(studio, { ...pr }, (m) => (progress.textContent = m)), file), true)),
     );
   }
@@ -145,6 +174,7 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
   const fo: FilesOptions = { format: 'png', seps: ['all'], background: 'white', colour: 'colour', borders: true, range: { from: 1, to: book.pages.length } };
   let dpi = book.dpi;
   const motion: MotionOptions = { ...DEFAULT_MOTION };
+  const templateNote = h('p', { class: 'note', 'aria-live': 'polite' }, templateById(motion.template).note);
   const currentPage = open.page && open.page >= 1 && open.page <= book.pages.length
     ? Math.round(open.page)
     : Math.max(1, book.pages.findIndex((p) => p.id === book.lastPageId) + 1);
@@ -158,20 +188,39 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
     page: 'A 2Dope artwork of this page: one layer per panel and balloon. Open it in 2Dope, or drop it into a shot (+ Media, My Assets).',
     panel: 'A 2Dope artwork the size of the panel: each layer its own 2Dope layer, balloons as live captions. Drop it into a shot or open it.',
   };
-  const scroll: ScrollOptions = { range: { from: 1, to: book.pages.length }, gap: DEFAULT_SCROLL_GAP, background: '#ffffff' };
+  const scroll: ScrollOptions = { range: { from: 1, to: book.pages.length }, gap: DEFAULT_SCROLL_GAP, background: '#ffffff', width: 800, sliceHeight: 1280, format: 'png', quality: DEFAULT_QUALITY, trim: false };
   // Page-break art: a book image between pages (and optionally after the last), kept for the dialog
   const breakSet = { key: '' as string, fit: 'width' as BreakArt['fit'], end: false };
   const breakImages = new Map<string, ImageBitmap>();
-  async function breakArt(): Promise<BreakArt | null> {
-    if (!breakSet.key) return null;
-    let image = breakImages.get(breakSet.key);
+  async function breakArt({ key, fit, end } = breakSet, cache: Map<string, ImageBitmap> | null = breakImages) {
+    if (!key) return null;
+    let image = cache?.get(key);
     if (!image) {
-      const bytes = await studio.store.getAsset(breakSet.key);
+      const bytes = await studio.store.getAsset(key);
       if (!bytes) return null;
       image = await createImageBitmap(new Blob([bytes as BlobPart], { type: 'image/png' }));
-      breakImages.set(breakSet.key, image);
+      if (cache) {
+        if (modal.closed) { image.close(); return null; }
+        const existing = cache.get(key);
+        if (existing) { image.close(); image = existing; }
+        else cache.set(key, image);
+      }
     }
-    return { image, fit: breakSet.fit, end: breakSet.end };
+    return { image, fit, end };
+  }
+  function downloadScroll(format: 'png' | 'zip'): void {
+    const options = { ...scroll, range: { ...scroll.range } };
+    const artwork = { ...breakSet };
+    const exportComic = format === 'png' ? exportScrollPng : exportScroll;
+    let report = '';
+    void run(format === 'png' ? 'Long PNG' : 'Vertical scroll', async () => {
+      const art = await breakArt(artwork, null);
+      try {
+        return await exportComic(studio, { ...options, breakArt: art }, (m) => { progress.textContent = m; report = /^\d+ image/.test(m) ? m + '.' : report; });
+      } finally {
+        art?.image.close();
+      }
+    }, `${name}-scroll.${format}`, () => report);
   }
   function scrollTab(): HTMLElement {
     const field = (label: string, value: number, min: number, max: number, apply: (v: number) => void) => {
@@ -218,29 +267,144 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
       seg<BreakArt['fit']>([{ id: 'width', label: 'Full width' }, { id: 'natural', label: 'Actual size' }], breakSet.fit, (v) => { breakSet.fit = v; render(); }, 'Break art size'),
       check('Also after the last page', breakSet.end, (v) => { breakSet.end = v; refreshPreview(); })) : null;
     queueMicrotask(() => void refreshPreview());
+    const fmt = formatInfo(scroll.format ?? 'png');
+    const numField = (label: string, value: number, min: number, max: number, step: number, apply: (v: number) => void, hint: string) => {
+      const input = h('input', { type: 'number', value, min, max, step, inputmode: 'numeric', 'aria-label': label });
+      input.addEventListener('change', () => { apply(Math.round(input.valueAsNumber || value)); render(); });
+      return h('label', { class: 'field' }, label, input, h('small', { class: 'note' }, hint));
+    };
+    const setupSel = h('select', { 'aria-label': 'Set up for' },
+      SCROLL_SETUPS.map((st) => h('option', { value: st.id }, st.label)),
+      h('option', { value: 'custom' }, 'Custom (my own numbers)'));
+    const current = setupMatching({ width: scroll.width!, sliceHeight: scroll.sliceHeight!, format: scroll.format!, quality: scroll.quality! });
+    setupSel.value = current?.id ?? 'custom';
+    setupSel.addEventListener('change', () => {
+      const st = SCROLL_SETUPS.find((x) => x.id === setupSel.value);
+      if (!st) return;
+      Object.assign(scroll, { width: st.width, sliceHeight: st.sliceHeight, format: st.format, quality: st.quality });
+      render();
+    });
+    const est = scrollEstimate(book!, scroll);
+    const qualityPct = Math.round((scroll.quality ?? DEFAULT_QUALITY) * 100);
+    const qualityInput = h('input', { type: 'range', min: 30, max: 100, step: 5, value: qualityPct, 'aria-label': 'Image quality' });
+    const qualityOut = h('output', {}, `${qualityPct}%`);
+    qualityInput.addEventListener('input', () => { qualityOut.textContent = `${qualityInput.value}%`; });
+    qualityInput.addEventListener('change', () => { scroll.quality = clampQuality(Number(qualityInput.value) / 100); render(); });
+    const checklist = ['Every drawing, character and font is mine, or I have permission to use it (and I have credited anyone who helped).',
+      'I zoomed out in the preview: the lettering is easy to read on a phone.',
+      'I checked the upload rules of the site I am posting to (width, height, file size).',
+      'I saved my .inkflo book file somewhere safe. The images are not editable.'];
     return h('div', { class: 'scroll-tab' },
       h('div', { class: 'stack' },
         h('h3', {}, 'Vertical scroll'),
-        h('p', { class: 'note' }, 'Stack pages into one episode. The ZIP includes numbered PNG strips, a responsive index.html, and an episode.json for custom sites.'),
+        h('details', { class: 'note', open: book!.pages.length <= 2 },
+          h('summary', {}, 'New to web comics? Three steps'),
+          h('ol', {},
+            h('li', {}, 'Pick a setup below. “Standard web column” is a safe start.'),
+            h('li', {}, 'Look at the preview, then set the space between pages: a bigger gap is a longer pause.'),
+            h('li', {}, 'Download the package, then upload the numbered images in order to the site you publish on.'))),
+        h('label', { class: 'field' }, 'Set up for', setupSel),
+        h('p', { class: 'note' }, (setupMatching({ width: scroll.width!, sliceHeight: scroll.sliceHeight!, format: scroll.format!, quality: scroll.quality! })?.note ?? 'Your own numbers. Check them against the site you publish on.') + ' Sites differ, so check theirs.'),
         h('div', { class: 'export-app-fields' },
           field('First page', scroll.range.from, 1, book!.pages.length, (v) => (scroll.range.from = v)),
           field('Last page', scroll.range.to, 1, book!.pages.length, (v) => (scroll.range.to = v)),
           field('Space between pages (px)', scroll.gap, 0, 960, (v) => (scroll.gap = v))),
+        h('details', { class: 'advanced', open: !current },
+          h('summary', {}, 'Size, format and file weight'),
+          h('div', { class: 'export-app-fields' },
+            numField('Width (px)', scroll.width!, SCROLL_WIDTH_RANGE.min, SCROLL_WIDTH_RANGE.max, 10, (v) => (scroll.width = clampWidth(v)), `${SCROLL_WIDTH_RANGE.min} to ${SCROLL_WIDTH_RANGE.max}`),
+            numField('Tallest image (px)', scroll.sliceHeight!, SCROLL_SLICE_RANGE.min, SCROLL_SLICE_RANGE.max, 10, (v) => (scroll.sliceHeight = clampSlice(v)), 'Long episodes are cut into pieces this tall')),
+          h('div', { class: 'spread-links' },
+            select<WebFormat>('Image format', WEB_FORMATS.map((f) => [f.id, f.label] as [WebFormat, string]), scroll.format!, (v) => { scroll.format = v; render(); }),
+            fmt.lossy ? h('label', { class: 'field' }, 'Quality ', qualityOut, qualityInput) : null),
+          check('Trim empty space at the very top and bottom', !!scroll.trim, (v) => { scroll.trim = v; render(); }),
+          fmt.alpha ? null : h('p', { class: 'note' }, 'JPG cannot be see-through, so any transparent areas are filled white.'),
+          h('p', { class: 'note' }, 'Smaller files upload faster and load faster for readers. If a site rejects a file, try WebP or JPG, or lower the quality.')),
+        h('p', { class: 'note', 'aria-live': 'polite' }, `${est.images} image${est.images === 1 ? '' : 's'} · ${est.width} px wide · about ${est.rows} px tall in all${scroll.trim ? ' (before trimming)' : ''}. The exact file sizes show when it is done.`),
         h('div', { class: 'spread-links' },
-          select('Scroll background', [['white', 'White'], ['transparent', 'Transparent PNG'], ['custom', 'Custom colour']], scroll.background === null ? 'transparent' : scroll.background === '#ffffff' ? 'white' : 'custom', (v) => {
+          select('Scroll background', [['white', 'White'], ['transparent', 'Transparent'], ['custom', 'Custom colour']], scroll.background === null ? 'transparent' : scroll.background === '#ffffff' ? 'white' : 'custom', (v) => {
             scroll.background = v === 'transparent' ? null : v === 'white' ? '#ffffff' : '#d9e2df'; render();
           }), scroll.background && scroll.background !== '#ffffff' ? color : null),
         h('fieldset', { class: 'break-art' },
           h('legend', {}, 'Page-break art'),
-          h('p', { class: 'note' }, 'A divider, footer or “to be continued” banner drawn in the break after each page. It is written into the same strips as the pages, so it scrolls seamlessly on the web.'),
+          h('p', { class: 'note' }, 'Add a divider, footer or “to be continued” banner in the break after each page.'),
           h('div', { class: 'spread-links' }, h('label', { class: 'field' }, 'Image', artSelect), h('label', { class: 'field' }, 'Add an image', addArt)),
           breakControls),
-        btn('Download scroll package', () => void (async () => {
-          const art = await breakArt();
-          await run('Vertical scroll', () => exportScroll(studio, { ...scroll, range: { ...scroll.range }, breakArt: art }, (m) => (progress.textContent = m)), `${name}-scroll.zip`);
-        })(), true)),
+        h('details', { class: 'note' },
+          h('summary', {}, 'Before you post'),
+          h('ul', { class: 'check' }, checklist.map((t) => h('li', {}, check(t, false, () => {}))))),
+        h('div', { class: 'spread-links' },
+          btn(`Download scroll package (${fmt.short})`, () => downloadScroll('zip'), true),
+          btn('Download one long PNG', () => downloadScroll('png'))),
+        h('p', { class: 'note' }, 'The package is numbered images plus a simple reader page and a READ ME. The long image is always a PNG.')),
       preview);
   }
+  // ---- Website (Publish Kit)
+  const site = siteDefaults(book);
+  let supportOpen = !!book.web?.support?.length;
+  /** One row per service. Rows save as they are filled in, so redrawing the tab keeps them. */
+  function supportFields(): HTMLElement {
+    const row = (kind: SupportKind) => {
+      const saved = book!.web?.support?.find((l) => l.kind === kind);
+      const url = h('input', { type: 'url', value: saved?.url ?? '', placeholder: 'https://', 'aria-label': `${SUPPORT_NAMES[kind]} address` });
+      const label = h('input', { value: saved?.label ?? '', placeholder: SUPPORT_NAMES[kind], maxlength: MAX_SUPPORT_LABEL, 'aria-label': `${SUPPORT_NAMES[kind]} card text` });
+      const problem = h('p', { class: 'warnline', role: 'alert', hidden: true });
+      const save = () => {
+        const others = (book!.web?.support ?? []).filter((l) => l.kind !== kind);
+        const checked = url.value.trim() ? checkSupportUrl(url.value) : null;
+        problem.hidden = !checked || 'url' in checked;
+        problem.textContent = checked && 'error' in checked ? `${SUPPORT_NAMES[kind]}: ${checked.error} This link is not published.` : '';
+        studio.editSupport(checked && 'url' in checked ? [...others, { kind, url: checked.url, label: label.value }] : others);
+        if (checked && 'url' in checked) url.value = checked.url;
+      };
+      url.addEventListener('change', save);
+      label.addEventListener('change', save);
+      return h('div', {},
+        h('div', { class: 'export-app-fields' },
+          h('label', { class: 'field' }, SUPPORT_NAMES[kind], url),
+          h('label', { class: 'field' }, 'Card text (optional)', label)),
+        problem);
+    };
+    const box = h('details', { class: 'advanced', open: supportOpen },
+      h('summary', {}, 'Support links (optional)'),
+      h('p', { class: 'note' }, 'Adds a support page to the website. Anyone can see these links. Saved with the book.'),
+      h('div', { class: 'stack' }, SUPPORT_KINDS.map(row)));
+    box.addEventListener('toggle', () => (supportOpen = box.open));
+    return box;
+  }
+  function webTab(): HTMLElement {
+    const pageField = (label: string, value: number, apply: (v: number) => void) => {
+      const input = h('input', { type: 'number', value, min: 1, max: book!.pages.length, step: 1, 'aria-label': label });
+      input.addEventListener('change', () => { apply(Math.round(Math.max(1, Math.min(book!.pages.length, input.valueAsNumber || value)))); render(); });
+      return h('label', { class: 'field' }, label, input);
+    };
+    const from = Math.min(site.range.from, site.range.to);
+    const to = Math.max(site.range.from, site.range.to);
+    const count = to - from + 1;
+    const thumbs = h('div', { class: 'spread-links', 'aria-label': 'First pages of the website' });
+    for (let i = from - 1; i < Math.min(to, from + 2); i++) {
+      const slot = h('div', {});
+      thumbs.append(slot);
+      void thumb(i, 'all').then((c) => slot.append(c), () => {});
+    }
+    const fmt = formatInfo(site.format);
+    return h('div', { class: 'stack' },
+      h('h3', {}, 'Website'),
+      h('p', { class: 'note flush' }, 'A zip that is already a working comic site: unzip it, open index.html, or put the folder on a free host. The steps are inside, in README-PUBLISH.md.'),
+      h('div', { class: 'export-app-fields' },
+        pageField('First page', site.range.from, (v) => (site.range.from = v)),
+        pageField('Last page', site.range.to, (v) => (site.range.to = v))),
+      h('div', { class: 'spread-links' },
+        select('Readers', [['pages', 'Turn pages'], ['scroll', 'Scroll down']], site.mode, (v) => { site.mode = v; render(); }),
+        select('Image width', [[1080, '1080 px (phones)'], [1600, '1600 px (sharp)'], [2400, '2400 px (large)']], site.width, (v) => { site.width = v; render(); }),
+        select<WebFormat>('Image format', WEB_FORMATS.map((f) => [f.id, f.label] as [WebFormat, string]), site.format, (v) => { site.format = v; render(); })),
+      supportFields(),
+      thumbs,
+      h('p', { class: 'note' }, `${count} page${count === 1 ? '' : 's'} · ${site.width} px wide · ${fmt.short}${printOf(book!).rtl && site.mode === 'pages' ? ' · reads right to left' : ''}. Only finished art is published: no pencil, script notes or blank print pages.`),
+      h('div', { class: 'spread-links' },
+        btn('Download website', () => void run('Website', () => exportSite(studio, { ...site, range: { ...site.range } }, (m) => (progress.textContent = m)), `${name}-website.zip`), true)));
+  }
+
   const psd = { mode: 'art' as PsdMode, dpi: book.dpi, from: currentPage, to: currentPage };
   function appsTab(): HTMLElement {
     const summary = h('section', { class: 'psd-summary', 'aria-label': 'What will be exported', 'aria-live': 'polite' });
@@ -347,25 +511,25 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
   }
 
   // ---- Web image: one page (a strip) as a PNG sized in pixels
-  const web = { page: currentPage, width: WEB_WIDTH };
+  const web = { page: currentPage, width: WEB_WIDTH, format: 'png' as WebFormat, quality: DEFAULT_QUALITY };
   function webImage(): HTMLElement {
-    const info = h('p', { class: 'note', 'aria-live': 'polite', style: 'margin:0' });
+    const info = h('p', { class: 'note flush', 'aria-live': 'polite' });
     const preview = h('div', { class: 'export-previews' });
-    const go = btn('Download PNG', () => {
+    const go = btn('Download image', () => {
       const page = book!.pages[web.page - 1]!;
       void run('Web image', async () => {
-        const blob = await exportWebImage(studio, page, web.width);
+        const blob = await exportWebImage(studio, page, web.width, web.format, web.quality);
         const s = webSize(page, web.width);
-        queueMicrotask(() => { info.textContent = `${s.width} × ${s.height} px · ${(blob.size / 1024 / 1024).toFixed(2)} MB PNG`; });
+        queueMicrotask(() => { info.textContent = `${s.width} × ${s.height} px · ${formatBytes(blob.size)} ${formatInfo(web.format).short}`; });
         return blob;
-      }, `${name}-page-${web.page}-${webSize(page, web.width).width}px.png`);
+      }, `${pageFileStem(page, web.page, name)}-${webSize(page, web.width).width}px.${formatInfo(web.format).ext}`);
     }, true);
     const refresh = () => {
       const page = book!.pages[web.page - 1]!;
       const s = webSize(page, web.width);
       info.textContent = s.tooLarge
         ? `${s.width} × ${s.height} px is too large for the browser. Choose a smaller width.`
-        : `${s.width} × ${s.height} px PNG · page ${web.page} (${page.widthIn}″ × ${page.heightIn}″ trim)`;
+        : `${s.width} × ${s.height} px ${formatInfo(web.format).short} · page ${web.page} (${page.widthIn}″ × ${page.heightIn}″ trim)`;
       go.disabled = exporting || s.tooLarge;
       void thumb(web.page - 1, 'all').then((c) => preview.replaceChildren(h('figure', {}, c, h('figcaption', {}, 'Page ' + web.page))));
     };
@@ -376,20 +540,30 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
     const presets = h('div', { class: 'type-toggles' }, ([[1080, 'Phone 1080'], [1600, 'Web 1600'], [2400, 'Large 2400']] as const).map(([w, label]) =>
       h('button', { class: 'btn', type: 'button', onclick: () => { web.width = w; widthField.value = String(w); refresh(); } }, label)));
     queueMicrotask(refresh);
-    return h('div', { class: 'option', style: 'flex-direction:column;align-items:stretch' },
-      h('b', {}, 'Web image (PNG)'),
-      h('p', {}, 'One page, such as a strip, as a single PNG sized in pixels for phones, social posts and websites. Lettering and your Artist mark included.'),
+    return h('div', { class: 'option xd-stack' },
+      h('b', {}, 'Web image'),
+      h('p', {}, 'One page, such as a strip, as a single image sized in pixels for phones, social posts and websites. Lettering and your Artist mark included. PNG is sharpest; WebP and JPG make much smaller files.'),
       h('div', { class: 'export-app-fields' }, h('label', { class: 'field' }, 'Page', pageField), h('label', { class: 'field' }, 'Width (px)', widthField)),
-      presets, info,
-      h('div', { style: 'display:flex;gap:12px;align-items:end;justify-content:space-between;margin-top:6px' }, preview, go));
+      presets,
+      h('div', { class: 'spread-links' },
+        select<WebFormat>('Format', WEB_FORMATS.map((f) => [f.id, f.label] as [WebFormat, string]), web.format, (v) => { web.format = v; render(); }),
+        formatInfo(web.format).lossy ? (() => {
+          const q = h('input', { type: 'range', min: 30, max: 100, step: 5, value: Math.round(web.quality * 100), 'aria-label': 'Image quality' });
+          const out = h('output', {}, `${Math.round(web.quality * 100)}%`);
+          q.addEventListener('input', () => { out.textContent = `${q.value}%`; });
+          q.addEventListener('change', () => { web.quality = clampQuality(Number(q.value) / 100); });
+          return h('label', { class: 'field' }, 'Quality ', out, q);
+        })() : null),
+      info,
+      h('div', { class: 'xd-row-between' }, preview, go));
   }
 
   // ---- Game engine package: manifest, panel cut-outs, art and lettering apart, dialogue script
   const game = { from: 1, to: book.pages.length, width: 2048, dialogue: 'both' as DialogueFormat };
   function gamePackage(): HTMLElement {
-    const info = h('p', { class: 'note', 'aria-live': 'polite', style: 'margin:0' });
-    const from = h('input', { type: 'number', min: 1, max: book!.pages.length, value: game.from, 'aria-label': 'From page', style: 'width:60px' });
-    const to = h('input', { type: 'number', min: 1, max: book!.pages.length, value: game.to, 'aria-label': 'To page', style: 'width:60px' });
+    const info = h('p', { class: 'note flush', 'aria-live': 'polite' });
+    const from = h('input', { type: 'number', min: 1, max: book!.pages.length, value: game.from, 'aria-label': 'From page', class: 'xd-page' });
+    const to = h('input', { type: 'number', min: 1, max: book!.pages.length, value: game.to, 'aria-label': 'To page', class: 'xd-page' });
     const clampPage = (v: number) => Math.max(1, Math.min(book!.pages.length, Math.round(v || 1)));
     const refresh = () => {
       const a = Math.min(game.from, game.to), b = Math.max(game.from, game.to);
@@ -410,26 +584,26 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
       ['dialogue.yarn / .ink', 'the script for Yarn Spinner or Ink, tagged by panel'],
       ['README.md', 'loading examples for Unity, Godot and Unreal'],
     ];
-    return h('div', { class: 'option', style: 'flex-direction:column;align-items:stretch' },
+    return h('div', { class: 'option xd-stack' },
       h('b', {}, 'Game engine package (.zip)'),
       h('p', {}, 'For Unity, Godot, Unreal, Ren’Py or your own reader: everything a game needs to show the comic panel by panel, with dialogue it can voice or restyle.'),
       h('dl', { class: 'game-contents' }, contents.flatMap(([f, d]) => [h('dt', {}, h('code', {}, f)), h('dd', {}, d)])),
-      h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px' },
+      h('div', { class: 'xd-grid8' },
         h('label', { class: 'field' }, 'Pages', h('span', { class: 'page-range' }, from, h('span', {}, 'to'), to)),
         select('Page width', [[1024, '1024 px'], [2048, '2048 px'], [4096, '4096 px']], game.width, (v) => { game.width = v; refresh(); }),
         select('Dialogue', [['both', 'Yarn and Ink'], ['yarn', 'Yarn Spinner'], ['ink', 'Ink']], game.dialogue, (v) => (game.dialogue = v))),
       info,
-      h('div', { style: 'display:flex;justify-content:flex-end;margin-top:6px' },
+      h('div', { class: 'xd-end-top' },
         btn('Export', () => void run('Game package', () => exportGamePackage(studio, { range: { from: Math.min(game.from, game.to), to: Math.max(game.from, game.to) }, width: game.width, dialogue: game.dialogue }, (m) => (progress.textContent = m)), `${name}-game.zip`), true)));
   }
 
   function filesTab(): HTMLElement {
-    const sepBoxes = h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' },
+    const sepBoxes = h('div', { class: 'xd-row-gap10' },
       (Object.keys(SEPARATION_LABEL) as Separation[]).map((s) => check(SEPARATION_LABEL[s], fo.seps.includes(s), (on) => {
         fo.seps = on ? [...fo.seps, s] : fo.seps.filter((x) => x !== s);
       })));
-    const from = h('input', { type: 'number', min: 1, max: book!.pages.length, value: fo.range!.from, 'aria-label': 'From page', style: 'width:60px' });
-    const to = h('input', { type: 'number', min: 1, max: book!.pages.length, value: fo.range!.to, 'aria-label': 'To page', style: 'width:60px' });
+    const from = h('input', { type: 'number', min: 1, max: book!.pages.length, value: fo.range!.from, 'aria-label': 'From page', class: 'xd-page' });
+    const to = h('input', { type: 'number', min: 1, max: book!.pages.length, value: fo.range!.to, 'aria-label': 'To page', class: 'xd-page' });
     from.addEventListener('change', () => (fo.range = { from: Number(from.value) || 1, to: fo.range!.to }));
     to.addEventListener('change', () => (fo.range = { from: fo.range!.from, to: Number(to.value) || book!.pages.length }));
     const range = h('label', { class: 'field' }, 'Pages', h('span', { class: 'page-range' }, from, h('span', {}, 'to'), to));
@@ -447,19 +621,19 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
         filesPreview.replaceChildren(...(figs.length ? figs : [h('p', { class: 'note' }, 'Tick at least one kind of page to preview it.')]));
       });
     };
-    const pageImages = h('div', { class: 'option', style: 'flex-direction:column;align-items:stretch' },
+    const pageImages = h('div', { class: 'option xd-stack' },
         h('b', {}, 'Page images'),
         h('p', {}, 'Finished pages, or separations for colourists, inkers and letterers: inks only, colours only, pencils only, lettering only. Each kind goes in its own folder.'),
         sepBoxes,
-        h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px' },
+        h('div', { class: 'xd-grid8' },
           select('Format', [['png', 'PNG'], ['jpg', 'JPG'], ['webp', 'WebP']], fo.format, (v) => (fo.format = v)),
           select('Resolution', [[book!.dpi, `${book!.dpi} dpi (book)`], ...([150, 72] as const).filter((d) => d !== book!.dpi).map((d): [number, string] => [d, `${d} dpi (screen)`])], dpi, (v) => (dpi = v)),
           select('Separations on', [['white', 'White'], ['transparent', 'Transparent']], fo.background, (v) => (fo.background = v)),
           select('Colour', [['colour', 'Colour'], ['grey', 'Greyscale'], ['hard', 'Inks: hard black']], fo.colour, (v) => (fo.colour = v)),
           range),
-        h('div', { style: 'display:flex;gap:10px;align-items:center;margin-top:8px' },
+        h('div', { class: 'xd-row-center' },
           check('Panel borders on inks', fo.borders, (v) => (fo.borders = v)),
-          h('span', { style: 'flex:1' }),
+          h('span', { class: 'spacer' }),
           btn('Export', () => {
             if (!fo.seps.length) {
               progress.textContent = 'Tick at least one kind of page.';
@@ -485,8 +659,8 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
         btn('Export', () => void run('Layers', () => exportLayerFiles(studio, fo.range, (m) => (progress.textContent = m)), `${name}-layers.zip`))),
       twoInkOptions(from, to)],
       apps: () => [
-      h('div', { class: 'option', style: 'flex-direction:column;align-items:stretch' },
-        h('div', { style: 'display:flex;gap:12px;align-items:flex-start' },
+      h('div', { class: 'option xd-stack' },
+        h('div', { class: 'xd-row-start' },
           h('div', {}, h('b', {}, 'For 2Dope (.2dope)'),
             h('p', {}, dopeHints[dopeScope])),
           btn('Export', () => {
@@ -497,14 +671,16 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
               : dopeScope === 'page' ? exportPageArtwork(studio, currentPage - 1, motion, say)
               : exportPanelArtwork(studio, currentPage - 1, dopePanel, motion, say), tag);
           })),
-        h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px' },
+        h('div', { class: 'xd-grid10' },
           select<DopeScope>('What', [['book', 'Whole book (motion comic)'], ['page', `Page ${currentPage}`], ...(pagePanels > 0 ? [['panel', 'One panel'] as [DopeScope, string]] : [])], dopeScope, (v) => { dopeScope = v; render(); }),
           ...(dopeScope === 'panel' ? [select<number>('Panel', Array.from({ length: pagePanels }, (_, i): [number, string] => [i, `Panel ${i + 1}`]), dopePanel, (v) => (dopePanel = v))] : []),
-          select('Frame', [['wide', '16:9 video'], ['page', 'Page shape']], motion.frame, (v) => (motion.frame = v)),
+          select<MotionTemplateId>('Template', MOTION_TEMPLATES.map((t) => [t.id, t.label] as [MotionTemplateId, string]), motion.template ?? 'guided', (v) => { motion.template = v; templateNote.textContent = templateById(v).note; }),
+          select('Frame', [['wide', '16:9 video'], ['tall', '9:16 phone'], ['page', 'Page shape']], motion.frame, (v) => (motion.frame = v)),
           select('Resolution', [[100, '100 dpi'], [150, '150 dpi'], [200, '200 dpi']], motion.dpi, (v) => (motion.dpi = v)),
           select('Per panel', [[1.2, '1.2 s'], [2, '2 s'], [3, '3 s'], [4, '4 s']], motion.panelHold, (v) => (motion.panelHold = v)),
           select('Frame rate', [[12, '12 fps'], [24, '24 fps'], [30, '30 fps']], motion.fps, (v) => (motion.fps = v)),
-          select('Balloons', [['live', 'Live captions'], ['image', 'Images']], motion.captions, (v) => (motion.captions = v)))),
+          select('Balloons', [['live', 'Live captions'], ['image', 'Images']], motion.captions, (v) => (motion.captions = v))),
+        templateNote),
       gamePackage()],
       backup: () => [
       h('div', { class: 'option' },
@@ -518,28 +694,24 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
         try { localStorage.setItem('inkflo:export-group', v); } catch { /* private mode */ }
         render();
       }, 'Kind of export'),
-      h('p', { class: 'note', style: 'margin:0' }, FILES_NOTE[filesGroup]),
+      h('p', { class: 'note flush' }, FILES_NOTE[filesGroup]),
       ...groups[filesGroup](),
     );
   }
 
-  const body = h('div', { class: 'content' });
+  const modal = openModal<'close' | 'closed'>({
+    title: `Export “${book.title}”`, className: 'exportcenter', ariaLabel: 'Export center', cancelId: 'close', actions: [{ id: 'close', label: 'Close' }],
+    onClose: () => { for (const image of breakImages.values()) image.close(); breakImages.clear(); },
+  });
+  const body = modal.content;
   function render(): void {
     buttons.length = 0;
     body.replaceChildren(
-      seg<Tab>([{ id: 'print', label: 'Print it' }, { id: 'files', label: 'Export files' }, { id: 'scroll', label: 'Vertical scroll' }, { id: 'apps', label: 'Export for drawing' }], tab, (v) => { tab = v; render(); }, 'Export center'),
-      tab === 'print' ? printTab() : tab === 'apps' ? appsTab() : tab === 'scroll' ? scrollTab() : filesTab(),
+      seg<Tab>([{ id: 'print', label: 'Print it' }, { id: 'files', label: 'Export files' }, { id: 'scroll', label: 'Vertical scroll' }, { id: 'web', label: 'Website' }, { id: 'apps', label: 'Export for drawing' }], tab, (v) => { tab = v; render(); }, 'Export center'),
+      tab === 'print' ? printTab() : tab === 'apps' ? appsTab() : tab === 'scroll' ? scrollTab() : tab === 'web' ? webTab() : filesTab(),
       progress,
     );
   }
 
-  const d = h('dialog', { class: 'exportcenter', 'aria-label': 'Export center' },
-    h('header', {}, h('h2', {}, `Export “${book.title}”`)),
-    body,
-    h('footer', {}, h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, 'Close')),
-  );
-  d.addEventListener('close', () => { d.remove(); for (const image of breakImages.values()) image.close(); breakImages.clear(); });
-  document.body.append(d);
   render();
-  d.showModal();
 }

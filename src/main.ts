@@ -7,19 +7,23 @@ import { renderDesk } from './ui/desk';
 import { h, toast } from './ui/dom';
 import { renderHome } from './ui/home';
 import { applyTheme } from './ui/prefs';
+import { installBrowserZoomGuard } from './ui/browserzoom';
 import { installAffordances } from './ui/affordances';
+import { registerOffline } from './app/offline';
 
-/** Hash routes: #home, #book/:id, #desk/:book/:page/:desk (no server needed). */
+/** Hash routes: #home, #home/:bin, #book/:id, #desk/:book/:page/:desk. */
 async function boot(): Promise<void> {
   applyTheme();
   installAffordances();
+  installBrowserZoomGuard();
+  registerOffline();
   const root = document.getElementById('app')!;
-  root.replaceChildren(h('p', { style: 'padding:2rem' }, 'Opening your library…'));
+  root.replaceChildren(h('p', { class: 'boot-note' }, 'Opening your library…'));
   let studio: Studio;
   try {
     studio = await Studio.open();
   } catch (e) {
-    root.replaceChildren(h('p', { style: 'padding:2rem' }, `inkflo could not start: ${e instanceof Error ? e.message : String(e)}`));
+    root.replaceChildren(h('p', { class: 'boot-note' }, `inkflo could not start: ${e instanceof Error ? e.message : String(e)}`));
     return;
   }
   window.addEventListener('inkflo:toast', (e) => toast((e as CustomEvent<string>).detail, 5000));
@@ -51,7 +55,7 @@ async function boot(): Promise<void> {
         return;
       }
       await studio.close();
-      if (my === seq) await renderHome(root, studio, go);
+      if (my === seq) await renderHome(root, studio, go, parts[0] === 'home' ? parts[1] : undefined);
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), 5000);
       if (location.hash !== '#home') location.hash = '#home';

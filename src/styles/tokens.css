@@ -5,6 +5,16 @@
  *
  * Theme: <html data-theme="light|dark"> forces one; no attribute follows the system.
  */
+
+/* The interface font: one variable file covers every weight the app uses (licence in public/fonts). */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/InterVariable.ttf') format('truetype');
+}
+
 :root {
   color-scheme: light;
   --tap: 44px;
@@ -18,6 +28,14 @@
   --msg-tool: 32px;
   --radius: 12px;
   --blur: 20px;
+  /* type ramp: the only sizes the interface uses */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 17px;
+  --fs-2xl: 20px;
+  --fs-3xl: 24px;
   --type-1: 12px;
   --type-2: 13px;
   --type-3: 15px;
@@ -28,6 +46,13 @@
   --ctl-sm: 32px;
   --ctl: 36px;
   --ctl-touch: 44px;
+  /* radius ramp: the only corner sizes the interface uses */
+  --r-1: 4px;
+  --r-2: 6px;
+  --r-3: 8px;
+  --r-4: 12px;
+  --r-5: 16px;
+  --r-pill: 999px;
   --r: 8px;
   --r-lg: 12px;
   --t-xs: 11px;
@@ -107,7 +132,7 @@
     --pressed-text: #19181b;
     --dot: #4a4741;
     --dot-wip: #b08b45;
-    --focus: #7fa7e8;
+    --focus: #3f7bdc;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -22px rgba(0, 0, 0, 0.9);
     --board: #141316;
     --board-grid: rgba(236, 230, 218, 0.07);
@@ -140,7 +165,7 @@
   --pressed-text: #19181b;
   --dot: #4a4741;
   --dot-wip: #b08b45;
-  --focus: #7fa7e8;
+  --focus: #3f7bdc;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -22px rgba(0, 0, 0, 0.9);
   --board: #141316;
   --board-grid: rgba(236, 230, 218, 0.07);

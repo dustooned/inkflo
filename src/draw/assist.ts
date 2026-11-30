@@ -15,7 +15,7 @@ export interface Ruler {
   angle: number;
   /** Radial: the centre lines run toward. */
   center: Pt;
-  /** Perspective: one or two vanishing points. */
+  /** Perspective: one, two or three vanishing points. */
   vps: Pt[];
   /** Perspective: also offer vertical lines (2-point). */
   vertical: boolean;

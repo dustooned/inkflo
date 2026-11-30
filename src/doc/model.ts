@@ -1,6 +1,7 @@
 import type { CaptionSpec, LetterSize } from '../engine/lettering/spec';
 import type { CaptionStyle } from '../engine/lettering/styles';
 import type { BrushSettings } from '../engine/core/brush';
+import type { PerspectivePreset, PerspectiveSetup } from '../geom/perspective';
 
 /**
  * The book document (BUILD-HANDOFF §3). This is the truth every desk edits.
@@ -40,9 +41,41 @@ export interface Cut {
   handles?: [Pt, Pt];
 }
 
+/** How a panel follows the one before it (docs/research/craft-features.md #2). Optional; absent = unset. */
+export const TRANSITIONS = [
+  { id: 'moment', label: 'Moment to moment', short: 'Moment', hint: 'A small step in time; holds a beat.', hue: 200 },
+  { id: 'action', label: 'Action to action', short: 'Action', hint: 'One action to the next; the workhorse.', hue: 30 },
+  { id: 'subject', label: 'Subject to subject', short: 'Subject', hint: 'Same scene, different subject.', hue: 140 },
+  { id: 'scene', label: 'Scene to scene', short: 'Scene', hint: 'A jump in place or time.', hue: 285 },
+  { id: 'aspect', label: 'Aspect to aspect', short: 'Aspect', hint: 'Wander the scene; mood and place.', hue: 175 },
+  { id: 'nonSequitur', label: 'Non sequitur', short: 'Non seq.', hint: 'No logical link, used on purpose.', hue: 350 },
+] as const;
+export type TransitionId = (typeof TRANSITIONS)[number]['id'];
+export const isTransition = (v: unknown): v is TransitionId => TRANSITIONS.some((t) => t.id === v);
+
+/** The five short prompts for a panel (craft-features #1). Each is one optional line. */
+export const INTENT_KEYS = [
+  { id: 'moment', label: 'Moment', ask: 'What moment is this?' },
+  { id: 'frame', label: 'Frame', ask: 'How is it framed?' },
+  { id: 'image', label: 'Image', ask: 'What is in the picture?' },
+  { id: 'word', label: 'Word', ask: 'What do the words add?' },
+  { id: 'flow', label: 'Flow', ask: 'How does it lead on?' },
+] as const;
+export type IntentKey = (typeof INTENT_KEYS)[number]['id'];
+export type PanelIntent = Partial<Record<IntentKey, string>>;
+export const MAX_INTENT_CHARS = 200;
+
 export interface Beat {
   id: string;
   desc: string;
+  /** Five optional one-line prompts. Absent or empty means skipped. */
+  intent?: PanelIntent;
+  /** Artist-declared staging, never an automatic clarity score. Points are panel-relative. */
+  staging?: { entry?: Pt; exit?: Pt; scene?: string; acting?: string; facing?: 'left' | 'right' | 'neutral'; crossing?: true };
+  /** This panel is the page turn: the last thing read before the reader turns the page. */
+  turn?: true;
+  /** The link from the previous panel to this one. Beats follow panels in reading order. */
+  transition?: TransitionId;
   lines: string[];
   dialogue?: DialogueLine[];
   reveal?: { pageId: string; beatId: string };
@@ -152,9 +185,28 @@ export interface Stroke {
  * One colour fill, replayable (draw/fillkit.ts). A plain bucket is a seed point, colour and gap
  * closing; the optional fields are the fill family's other kinds and settings.
  */
+/** A colour gradient across a fill's area (the Colour tool's Gradient). Colours are hex or `transparent`. */
+export interface FillGradient {
+  kind: 'linear' | 'radial';
+  from: Pt;
+  to: Pt;
+  start: string;
+  end: string;
+  blend?: 'normal' | 'multiply' | 'screen';
+  /** 0–1 (absent = 1). */
+  opacity?: number;
+  /** Which area: enclosed by lines (default), the flat you start on, or a drawn outline. */
+  area?: 'lines' | 'colour' | 'lasso';
+  lasso?: Pt[];
+}
+
 export interface Fill {
   at: Pt;
   color: string;
+  /** A gradient fill: paints a blend across the area instead of one colour. */
+  gradient?: FillGradient;
+  /** How many of the layer's strokes came before this fill, so a rebuild keeps the order. */
+  strokes?: number;
   /** Gap closing in page units. */
   gap: number;
   /** Line alpha (1–254) at or above which a pixel is a wall; default 24. */
@@ -200,10 +252,36 @@ export interface PlacedImage {
   edge?: { width: number; color: string };
 }
 
+/**
+ * How a paint selection was made, as steps replayed in order into a soft mask: draw an area (replace, add to
+ * or subtract from what is selected), pick a colour, invert, feather the edge. Positions are page inches
+ * in the layer's own space. Colour picks read the layer as it was when the step ran, so replay agrees.
+ */
+export type SelectionStep =
+  | { op: 'replace' | 'add' | 'subtract'; shape: { kind: 'polygon'; pts: Pt[] } | { kind: 'colour'; at: Pt; tolerance: number; contiguous: boolean } }
+  | { op: 'invert' }
+  | { op: 'feather'; radius: number };
+
+/** A paint selection kept by name: the layer it was made on and the steps that rebuild it. */
+export interface SavedSelection {
+  id: string;
+  name: string;
+  layerId: string;
+  steps: SelectionStep[];
+  /** Feather radius in inches. */
+  feather: number;
+}
+
 export interface PixelTransform {
   polygon: Pt[];
   /** Keep the original pixels when the lifted selection is placed. */
   copy?: boolean;
+  /** Nearest-neighbour resampling: hard pixel edges instead of blended ones. */
+  crisp?: boolean;
+  /** A selection made with more than one polygon (add, subtract, colour, invert, feather); `polygon` is then just its bounds. */
+  selection?: SelectionStep[];
+  /** Distort or Warp: where each grid vertex of the lifted rectangle lands (page inches, x then y). Replaces `matrix`. */
+  mesh?: { cols: number; rows: number; pts: number[] };
   /** Canvas affine matrix in page inches. */
   matrix: [number, number, number, number, number, number];
   /** Replay this move after these many strokes and fills on the layer. */
@@ -218,6 +296,15 @@ export interface SmudgeStroke {
   strength: number;
   strokes: number;
   fills: number;
+}
+
+export const LIQUIFY_MODES = ['push', 'twirl', 'pinch', 'bloat'] as const;
+export type LiquifyMode = typeof LIQUIFY_MODES[number];
+
+/** Liquify: dabs along a stroke that push, turn, pinch or bloat the paint under the brush. */
+export interface LiquifyStroke extends Omit<SmudgeStroke, 'kind'> {
+  kind: 'liquify';
+  mode: LiquifyMode;
 }
 
 export interface CloneStroke extends Omit<SmudgeStroke, 'kind'> {
@@ -236,7 +323,7 @@ export interface PixelAdjustment {
   fills: number;
 }
 
-export type PixelEdit = PixelTransform | SmudgeStroke | CloneStroke | PixelAdjustment;
+export type PixelEdit = PixelTransform | SmudgeStroke | CloneStroke | LiquifyStroke | PixelAdjustment;
 
 export const TONE_SHAPES = ['dot', 'square', 'diamond', 'line', 'cross'] as const;
 /** A tone that changes across the area: a stack of stops from `from` to `to` (page inches). */
@@ -289,9 +376,16 @@ export interface Layer {
    * only a cache redrawn from them after every edit. No raster strokes or fills on it.
    */
   vector?: boolean;
+  /** A screentone layer's first tone area. More areas in the same layer follow in `moreTones`. */
   screenTone?: ScreenTone;
+  /** Further tone areas in this layer, drawn after `screenTone`. Older files have none. */
+  moreTones?: ScreenTone[];
   /** Print this painted layer as halftone dots (its pixels stay untouched). */
   asTone?: ToneScreen;
+  /** A tone layer's blend with what is under it. Absent is normal; multiply lets dots shade the colour beneath. */
+  blend?: 'multiply';
+  /** A tone layer shows only where the group's colour layers have paint (CSP's clip to the layer below). */
+  clipToFill?: true;
   image?: PlacedImage;
   /**
    * An outline around everything on the layer (a border effect): white to lift art off a busy
@@ -368,6 +462,11 @@ export interface PageLayout {
   gutterPaper?: string | null;
   /** Ink the trim and carry gutter borders all the way to it. */
   edgeBorder?: boolean;
+  /**
+   * How round the bends of drawn cuts are, 0–1 (the Layout desk's Smoothing). When set it
+   * replaces `curve`; pages that never set it keep `curve`, so their panels don't move.
+   */
+  smooth?: number;
   panelTransforms?: PanelTransform[];
   cornerRadius?: number;
   panelCorners?: { at: Pt; radius: number }[];
@@ -383,6 +482,7 @@ export interface ModularGrid {
 
 export interface Page {
   id: string;
+  title?: string;
   /** Trim size in inches. */
   widthIn: number;
   heightIn: number;
@@ -400,6 +500,11 @@ export interface Page {
   texts?: TextFrame[];
   /** Placements of the artist mark (a signature or symbol), by asset key. */
   marks?: PageMark[];
+  /** Paint selections kept by name, to bring back later. */
+  savedSelections?: SavedSelection[];
+  /** Normalized to page width/height; rays and construction grids remain derived. */
+  perspective?: PerspectiveSetup;
+  perspectivePanels?: { at: Pt; setup: PerspectiveSetup }[];
   state: Record<Stage, StageState>;
   updatedAt: number;
 }
@@ -487,10 +592,31 @@ export interface SavedBalloon {
   letters: Letter[];
 }
 
+export interface Publication {
+  series?: string;
+  volume?: string;
+  chapter?: string;
+}
+
+/** Places a reader can support the comic from the published website. */
+export const SUPPORT_KINDS = ['patreon', 'kofi', 'gumroad', 'discord', 'newsletter'] as const;
+export type SupportKind = (typeof SUPPORT_KINDS)[number];
+
+export interface SupportLink {
+  kind: SupportKind;
+  url: string;
+  /** Card text (absent = the service's name). */
+  label?: string;
+}
+
 export interface Book {
   id: string;
   title: string;
   author: string;
+  publication?: Publication;
+  perspectivePresets?: PerspectivePreset[];
+  /** Choices for the published website (Publish Kit). */
+  web?: { support?: SupportLink[] };
   folderId?: string;
   /**
    * Pixels per inch of the layer bitmaps. A page's bitmaps are `round(widthIn * dpi)` ×
@@ -549,6 +675,21 @@ export function newBook(title: string, author = '', now = Date.now()): Book {
 export function allLayers(page: Page): Layer[] {
   return page.groups.flatMap((g) => g.layers);
 }
+
+/** Every tone area a screentone layer holds, bottom to top (empty for other layers). */
+export function tonesOf(layer: Pick<Layer, 'screenTone' | 'moreTones'>): ScreenTone[] {
+  return layer.screenTone ? [layer.screenTone, ...(layer.moreTones ?? [])] : [];
+}
+
+/** Store a list of tone areas on a layer: the first as `screenTone`, the rest as `moreTones`. */
+export function setTones(layer: Pick<Layer, 'screenTone' | 'moreTones'>, tones: ScreenTone[]): void {
+  const [first, ...rest] = tones;
+  if (first) layer.screenTone = first; else delete layer.screenTone;
+  if (rest.length) layer.moreTones = rest; else delete layer.moreTones;
+}
+
+/** The most tone areas one layer may hold. */
+export const MAX_TONES_PER_LAYER = 64;
 
 export function findLayer(page: Page, id: string): { group: LayerGroup; layer: Layer } | null {
   for (const group of page.groups) {

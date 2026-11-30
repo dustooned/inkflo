@@ -3,6 +3,7 @@ import { DEFAULT_SHEET, groupOf, newBook, newGroup, newLayer, newPage, PT, type 
 import { defaultCaption, readCaption } from '../engine/lettering/spec';
 import { captureStyle } from '../engine/lettering/styles';
 import { assetsOf, FORMAT, parseBookFile, SCHEMA, SchemaError, stringifyBookFile, V1_LAYER, type BookFile } from './schema';
+import { DEFAULT_RULER } from '../draw/assist';
 
 function file(): BookFile {
   const book = newBook('Test', 'A. Author', 1000);
@@ -24,6 +25,42 @@ function file(): BookFile {
 const ink = (f: BookFile) => f.book.pages[0]!.groups[1]!.layers[1]!;
 
 describe('book.json', () => {
+  it('round-trips independent page, panel and named perspective setups and staging', () => {
+    const f = file(), p = f.book.pages[0]!;
+    const setup = { ruler: structuredClone(DEFAULT_RULER) };
+    f.book.perspectivePresets = [{ id: 'hall', name: 'Hallway', setup }];
+    p.perspective = structuredClone(setup);
+    p.perspectivePanels = [{ at: { x: .2, y: .2 }, setup: structuredClone(setup) }];
+    p.beats[0]!.staging = { entry: { x: .2, y: .5 }, exit: { x: .8, y: .5 }, acting: 'Hesitation', scene: 'Door on left', facing: 'left', crossing: true };
+    const restored = parseBookFile(stringifyBookFile(f));
+    expect(restored).toEqual(f);
+    restored.book.pages[0]!.perspective!.ruler.vps[0]!.x = 10;
+    expect(restored.book.perspectivePresets![0]!.setup.ruler.vps[0]!.x).not.toBe(10);
+  });
+  it('rejects invalid staging and non-finite or degenerate perspective geometry', () => {
+    const f = file(), p = f.book.pages[0]!;
+    p.beats[0]!.staging = { entry: { x: 1.1, y: .5 } };
+    expect(() => stringifyBookFile(f)).toThrow(/staging/);
+    delete p.beats[0]!.staging;
+    p.perspective = { ruler: { ...structuredClone(DEFAULT_RULER), vps: [] } };
+    expect(() => stringifyBookFile(f)).toThrow(/vanishing/);
+    p.perspective.ruler = structuredClone(DEFAULT_RULER);
+    p.perspective.plane = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+    expect(() => stringifyBookFile(f)).toThrow(/convex/);
+  });
+  it('keeps publishing details and page titles in a portable book', () => {
+    const f = file();
+    f.book.publication = { series: 'Night Shift', volume: '2', chapter: '7a' };
+    f.book.pages[0]!.title = 'Arrival';
+    expect(parseBookFile(stringifyBookFile(f)).book).toEqual(f.book);
+  });
+  it('keeps website support links and drops unsafe ones', () => {
+    const f = file();
+    f.book.web = { support: [{ kind: 'kofi', url: 'https://ko-fi.com/ada', label: 'Buy me ink' }] };
+    expect(parseBookFile(stringifyBookFile(f)).book).toEqual(f.book);
+    f.book.web = { support: [{ kind: 'kofi', url: 'javascript:alert(1)' }] };
+    expect(parseBookFile(stringifyBookFile(f)).book.web).toBeUndefined();
+  });
   it('retains unused book assets as storage references and rejects invalid keys', () => {
     const f = file();
     const key = 'assets/8ppw6wtu-mz.png';
@@ -285,5 +322,43 @@ describe('schema 2 → 3: balloons become live captions', () => {
     const back = parseBookFile(stringifyBookFile(f));
     expect(back.book.lettering!.sizes.body).toBe(9.5);
     expect(back.book.pages[0]!.balloons[0]!.speaker).toBe('MAYA');
+  });
+});
+
+describe('beat transitions', () => {
+  it('round-trips an optional transition and rejects an unknown one', () => {
+    const f = file();
+    f.book.pages[0]!.beats.push({ id: 'bt', desc: 'Next', lines: [], transition: 'aspect' });
+    expect(parseBookFile(stringifyBookFile(f))).toEqual(f);
+    (f.book.pages[0]!.beats.at(-1) as { transition: string }).transition = 'cut';
+    expect(() => parseBookFile(JSON.stringify(f))).toThrow(/transition/);
+  });
+});
+
+describe('panel intent and turn', () => {
+  it('round-trips intent and turn, drops blank prompts, rejects overlong ones', () => {
+    const f = file();
+    f.book.pages[0]!.beats.push({ id: 'bi', desc: '', lines: [], turn: true, intent: { moment: 'She stops', flow: 'Into the stairwell' } });
+    expect(parseBookFile(stringifyBookFile(f))).toEqual(f);
+    const raw = JSON.parse(stringifyBookFile(f));
+    raw.book.pages[0].beats.at(-1).intent = { moment: '', word: 'x'.repeat(201) };
+    expect(() => parseBookFile(JSON.stringify(raw))).toThrow(/intent.word/);
+    raw.book.pages[0].beats.at(-1).intent = { moment: '' };
+    expect(parseBookFile(JSON.stringify(raw)).book.pages[0]!.beats.at(-1)!.intent).toBeUndefined();
+  });
+});
+
+describe('tone layer blend and clip', () => {
+  it('round-trips multiply and clip to fills, and ignores other blends', () => {
+    const f = file();
+    const layer = newLayer('tone');
+    layer.screenTone = { shape: 'dot', frequency: 60, density: 0.25, angle: 45, color: '#942414' };
+    layer.blend = 'multiply';
+    layer.clipToFill = true;
+    f.book.pages[0]!.groups[0]!.layers.push(layer);
+    expect(parseBookFile(stringifyBookFile(f))).toEqual(f);
+    const raw = JSON.parse(stringifyBookFile(f));
+    raw.book.pages[0].groups[0].layers.at(-1).blend = 'screen';
+    expect(parseBookFile(JSON.stringify(raw)).book.pages[0]!.groups[0]!.layers.at(-1)!.blend).toBeUndefined();
   });
 });

@@ -1,9 +1,190 @@
 # Build status
 
-Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-11-10.
+Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-11-29.
 
 Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-check is at
 `/selfcheck.html`. Checks: `npm test` (291 tests), `npx tsc --noEmit`, `npx vite build`.
+
+## Numeric increment controls and handoff check, 2026-11-29
+
+- Numeric fields in Perspective and Staging, the shared range sliders, and brush size/opacity now
+  have explicit keyboard-reachable minus/plus buttons with 44 px targets. Decimal increments keep
+  typed precision, clamp at bounds, disable at limits, and use the existing input/change callbacks.
+  Perspective distance steps are 0.1 in, plane coordinates 0.05, divisions 1, staging 1%; sliders
+  and brush controls retain their own step. Linked horizon Y readouts update together.
+- Browser checks verify immediate preview, decimal stepping, one-step staging undo, the actual next
+  stroke's brush width after a nudge, disabled boundary controls and the narrow touch layout.
+- Validation: 628 unit tests in 88 files, all 37 browser tests in 11 suites, typecheck and production
+  build passed. Inline brush values keep a horizontal layout and the context bar's height; a
+  regression check verifies switching to Liquify leaves the canvas in place and modes visible.
+- CODEX-HANDOFF.md was checked as a review, not executed. Print frame, scrub/HUD/layer-picker and
+  token consolidation remain separate unfinished tasks. Its old environment blocker no longer
+  describes this machine: Vite/Playwright and the build now run (the build uses the local temp path).
+  The print prompt's claim that TrimBox/BleedBox coordinates never move needs clarification: their
+  dimensions remain unchanged, but enlarging the outer margin shifts their PDF coordinates along
+  with the trim origin. The existing print exporter defines these boxes from margin + bleed.
+
+## Live perspective preview and direct adjustment, 2026-11-29
+
+- The perspective editor now renders the actual page through the shared renderer, with live
+  numeric inputs, construction controls, guide/artwork toggles and opacity. Desktop uses a sticky
+  preview beside the fields; narrow screens scroll settings independently beneath the preview.
+- Adjust perspective exposes draggable VP, horizon and plane-corner handles. Hand pans; wheel and
+  zoom buttons zoom around the pointer/centre. Fit page and Fit handles make distant VPs reachable.
+  Keep horizon level is optional. Preview navigation and Cancel do not modify the book.
+- Try assist draws an unsaved sample with the existing AssistLock engine. The dashed raw movement
+  and purple assisted line update when strength or VPs change; Clear trial removes the sample.
+- The Draw context bar has explicit Adjust perspective and Guides toggles. Adjustment blocks paint
+  gestures and commits each completed drag through one Studio command. Escape has priority over
+  dismissing hints/inspector while this interaction is active; other desks retain their behavior.
+- Checks: 625 unit tests in 87 files, the five live-preview browser cases and all six existing
+  review cases passed; typecheck and production build passed. Browser coverage includes real-art
+  preview, immediate input, Cancel isolation, Hand versus handle drags, horizon undo, trial strength,
+  and editing fields while the preview stays visible at 390 px. Physical Pencil/Safari remain open.
+- This continues the book-informed tools. The separate CSP tasks in CODEX-HANDOFF.md were not run.
+
+## Book informed review and drawing tools, 2026-11-29
+
+- **Comic review:** Book → Review, any desk's View → Comic review, or the Spread preview footer.
+  Original/grayscale/two/three values, adjustable threshold, squint blur, mirror, silent-dialogue
+  study, pinned comparison, page turns, print spreads, phone viewport, panel and dialogue stepping,
+  reading-path overlay, and chapter thumbnails (12 pages at a time). It uses the existing page
+  renderer and bounded preview canvases. Review settings are device preferences; the document and
+  ordinary exports stay unchanged.
+- **Perspective:** Draw → Rulers → Saved setups & construction. Named book presets, independent
+  page/panel overrides, one/two/three VPs including off-page coordinates, undo and file persistence.
+  A draggable four-corner plane derives equal divisions, a diagonal measuring point, projected
+  circles, and reference-height transfer on a shared ground plane with image-parallel verticals
+  (one/two-point only). The plane and the ruler's VPs are independently chosen; this is not camera
+  reconstruction. Guide geometry never becomes stored artwork or printed content.
+- **Staging:** select a panel in Layout, then Staging and acting: optional scene/acting notes,
+  screen direction, intentional crossing and panel-relative entry/exit markers. Notes and markers
+  travel with beats, like panel intent. Layout edits retain that existing reading-order ownership.
+- **RTL lettering:** the order checker now accepts the book's direction, used by Caption,
+  preflight and review. Script-linked rehearsal keeps continuation balloons with their root line.
+- **Validation:** full unit suite and production build passed; browser checks cover preview
+  isolation, persistence/reload, undo/redo, panel overrides, dialogue/panel concealment, staging and
+  a 390 px viewport. The broad browser run initially passed 27/28: its zoom test used an existing
+  broken text-matching helper. That helper now reads the Canvas view control by its accessible
+  label; both zoom tests and all six new browser tests passed on rerun. The final unit suite has
+  86 files / 621 tests. Screenshots are local under `.rea-work/feature-qa/`.
+- The build passed with `TEMP` and `TMP` set to `.rea-work/build-temp` to avoid this machine's
+  existing esbuild temporary-file access error. No package or build configuration change was needed.
+- **Not checked:** physical iPad/Pencil, Safari, and a long real production book. Perspective
+  coordinates scale with the page; panel ownership follows the saved anchor when cuts change.
+  Review paths represent declared/script order, not measured attention. There is no automatic
+  quality score, character recognition, emotion classifier or pose library.
+
+Source study: [book-feature-deep-dive-2026-11-29.md](research/book-feature-deep-dive-2026-11-29.md).
+Artist instructions are in the bundled manual under Comic review and Saved perspective.
+
+## Research: Clip Studio Paint document, tool and UI pass, 2026-11-29
+
+- Three new docs, no code: [research/csp-page-model.md](research/csp-page-model.md) (the `.clip`
+  container and the page/frame/layer model, read from two saved documents),
+  [research/csp-inking.md](research/csp-inking.md) (255 sub-tools, 406 parameter sets from the SQLite
+  tool database) and [research/csp-ui-and-palettes.md](research/csp-ui-and-palettes.md) (47 vs 37
+  palette kinds, the 22-item command bar, 868 commands).
+- [research/procreate-integration-matrix.md](research/procreate-integration-matrix.md) now carries a
+  Part II of CSP rows (`CSP-A1` … `CSP-I7`). Most rows confirmed existing parity; the additions that
+  survived are listed below.
+- Highest-confidence additions, all **S**, none needing a new subsystem: per-page print frame and
+  crop ditch (`geom/printkinds.ts`, `render/marks.ts`), gutter X/Y (`geom/carve.ts`), fill soak
+  (`engine/fill/fill.ts`), Focus command strip and two workspace presets
+  (`ui/chrome.ts`, `ui/prefs.ts`).
+- Method: chunk parser over `CSFCHUNK`, REA `inspect_sqlite_database` on the extracted document
+  database and on `EditImageTool.todb`; no app launch, so the enum meanings marked `inferred` in the
+  docs are still open. The artist's documents were read for schema and geometry only.
+
+## UI refinement: shared dialog shell, 2026-11-18 (branch `ui-refine`, not merged, not pushed)
+
+- New `src/ui/modal.ts`: `openModal({title, content, actions, ...})` builds the header / `.content` / footer structure `app.css` already styles, and owns showModal, Escape, close, removal and the single answer. `modal.test.ts` has 7 tests on a fake DOM.
+- Moved onto it, one commit each: `offlinedialog` (UI only; worker and caching untouched), `layertone`, `grid`, `stylesheet`, `pagetemplates`, `dialogue`, `screentone`, `dom.ts` (`confirmDialog`, `askText`), `exportdialog`, `desk.ts` (Jump to page), `bookassets`. Function signatures and return types are unchanged.
+- Inline `style:` literals moved to classes in `app.css` with the same values: `layertone` (2), `stylesheet` (7), `exportdialog` (26). Left inline: dynamic values (swatch colours, popup positions) in `exportdialog`, `rhythm`, `desks/caption`, `brushui`, `desk` (about 40 more sites, several static and convertible next).
+- Not moved (dialog wraps a native `<form>` submit, or has a custom footer, or is a shared factory): `bookdetails`, `imageplacement`, `home` (4 dialogs), `spread`, `card`.
+- No `.inkflo`, IndexedDB, `localStorage` or service-worker change.
+- Checks at the last commit: `npx vitest run` 75 files, 515 tests passed (508 before plus the 7 new); `npm run build` passed. Not run: any browser check of the converted dialogs (this repo has no fixtures in the workflow used here), iPad. The restyled dialogs (`exportdialog`, `stylesheet`, `layertone`) should be looked at by eye before release.
+
+## Tone colour, blend and fills, 2026-11-16
+
+- **Colour:** the Tone tool bar has a colour swatch, an **Eyedropper** (tap the page to take its
+  colour) and **Match fill**: the dots take a deeper shade of the flat fill under the tap, so a
+  shadow on red stays red (`geom/tonecolour.ts`). **Recolour layer** gives every area of the
+  selected tone layer the swatch colour.
+- **Blend:** per tone layer, Normal or **Multiply** (`layer.blend`), so dots shade the colour beneath.
+- **Clip to fills:** per tone layer (`layer.clipToFill`), the tone shows only where the group's
+  colour layers have paint, like CSP's clip to the layer below. Drawn on a scratch canvas in the one
+  renderer (`render/page.ts`), so screen, export and thumbnails agree. Skipped above 40 MP.
+- **Bucket source:** Lines (as before) or **Fill**: tap a painted flat and the tone takes exactly
+  that shape (`draw/fillarea.ts`, same outline tracer as the line bucket).
+- Both layer fields are optional in `book.json`; no schema bump, older books open unchanged.
+- **Verified** in the dev app on a test page (then undone): Match fill gave #942414 from a #d9533f
+  fill; Multiply and Clip toggled without errors; Fill-source bucket added a second tone layer in
+  the fill's shape and the panel went deeper red. **Not verified:** clipped tone where the fill is only
+  part of a panel, PSD/2Dope export of blend and clip (they use the one renderer but PSD layers are
+  built separately), the layer-options buttons live only in the Tone tool bar (not in the Layers menu).
+
+## Tone Bucket and mode icons, 2026-11-16
+
+- **Tone area** now has three modes with their own icons: Panel, Selection and **Bucket**. Flat and
+  Gradient have icons too. Bucket: tap inside a closed line area and just that area is toned.
+- It reads the same walls as the Colour bucket (reference lines, or all visible lines) with the
+  panel borders as outer walls. Controls: **Close gaps**, **Under lines** (spread under the ink so no
+  white edge shows) and the Walls switch. A tap that would fill a whole open panel is refused with a
+  plain message instead.
+- The area is traced to an outline (`draw/contour.ts`: exact pixel-edge trace, then simplified) and
+  stored as the tone's ordinary `region`, so no format change. It is a fixed shape: redrawing the
+  lines later does not move it. Holes inside the area (an eye in a face) are not cut out.
+- `seg()` buttons can take an icon and a hint (`ui/dom.ts`); new icons in `ui/icons.ts`.
+- **Verified** in the dev app: icons show, Bucket mode and its hint, a tap inside a red shape toned
+  just that shape and undid cleanly. **Not verified:** Close gaps and Under lines sliders by eye
+  (they sit in the overflow at narrow widths), PSD/2Dope export of a bucket region, touch.
+
+## Craft: transitions and the rhythm strip, 2026-11-16
+
+- Craft features #2 and #7 (`docs/research/craft-features.md`). Layout inspector → **Rhythm**:
+  one segment per panel, coloured by how it follows the previous panel (moment, action, subject,
+  scene, aspect, non sequitur). Click a segment to select a panel; pick a chip to set its
+  transition, click it again to clear. A short note appears for a run of three or more.
+- Stored as optional `beat.transition` (beats follow panels in reading order). Absent means unset,
+  so no schema bump and older books open unchanged. Setting one on a panel with no beat adds blank
+  beats up to it. One undo step per change. Nothing is scored or blocks export.
+- `geom/rhythm.ts` (runs, counts, note), `ui/rhythm.ts` (the section), tests in `rhythm.test.ts`
+  and `schema.test.ts`.
+- **Verified** in the dev app: set and undo on a 4-panel page. **Not verified:** by eye; exports
+  and 2Dope do not use transitions yet (motion seeding is #22).
+
+## Craft: panel intent and page-turn marker, 2026-11-16
+
+- Craft features #1 and #9. Select a panel in the Layout inspector: five one-line prompts
+  (moment, frame, image, word, flow) with five dots showing which are answered, and a **Mark as
+  page turn** button. The strip shows ↷ on the turn panel. Only one turn per page; marking
+  another moves it.
+- Stored as optional `beat.intent` and `beat.turn`, so no schema bump. Blank prompts are dropped
+  on load; each is capped at 200 characters.
+- Turn notes (advice only): the turn is not the last panel, or the turn panel has no description,
+  lines or intent written. `geom/craftnotes.ts`, `ui/panelcraft.ts`, tests in `craftnotes.test.ts`
+  and `schema.test.ts`.
+- **Verified** in the dev app: typed a moment, marked the turn, saw ↷ and the note, undid both.
+  **Not verified:** by eye; the Script desk does not show the prompts yet; no "turn lands on a
+  low-information panel" check beyond empty text; exports ignore both.
+
+## Procreate brush import and paper assets, 2026-11-15
+
+- Draw → Brushes → Import brush now accepts `.brush` and `.brushset` up to 1 GiB.
+  The importer reads one brush's archive and images at a time. Embedded masks keep up to
+  256 px for tips and 512 px for grains. Native pressure curves, taper, grain depth, levels
+  and zoom are mapped where the raster engine has a corresponding setting. Standard round
+  references use equivalent engine tips, and the import notice identifies missing textures.
+- Assets → Paper preset creates reusable, page-shaped comic newsprint, cold press paper,
+  recycled kraft and thin riso textures. The patterns are generated from seeds. Local
+  Phantom Paper, LP Traditionalizer and Super Riso samples informed the reference study.
+- Chromium checks imported 328 presets, including 126 from the 857 MB Watercolor
+  Experience set, and exercised raster previews, saved paper assets and page export.
+  The real Comic Art archive inventory is recorded under REA evidence
+  `ev_346371ec0232b8624e5485119ade16754f634909a094e1165e907eeb1c3933dd`.
+  Physical Apple Pencil input and stroke-by-stroke comparison against Procreate remain
+  unverified.
 
 ## Milestones
 
@@ -13,7 +194,7 @@ Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-ch
 | M1 Script → Layout | **Done** | Beat editor (description + one line per balloon, reorder, delete). Send to Layout carves one panel per beat. Knife with Panel only / To edges modes, Shift for straight cuts. Resize handles move the cut under a panel. Uncut tool. Presets (splash, 2 rows, 3 tiers, 4, 6, 9). Gutter / border / curve sliders. Even out. | Move/swap/detach panels (prototype has them); drag-to-reorder reading order |
 | M2 Draw | **Most** (see Inking tools) | Pencil (blue, never exported), Ink, Eraser (on pencil or ink), Colour bucket fill with gap closing. Fills stop at the panel edge. "Stay inside panel" clips a stroke to its panel. Stabilizer on ink. Strokes and fills stored as data; Rebuild from strokes. Pixel undo. | Tone; replay speed (~40 ms/stroke) |
 | M3 Caption | **Done** | Balloon / Caption / SFX tools pull the panel's next script line (`MAYA:`, `CAPTION:`, `SFX:`). Tails, move, resize, double-click for the next line, edit text and kind. Copyfit with overflow flag. Reading-order check. | SFX warp library; per-book balloon styles |
-| M4 Print | **Partial** | Trim / bleed / safe guides, crop marks, preflight checklist, page PNG at book dpi. | PDF with bleed and marks; imposition; 600 dpi export |
+| M4 Print | **Partial** | Trim / bleed / safe guides, crop marks, preflight checklist, page PNG at book dpi. | PDF with bleed and marks, booklet and mini-zine already exist (Export → Print it); Print tab now has a Resolution choice (book dpi / 300 / 600) with a memory warning. Perfect-bound and hardcover books also get **Cover wrap** (Export → Print it): one flat PDF page with back, spine and front (front on the left for right-to-left books), bleed, crop and spine fold marks, title and author on the spine when it is 0.2 in or wider, and the 0.625 in board wrap for hardcover. Spine width is typed in, with the page-count estimate as the default. **Not verified:** a full 600 dpi PDF run on a long book; the cover PDF by eye (the file builds with the right boxes, 1 page, correct size); no spine colour fill or hardcover hinge; creep compensation UI |
 | M5 Export | **Partial** | `.inkflo` export/import, CBZ with ComicInfo.xml, page PNG zip. | Publish Kit website |
 | M6 Motion → 2Dope | **Done (export side)** | `.2dope` project: a comp per page with a layer per panel (ink on Line, paper + colour on Fill), a layer per balloon that appears when the camera reaches its panel, a paper layer; a main comp with a camera that shows each page then moves panel to panel, eased. 16:9 HD or page-shaped. Beat text travels as storyboard captions. **Checked against 2Dope's own `validateProjectFile`** (unit test, needs the sibling `2Dope/beta` checkout). | Opening the file in the 2Dope app by hand has not been done yet; MP4 export; cue editor |
 
@@ -375,9 +556,9 @@ src/engine/              vendored 2Dope engine (see 2DOPE-REUSE-INVENTORY.md)
 - Resize gutters previews shared gutter movement on the page. Drag a gutter directly or drag
   a panel body along an axis with two movable boundaries. Panel-only cuts stay attached where
   possible, and the preview holds at the last valid layout when a move would collapse a panel.
-- Select lines uses a rectangular or freehand selection on one vector layer. Drag to move, resize
-  or rotate the lines, or use the flip controls. Shift constrains the transform and Alt resizes
-  from the centre. Vector transforms retain pressure and brush colour.
+- Select lines uses a rectangular or freehand selection on one vector layer. It shares the
+  transform box below: each gesture is applied as it ends, and the box keeps its turn between
+  gestures. Vector transforms retain pressure and brush colour.
 - Ink and Vector pen accept a custom colour. The eyedropper can also set ink or fill colour from
   the visible art. Pencil still uses the blue sketch pass.
 - Caption has edge and corner handles, a centre or opposite-edge anchor, and on-canvas and
@@ -477,12 +658,59 @@ src/engine/              vendored 2Dope engine (see 2DOPE-REUSE-INVENTORY.md)
   page center. Hue, saturation, brightness and Gaussian blur apply to an unlocked paint layer
   with one undo step. Touch on the board pans, and adding a second finger there zooms around
   the gesture.
+- **Caption type frames** use the shared box geometry: a rotate knob, handles that work along the frame's own
+  edges, hit-testing on the turned frame, Shift to snap turns to 15° or keep proportions, Alt to scale from the
+  centre, a live angle or size readout, arrow nudges (0.01 in, Shift 0.1 in) and two-finger pinch, twist and drag.
+  The inspector now also has Left, Top, Width and Height fields beside Rotation.
+- **Caption balloons** keep their own box (rotate knob, edge handles, tails). They also take arrow-key nudges
+  (1 pt, Shift for 10) and two-finger pinch (size, to readable steps), twist and drag, each one undo step.
+- **Classroom mode** (Display settings, on desks): opens Simple layout and hides the code tools (Layout's Code
+  button and panel, Script's Code view). Student-facing options such as Script dialogue and Style sheet stay.
+  The choice is remembered (`Prefs.classroom`).
+- **Liquify** (Draw, U; Push, Twirl, Pinch, Bloat in its variants) pushes, turns, pinches or swells the paint
+  under the brush with a soft falloff (`src/draw/liquify.ts`). Like Smudge it is a saved pixel edit
+  (`LiquifyStroke`), replayed from its points, undoable per stroke, and exact between preview and replay.
+  Size and Strength sliders are shared with Smudge.
 - **Clone** samples an area of the same paint layer. Tap **Set source**, pick the source area,
   and brush the copy into place. The stroke can be undone and replayed.
 - **Transform**, **Select lines**, and **Screentone → Selection** share rectangle, ellipse,
   freehand, polygon and magnetic lassos. Tap polygon corners and close at the first point or
   press Enter. Magnetic follows nearby contrast and alpha edges while staying close to the swipe.
   Pixel transforms offer freeform and uniform scale and an option to keep the original pixels.
+- **Select** (Draw, Q) is the pointer: tap a vector line to select it, tap painted art to select that
+  layer's paint, or drag on empty space to box-select lines. Either way the transform box takes over
+  (drag to move, handles, knob, pinch). Select lines and Transform remain for lasso shapes.
+  Select also picks placed images and Artist marks (handing off to Position image / Artist mark), and
+  Shift-tap adds more lines to a line selection. In **Layout**, Select (Q) is the pointer: a box handle
+  turns or stretches the selected panel, a gutter or its handle resizes the cut, and a panel body selects
+  and moves it. Arrow keys nudge (Shift for ten times the step) in Draw and Layout.
+- **Selection recipes** (Transform, paint): the bar's **Selection** menu adds to or subtracts from the selection
+  (drag in Add or Subtract mode, even inside the box), inverts it, feathers its edge (0–60 px), or picks by
+  colour (tap; tolerance, and touching-only or whole layer). The selected area shows as a light blue tint.
+  A selection is a list of steps (`SelectionStep`: polygon or colour, replace / add / subtract, invert,
+  feather) replayed into a soft mask (`src/draw/selmask.ts`); the lift through it takes only what the mask
+  covers, so a feathered edge moves partly and leaves the rest. A plain one-area selection saves as before;
+  anything else saves its steps in `PixelTransform.selection` and replays the same way on load. Selections can be
+  **saved by name** on the page (`Page.savedSelections`, up to 32) and brought back from the Selection menu, on the layer
+  they were made on. Select lines has the same New / Add / Subtract and Invert, without feather or colour, and
+  without saving (lines are picked, not painted).
+- **Transform box** (`src/geom/xformbox.ts`, `src/ui/transformbox.ts`, shared by Transform and Select
+  lines). The box turns with the art: four corner and four side handles, a rotate knob on a stem, and
+  a corner's outside also rotates. Handles work along the box's own axes, so a turned box stretches
+  along its edges. State is one box (centre, size, turn, flips); the art's matrix is derived from the
+  box at selection and the box now, so drags never drift. Alt scales from the centre, Shift keeps
+  proportions (or snaps the turn to 15°), and Uniform / Freeform sets the default. Live readout of
+  angle and size. **Snapping** snaps turns to 15°, size back to 100%, and position to page edges and
+  centre with guide lines. **Pivot** shows a movable pivot the box turns about. Flip, Rotate 45°,
+  Fit to page and Reset. Two fingers pinch, twist and drag the box instead of the view while art is
+  selected (`DeskMode.pinchTransform`). Transform with *Draw on: Selected layer* takes the layer's
+  paint as soon as it is chosen, and **Whole layer** does so on demand. Paint transforms can use
+  **Crisp** (nearest-neighbour) resampling, saved as `crisp` on the edit. Transform panel (Layout, one panel) uses the same box,
+  turning with the placed panel, with pinch/twist and the bar controls; All panels keeps the older
+  axis-aligned resize.
+  **Distort** (four independent corners, with perspective) and **Warp** (a 4 × 4 grid of nodes with a smooth
+  surface) bend paint and lines through one mesh (`src/geom/meshwarp.ts`); a paint edit saves the mesh
+  (`PixelTransform.mesh`) and replays it. Panels are placed, not bent, so they only offer Freeform and Uniform.
 
 ## Touch workspace and book assets
 
@@ -1414,3 +1642,224 @@ Script → Layout → Draw → Print → every export, in the built-in pane.
     walked back through them.
 - **Note:** the vendored line test treats a stroke within 7% of straight as a line. Gentle waves
   therefore snap to Line first; the Curve toggle is one tap away.
+
+## Eraser QuickShape, Paint tone, transparent colour, colour gradients, new icons, 2026-11-15
+
+- **QuickShape on every eraser.** Raster erasers lost their `!erase` block, so they snap like brushes,
+  with the shape toggles. The vector eraser gets the same hold-to-snap on its path
+  (`recognizeInkShape`, then dragging adjusts the snapped shape), and erases along the shape.
+- **Paint tone** (tool `tonebrush`, key Y).
+  - It paints on the panel's painted tone layer: a `tone`-type raster layer with `asTone` and no
+    `screenTone`, created on first use as "Painted tone" with `DEFAULT_TONE_SCREEN`.
+  - The stroke colour is the grey for the chosen Tone % (40% → `#999999`), so Show as tone prints
+    exactly that coverage. A soft brush fades the dots.
+  - It has its own brush (`ink.toneBrush`, default Maru pen) and its own size key (`tone:`).
+  - **Dots…** opens the layer's tone settings. **Eraser → Tone** (new variant) erases the painted tone
+    layer only (never a screentone pattern layer).
+- **Transparent colour** (CSP-style), shown as a checkered swatch with a red slash.
+  - Brush, Pencil and Paint tone erase with it, using their own brush shape, on their own layer
+    (`erase: true` with the current brush id). The Vector pen keeps its ink colour and never
+    clears.
+  - Colour fills with `color: 'transparent'` clear their area (`paintFill` writes alpha 0); they
+    replay in order.
+- **Colour gradients** (Colour → Gradient; `draw/gradientfill.ts`): a fill with
+  `gradient: FillGradient`, so it undoes, saves and replays through `commitFills` / `paintFill`.
+  - Kinds: linear and radial. Colours: hex or transparent; fading to transparent keeps the hue
+    instead of going dark.
+  - Blend: normal, multiply ("Shadow", keeps the flat's hue) or screen ("Light"), plus opacity.
+  - Area:
+    - `lines`: the bucket's area;
+    - `colour`: the flat under the start (same RGBA within 10, 4-connected, inside the panels),
+      falling back to `lines` on empty pixels;
+    - `lasso`: drawn first, then drag;
+    - Panel: stored as `lasso` with the panel outline, so it replays.
+  - The bar has shape, From/To colours (each with a transparent swatch) and area. The inspector
+    has types (Fade to clear, Two colours, Shadow, Light), shape, area, blend, opacity and a
+    plain-word note per area. The schema validates every field.
+  - **Bug found in the browser check and fixed:** pointer move and up only routed to the fill
+    code during a pour or a sweep, so a gradient drag never committed. `gradDrag` is now routed
+    and cleared on cancel.
+- **Icons** (original line art in `ui/icons.ts`): Erase ink (ink drop), Erase pencil, Erase
+  vector lines (curve with nodes), Erase painted tone (dots), Paint tone (brush laying dots) and
+  Gradient. The rail now shows the chosen variant's icon when it has one (`desk.ts` uses `iconFor`
+  on the variant label), so each eraser and fill kind is recognisable at a glance.
+- Checks: `draw/gradientfill.test.ts` (6) covers:
+  - linear and radial position;
+  - a red→blue blend that stays inside its mask;
+  - a fade to transparent that keeps the flat showing at the end;
+  - multiply keeping the hue, and screen lightening;
+  - the same-colour flat stopping at a stripe (and none on empty pixels);
+  - the book-file round trip for gradients and the transparent colour.
+  All 450 tests pass. In the built-in pane:
+  - a held eraser stroke snapped to Line, with the toggles;
+  - Paint tone at 40% made a "Painted tone" layer with Show as tone and grey `#999999`;
+  - the transparent Brush made an erase stroke with its own brush;
+  - a Shadow gradient with Same colour on a red flat went `114,57,48` → `155,70,54` →
+    `198,84,61` (from `200,85,61`), left the empty panel untouched, and was one undo step;
+  - the eraser flyout showed the four new icons.
+- **Not done:** a selection made with the Transform tool isn't used as a gradient area (Lasso
+  draws one instead). A transparent fill isn't reapplied over strokes on "Rebuild from strokes",
+  which replays fills before strokes.
+
+## Selection as a gradient area, 2026-11-15
+
+- `rasterSelection` keeps `lastArea()`: the outline of the last Transform-tool selection (page
+  inches). It survives tool changes, and is recorded even when the area holds no painted pixels.
+- The gradient's **Selection** area uses it. It's stored as a `lasso` area, so it replays, and
+  each point is mapped through `pointInLayer` for moved panels. With no selection, a hint says
+  to make one. A dashed outline shows the area while the Gradient is out, and the inspector note
+  says which area is in use.
+- Also fixed:
+  - **Two colours** now sets two different colours (yellow → red). It had set the end to the
+    default start colour, so the gradient looked flat.
+  - An empty Transform selection now says the area stays ready for a gradient, instead of only
+    "No painted pixels".
+- Checks: all 450 tests pass. In the built-in pane, a rectangle selection over empty paper, then
+  Gradient → Selection: blue filled inside the rectangle and nothing outside it, as one undo step
+  ("Gradient"). Two colours gave `240,190,48` → `221,139,55` → `201,89,61`.
+
+## Rebuild keeps fills and strokes in the order they were made, 2026-11-15
+
+- **Gap closed:** "Rebuild from strokes" (and any replay) painted a layer's fills before its
+  strokes. A fill made after strokes therefore went back underneath them on rebuild: a
+  transparent fill that had cleared painted colour let the strokes reappear, and a gradient made
+  over painted colour went under it.
+- **Fix:** `Fill.strokes` records how many of the layer's strokes came before the fill. It is set
+  in `commitFills` and validated as a whole number. `replayLayer` lays each fill after that many
+  strokes, within the existing pixel-edit segments. Fills without the field go first, exactly as
+  before, so existing books replay unchanged.
+- Checks: the book-file round trip keeps `strokes`, and all tests pass. In the built-in pane,
+  with the real `replayLayer`: red fill, then a blue brush stroke, then a transparent fill over
+  the panel.
+  - With the order recorded, the stroke stays cleared after replay (`0,0,0,0`).
+  - Without it (old data), the stroke returns (`0,0,255,255`), as before.
+
+## Caption tails: curve controls and per-tail settings (2Dope parity), 2026-11-15
+
+- The lettering spec and renderer already supported `CaptionTail.bend` and every per-style
+  setting, but the Caption desk only offered aiming and a join select. Now:
+  - **On the canvas:** each tail has a diamond curve handle at its bend, or halfway along when
+    straight; it's filled when curved, with a dashed guide from base to bend to tip. Drag it to
+    curve the tail ("Bend tail"); two taps within 350 ms straighten it ("Straighten tail").
+    The nearest of tips and diamonds wins.
+  - **Drags keep the curve:** moving the tip moves the bend half as far (`moveTip`). Moving the
+    balloon keeps the tips on the speakers and moves each bend half as far (`followBody`), as
+    in 2Dope.
+  - **Inspector, per tail:**
+    - Curve: Left / Straight / Right (`curveTail`, 28% of the tail's length, perpendicular to
+      the base→tip direction), showing the current side (`curveSide`);
+    - Base width (Spread for bubbles);
+    - Taper and Tip for joined and pointed tails;
+    - Bubbles, Bubble size and Shrink for thought tails;
+    - Zigs, Zig width, Thickness and a Filled bolt for lightning.
+    Ranges come from `TAIL_LIMITS`.
+- `geom/tailbend.ts` is pure: `tailBase` is the outline point facing the tip, plus
+  `bendHandle`, `curveSide`, `curveTail`, `moveTip` and `followBody`.
+- Checks: `geom/tailbend.test.ts` (4), and all tests pass. In the built-in pane with real pointer
+  events:
+  - dragging the diamond curved the tail (bend set, read as Left, one undo step);
+  - the Left button curved it;
+  - moving the balloon 60 pt kept the tip and moved the bend 30 pt;
+  - a double tap straightened it;
+  - the inspector showed Curve, Base width, Taper and Tip.
+
+## Layout: Smoothing replaces Curve, 2026-11-15
+
+- **Why:** `curve` was a whole number of Chaikin passes (0–5) on drawn cuts.
+  - It never changed straight cuts, so it did nothing on grids.
+  - It went backwards after its first step: a zig-zag's bend was rounded off 0.625 in at 1,
+    0.451 at 2 and 0.376 at 5.
+  - It moved in whole steps that barely differed.
+- **Smoothing** (`PageLayout.smooth`, 0–1; `roundBends` in `geom/carve.ts`) turns each bend into
+  a quadratic arc that reaches `smooth` of the way to its sides' midpoints. At 1 it's the
+  smoothest curve through those midpoints. It is continuous and monotonic: 0 / 25 / 50 / 75 /
+  100% rounded the test bend by 0 / 0.095 / 0.188 / 0.281 / 0.375 in.
+- **Compatibility:** `smoothCutPath` uses `smooth` only when a page has it; otherwise it applies
+  the old passes, so existing pages keep their exact panel shapes until the slider is moved.
+  - The slider shows the old value's nearest match (0 → 0%, 1 → 50%, 2–5 → 100%).
+  - Layout code writes `smooth N%`. `curve N` still reads, and chooses the old passes (clearing
+    `smooth`).
+  - The carve cache key includes `smooth`, and the schema validates it as 0–1.
+- **UI:** Layout bar → **Smoothing 0–100%** in 5% steps. Its tooltip says straight cuts stay
+  straight and points to Curve edges (B).
+- Checks: `carve.test.ts` covers rounding that rises with each step, straight cuts unchanged at
+  any value, old pages identical to the old passes, and the code round trip with `curve N`
+  choosing the old passes. All 460 tests pass. In the built-in pane the slider stored 0–1 and the
+  bend rounding rose evenly.
+
+## Draw settings audit, 2026-11-15
+
+Read every Draw slider for effect, direction, range and wording. Stabilize, Correct, sizes, opacity and tone all move one way; six were unclear and are reworded (stored values unchanged, old pages unaffected):
+- Fill **Threshold** → **Line sensitivity** (percent, higher = fainter lines act as walls; the slider is the inverse of the stored threshold).
+- Fill **Close gaps** and **Grow** show pt, not pixels at the book's dpi.
+- **Stabilize** / **Correct** tooltips say the difference; Correct shows 0% not "off".
+- Lines **Rough** → **Wobble**, with a tooltip.
+- Paint tone **Tone** → **Tone density** (keeps its 5% minimum, since 0% paints nothing).
+- Vector **Reach** shows pt, "single point" at 0.
+Not tried in the browser; typecheck and 460 tests pass.
+
+## Offline use (students)
+
+- **Installable offline app (PWA).** scripts/offline-plugin.ts writes dist/sw.js at build time with a precache of every emitted file (versioned by content hash); public/manifest.webmanifest and public/icons/ (made by scripts/make-icons.mjs) make it installable. src/app/offline.ts registers the worker (production builds on https or localhost only) and holds the install prompt; the home screen's **Offline** button (src/ui/offlinedialog.ts) shows Ready status, an Install button and per-device steps.
+- **Offline kit.** 
+pm run build then 
+pm run package:offline writes dist-offline/inkflo-offline.zip: the build plus a Windows launcher (serve.ps1, no install needed), a Mac launcher (**untested**) and a student READ ME FIRST.txt (sources in scripts/offline-kit/). It serves on fixed port 5191 so the browser's saved books stay with the same address.
+- **Student guide:** manual section #offline (Working offline), plus a classroom bullet.
+- **Verified:** in Chrome, the worker cached 38 files, and the app, its Offline dialog and the manual all reloaded with the server stopped. Not yet checked: iPad Safari Add to Home Screen, the Mac launcher, a real lab PC. The built-in browser pane does not run service workers.
+
+## Web comic export options
+
+- **Vertical scroll tab** (`src/ui/exportdialog.ts`, `src/io/scroll.ts`): setups (Standard web column, Sharp on phones, Small and fast, Custom), width 320-2400 px, tallest image 400-4000 px, format PNG/WebP/JPG with quality, "Trim empty space" at the very top of the first page and bottom of the last, image-count estimate, a finished-size report, a "Before you post" checklist and a three-step intro. The package gains a `READ ME.txt`. The long single image stays PNG-only.
+- **Pure helpers** in `src/io/webformat.ts` (formats, limits, setups, `blankEdgeRows`) with tests; `encodeImage` in `src/io/canvasops.ts` fails with a plain message if the browser cannot make a format.
+- **Web image** (single page) now takes PNG/WebP/JPG and quality.
+- **New vertical comic** asks for a title and a page size (Webtoon 8 x 32 in by default) with a short "how do these numbers work" note.
+- **Verified** in the dev app: the same two pages come out at 152 KB as PNG, 47 KB as WebP, 50 KB as JPG; trimming shortened The Last Train from 2460 to 1880 rows. **Not verified:** actual platform upload limits (the setups are starting points; the UI says to check each site), Safari WebP encoding (Safari may refuse it; the error says to choose PNG or JPG), and the phone-width layout of the new controls. Trimming is not shown in the preview.
+
+## Tone: one layer per panel
+
+- The Screentone tool no longer makes a layer per tap. New flat, selection and gradient tones go into the selected tone layer (if it is in that panel) or the panel's existing one; "New tone layer" starts a separate layer on purpose. Model: `Layer.screenTone` stays the first area and new `Layer.moreTones` holds the rest (`tonesOf` / `setTones` in `src/doc/model.ts`), so old files load unchanged; the schema keeps up to 64 areas per layer. Rendering, exports and layer thumbnails draw every area; an Area menu in the tool picks which to edit, re-aim or remove.
+- **Verified** in the dev app on a 3-panel strip: repeated taps in one panel gave one layer with two areas; New tone layer then made a second layer that took the following taps. **Not verified:** undo of an added area in the UI, PSD export of a multi-area layer, and the Paint tone brush (unchanged: it already reused one layer per panel).
+
+
+## Tests
+
+- `npm test` runs the unit tests (Vitest); `npm run typecheck` runs `tsc`.
+- `npm run e2e` drives the real app in Chromium (`e2e/*.e2e.mjs`, Node's test runner and Playwright; it starts
+  its own dev server). It covers the transform box, Distort and Warp (saved and reloaded), exact numbers and
+  arrow nudges, Select (tap, Shift-add, pinch and twist, Layout panel and gutter), selection recipes (Add and
+  Subtract saved and reloaded), Liquify, the zoom keys, and real multi-touch. Tests assert on the saved
+  document, not on screenshots. First run on a new machine: `npx playwright install chromium`.
+- `.github/workflows/ci.yml` runs typecheck, unit tests and `npm run e2e` on every pull request.
+- `docs/qa/TOUCH-CHECKLIST.md` lists what automation cannot judge and needs a real tablet and Pencil.
+
+## Publish Kit: Website export, 2026-11-29
+
+- **Export → Website** downloads a static site: a reader (page turns or scroll, right-to-left from the print
+  kind, `#p=3` links, swipe and arrows), finished page images named by content, one light/dark theme, an optional
+  support page, `README-PUBLISH.md`, `UPDATE.md`. Data is `data/comic.js` (not `.json`) so it opens from disk.
+- `io/publishkit.ts` (pure builder), `io/publishsite.ts` (renders pages), `doc/support.ts`. Support links are
+  `book.web.support`, additive (no schema bump), https only, one undo step.
+- Netlify Drop removes unclaimed sites after about an hour, so the guide does not promise "no account".
+- **Verified:** unit tests and typecheck; in the built-in browser, the starter comic exported and its zip read back,
+  support links saved and a bad one refused; a sample kit (SVG stand-in pages) served from a sub-folder turned
+  pages, fit a 375 px screen and showed its support link.
+- **Browser tests:** all 22 pass on Windows, including `e2e/publish.e2e.mjs` (download from the tab; open from
+  disk and from a sub-folder; turn pages, page links, support page, 375 px, right-to-left and scroll).
+  `e2e/harness.mjs` now starts Vite with node, because spawning `npx` fails on Windows.
+- **Not verified:** a real GitHub Pages or Netlify upload; a real phone; Safari.
+- **Local build:** `npm run build` fails on this machine ("Access is denied" removing an esbuild temp file);
+  typecheck passes. Cause not confirmed.
+- **Not in v1:** the six themes, `motion.html`, feed, sitemap, social images, chapters.
+
+## Motion templates, 2026-11-29
+
+- The `.2dope` motion comic has a **Template** choice: Guided read (as before), Rhythm (uses Layout → Rhythm:
+  scene and non sequitur cut, action is a quick push, aspect a slow move, moment a longer hold) and Quiet.
+  New **9:16 phone** frame. Timing lives in `io/motionplan.ts`, with no 2Dope types, for other exporters.
+- **Fixed:** on the last panel of each page the zoom eased back out while the position held.
+- **Verified:** Guided read output equals the old output apart from that fix; 607 unit tests and typecheck;
+  exports of the starter comic imported into the 2Dope dev app with no errors, and frames drawn by 2Dope's
+  compositor showed the camera moving panel to panel and balloons appearing on cue (16:9, and Rhythm in 9:16).
+- **Not verified:** real-time playback, sound, video export from 2Dope, Quiet by eye, a fully drawn book.
+- **Seen, not changed:** tall panels barely zoom in a 16:9 frame; lettering is small on screen.
+- Choices are not saved on the book yet.

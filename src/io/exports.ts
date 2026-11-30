@@ -1,5 +1,6 @@
 import type { Studio } from '../app/studio';
 import { PT, sheetOf, type Book, type Layer, type LayerGroup, type LayerType, type Page } from '../doc/model';
+import { bookFileStem, pageFileStem } from './publication';
 import { centreIn } from '../geom/lettering';
 import type { PageArt } from '../draw/residency';
 import { writeZip, type ZipFile } from '../engine/io/zip';
@@ -46,8 +47,8 @@ function paintLayers(g: CanvasRenderingContext2D, group: LayerGroup, art: PageAr
   for (let i = group.layers.length - 1; i >= 0; i--) {
     const l = group.layers[i]!;
     if (!l.visible || !l.prints || !pick(l)) continue;
-    // with its looks (outline, Show as tone), as the page shows it
-    paintLayerLook(g, l, art, W, H, scale, l.opacity * group.opacity);
+    // the same painter the page uses: tone, outline and Show as tone
+    paintLayerLook(g, l, group, art, W, H, scale, l.opacity * group.opacity);
   }
   g.globalAlpha = 1;
 }
@@ -177,6 +178,7 @@ async function motionPages(studio: Studio, opt: MotionOptions, progress: Progres
           bbox: { x0: p.bbox.x0 * s, y0: p.bbox.y0 * s, x1: p.bbox.x1 * s, y1: p.bbox.y1 * s },
           art: { line: await store(line), fill: await store(fill) },
           ...(beat ? { beat: { desc: beat.desc, lines: beat.lines } } : {}),
+          ...(beat?.transition ? { transition: beat.transition } : {}),
         });
         await yieldToUi();
       }
@@ -310,7 +312,7 @@ export async function exportPanelArtwork(studio: Studio, pageIndex: number, pane
       g.save();
       if (clip) g.clip(path);
       if (moved) applyPanelTransform(g, p, s);
-      paintLayerLook(g, l, art, W, H, s, grp.opacity);
+      paintLayerLook(g, l, grp, art, W, H, s, grp.opacity);
       g.restore();
       const key = await store();
       if (!key) return;
@@ -370,10 +372,16 @@ function xml(s: string): string {
 }
 
 export function comicInfo(book: Book): string {
+  const { series, volume, chapter } = book.publication ?? {};
+  const publication = [
+    series ? `  <Series>${xml(series)}</Series>` : '',
+    chapter ? `  <Number>${xml(chapter)}</Number>` : '',
+    volume && /^\d+$/.test(volume) && Number(volume) <= 2147483647 ? `  <Volume>${Number(volume)}</Volume>` : '',
+  ].filter(Boolean);
   return `<?xml version="1.0" encoding="utf-8"?>
 <ComicInfo xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Title>${xml(book.title)}</Title>
-  <Writer>${xml(book.author)}</Writer>
+${[...publication, `  <Writer>${xml(book.author)}</Writer>`].join('\n')}
   <PageCount>${book.pages.length}</PageCount>
   <Notes>Made with inkflo.</Notes>
   <Pages>
@@ -394,6 +402,8 @@ export async function exportCbz(studio: Studio, progress: Progress = () => {}): 
 
 /** Plain page images in a zip. */
 export async function exportPageImages(studio: Studio, progress: Progress = () => {}): Promise<Blob> {
+  const book = studio.book!;
   const pngs = await pagePngs(studio, progress);
-  return new Blob([writeZip(pngs.map((data, i) => ({ name: `page-${pad(i + 1)}.png`, data }))) as BlobPart], { type: 'application/zip' });
+  const stem = bookFileStem(book);
+  return new Blob([writeZip(pngs.map((data, i) => ({ name: `${pageFileStem(book.pages[i]!, i + 1, stem)}.png`, data }))) as BlobPart], { type: 'application/zip' });
 }

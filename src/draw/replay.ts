@@ -7,12 +7,15 @@ import { polygonMask } from '../engine/fill/fill';
 import { renderVectorLayer } from '../render/vector';
 import { adjustPixels } from './adjustment';
 import { cloneSegment } from './clone';
+import { paintGradient } from './gradientfill';
 import { gutterMask } from '../geom/gutters';
+import { meshFromFlat } from '../geom/meshwarp';
 import { FillKit, FILL_THRESHOLD, hexRgb, type Refer } from './fillkit';
 import { derivePanels, panelAt, type Panel } from '../geom/carve';
 import { fillRefLayers } from '../geom/groups';
-import { liftPixels, paintPixelTransform } from './pixeltransform';
+import { liftPixels, liftRecipe, paintPixelTransform } from './pixeltransform';
 import { smudgeSegment } from './smudge';
+import { liquifySegment } from './liquify';
 
 /**
  * Rebuild layer bitmaps from the page's data (strokes and fills).
@@ -43,6 +46,7 @@ export function strokeStyle(brushId: string, w: number, pass: LinePass, dpi: num
   const k = dpi / REF_DPI;
   const brush = brushFor(brushId, pass);
   brush.size = w * dpi;
+  if (brush.grainRef !== undefined) brush.grainRef *= k;
   brush.taperStart *= k;
   brush.taperEnd *= k;
   if (!erase) brush.opacity *= PASS_STYLE[pass].opacity;
@@ -135,6 +139,7 @@ export interface FillPaint {
  * nothing is painted.
  */
 export function paintFill(kit: FillKit, colour: HTMLCanvasElement, fill: Fill): FillPaint | null {
+  if (fill.gradient) return paintGradient(kit, colour, fill);
   const w = colour.width;
   const g = colour.getContext('2d', { willReadFrequently: true })!;
   const whole = fill.leftover ? g.getImageData(0, 0, w, colour.height).data : undefined;
@@ -144,17 +149,19 @@ export function paintFill(kit: FillKit, colour: HTMLCanvasElement, fill: Fill): 
   const rect = { x: res.x0, y: res.y0, w: res.x1 - res.x0 + 1, h: res.y1 - res.y0 + 1 };
   const before = g.getImageData(rect.x, rect.y, rect.w, rect.h);
   const after = new ImageData(new Uint8ClampedArray(before.data), rect.w, rect.h);
-  const own = hexRgb(fill.color);
+  // the transparent colour (Clip Studio's): the fill clears its area instead of painting it
+  const clear = fill.color === 'transparent';
+  const own = clear ? 0 : hexRgb(fill.color);
   for (let y = 0; y < rect.h; y++) {
     for (let x = 0; x < rect.w; x++) {
       const k = (rect.y + y) * w + rect.x + x;
       if (!res.mask[k]) continue;
-      const c = rgbAt?.get(k) ?? own;
+      const c = clear ? 0 : rgbAt?.get(k) ?? own;
       const i = (y * rect.w + x) * 4;
       after.data[i] = (c >> 16) & 255;
       after.data[i + 1] = (c >> 8) & 255;
       after.data[i + 2] = c & 255;
-      after.data[i + 3] = 255;
+      after.data[i + 3] = clear ? 0 : 255;
     }
   }
   g.putImageData(after, rect.x, rect.y);
@@ -166,8 +173,9 @@ export function paintFill(kit: FillKit, colour: HTMLCanvasElement, fill: Fill): 
 
 
 /**
- * Clear one layer's bitmap and redraw it from its data: fills first (from the group's
- * reference lines, which must already be current), then strokes. Bumps the layer's revision.
+ * Clear one layer's bitmap and redraw it from its data: strokes and fills in the order they were
+ * made (fills from before that was recorded go first), with fills reading the group's reference
+ * lines, which must already be current. Bumps the layer's revision.
  */
 export function replayLayer(page: Page, art: PageArt, layer: Layer, dpi: number, engine: RasterEngine, ops: Pick<PlaneOps, 'newCanvas' | 'resize'>, panels: Panel[] = derivePanels(page)): void {
   if (layer.image) return;
@@ -187,10 +195,19 @@ export function replayLayer(page: Page, art: PageArt, layer: Layer, dpi: number,
     }
     let firstStroke = 0, firstFill = 0;
     const replayTo = (strokeCount: number, fillCount: number) => {
-      if (kit) for (const f of layer.fills.slice(firstFill, fillCount)) paintFill(kit, canvas, f);
-      const strokes = layer.strokes.slice(firstStroke, strokeCount);
-      if (strokes.length) replayStrokes(strokes, passForType(layer.type), dpi, art.width, art.height, engine, panels, `${page.id}:${layer.id}:${firstStroke}`);
-      firstStroke = strokeCount;
+      const strokesTo = (n: number) => {
+        const to = Math.max(firstStroke, Math.min(n, strokeCount));
+        const strokes = layer.strokes.slice(firstStroke, to);
+        if (strokes.length) replayStrokes(strokes, passForType(layer.type), dpi, art.width, art.height, engine, panels, `${page.id}:${layer.id}:${firstStroke}`);
+        firstStroke = to;
+      };
+      // a fill that knows how many strokes came before it is laid after them (a transparent
+      // clear or a gradient over painted colour); older fills go first, as they always did
+      if (kit) for (const f of layer.fills.slice(firstFill, fillCount)) {
+        if (f.strokes !== undefined) strokesTo(f.strokes);
+        paintFill(kit, canvas, f);
+      }
+      strokesTo(strokeCount);
       firstFill = fillCount;
     };
     for (const edit of layer.pixelTransforms ?? []) {
@@ -203,11 +220,13 @@ export function replayLayer(page: Page, art: PageArt, layer: Layer, dpi: number,
         const snapshot = ops.newCanvas(canvas.width, canvas.height).getContext('2d')!;
         snapshot.drawImage(canvas, 0, 0);
         for (let i = 1; i < edit.points.length; i++) cloneSegment(g, snapshot, edit.points[i - 1]!, edit.points[i]!, edit, dpi);
+      } else if ('kind' in edit && edit.kind === 'liquify') {
+        for (let i = 1; i < edit.points.length; i++) liquifySegment(g, edit.points[i - 1]!, edit.points[i]!, edit, dpi);
       } else if ('kind' in edit) {
         for (let i = 1; i < edit.points.length; i++) smudgeSegment(g, edit.points[i - 1]!, edit.points[i]!, edit, dpi);
       } else {
-        const lifted = liftPixels(canvas, edit.polygon, dpi);
-        if (lifted) paintPixelTransform(g, lifted, edit.matrix, dpi, edit.copy);
+        const lifted = edit.selection ? liftRecipe(canvas, edit.selection, dpi) : liftPixels(canvas, edit.polygon, dpi);
+        if (lifted) paintPixelTransform(g, lifted, edit.matrix, dpi, edit.copy, edit.crisp, edit.mesh ? meshFromFlat(edit.mesh) : null);
       }
     }
     replayTo(layer.strokes.length, layer.fills.length);

@@ -1,13 +1,15 @@
 import { newId, PT, sheetOf, type Letter, type Pt } from '../../doc/model';
 import { relabelLetters, type ClipPayload } from '../../app/clipboard';
 import { balloonBins, lettersCentre } from '../balloonbins';
+import { bendHandle, curveSide, curveTail, followBody, moveTip, tailBase } from '../../geom/tailbend';
 import { sideChoice } from '../binpanel';
 import { BUNDLED_FONTS } from '../../engine/lettering/fonts';
 import { readBalloon, shapeForText } from '../../engine/lettering/geometry';
 import { resample } from '../../engine/core/quickshape';
 import { applyStyle, captureStyle } from '../../engine/lettering/styles';
-import { LETTER_SIZES, TAIL_JOINS, type BalloonStyle, type CaptionSpec, type LetterSize, type TailJoin } from '../../engine/lettering/spec';
+import { LETTER_SIZES, TAIL_JOINS, TAIL_LIMITS, type BalloonStyle, type CaptionSpec, type CaptionTail, type LetterSize, type TailJoin } from '../../engine/lettering/spec';
 import { panelAt } from '../../geom/carve';
+import { printOf } from '../../geom/printkinds';
 import { balloonGroup, balloonPaintOrder, captionGroups, firstBalloon } from '../../geom/captiongroup';
 import { applyScriptWording, assignDialoguePanel, assignDialoguePreset, centreIn, characterStyle, clampLetter, dialoguePanel, letterForLine, newLetter, nextPanelLine, omitDialogue, parseLine, readingOrderIssues, reconcileDialogue, scriptRevision, sourceIndex, speakers, syncScriptFromLetter, withCharacterStyle } from '../../geom/lettering';
 import { applyFix, letterPt, readabilityAll, safeFixes, snapScale, targetsFor, type FixId, type Level } from '../../geom/readability';
@@ -21,7 +23,7 @@ import { openStyleSheet } from '../stylesheet';
 import { balloonSwatch } from '../balloonswatch';
 import { typeTool } from '../typetool';
 
-type Grab = { kind: 'body' } | { kind: 'rotate'; angle: number } | { kind: 'tail'; index: number } | { kind: 'size'; side: ResizeSide; box: Bounds; minimum: Pt };
+type Grab = { kind: 'body' } | { kind: 'rotate'; angle: number } | { kind: 'tail'; index: number } | { kind: 'bend'; index: number } | { kind: 'size'; side: ResizeSide; box: Bounds; minimum: Pt };
 
 const KINDS: { id: BalloonStyle; label: string; glyph: string; key: string }[] = [
   { id: 'speech', label: 'Speech balloon', glyph: '💬', key: 'b' },
@@ -63,6 +65,8 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
   const H = page.heightIn;
   const toPt = (p: Pt): Pt => ({ x: p.x * PT, y: p.y * PT });
   const sel = () => page.balloons.find((b) => b.id === selId) ?? null;
+  /** A two-finger transform in progress on a balloon (one undo step when the fingers lift). */
+  let pinchEdit: { id: string; orig: CaptionSpec; rotation: number | undefined; before: Letter[]; beforeBeats: string } | null = null;
   const outline = (l: Letter) => letterBodyOutline(l, sheet(), W, H);
   const box = (l: Letter) => letterBodyBox(l, sheet(), W, H);
   const localBox = (l: Letter) => box({ ...l, rotation: undefined });
@@ -381,6 +385,14 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
   }
 
   let lastTap: { at: number; id: string; point: Pt } | null = null;
+  /** The last tap on a tail's curve handle (a second tap soon after straightens it). */
+  let lastBendTap: { at: number; id: string; index: number } | null = null;
+  /** Each tail's base on the balloon and its curve handle (page points). */
+  const tailHandles = (l: Letter) => {
+    const ring = outline(l);
+    const centre = { x: l.cap.x, y: l.cap.y };
+    return l.cap.tails.map((t) => { const base = tailBase(ring, centre, t); return { base, bend: bendHandle(base, t) }; });
+  };
   let fineTuneOpen = false;
   const type = typeTool(ctx);
   const mode: DeskMode = {
@@ -501,7 +513,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
       return items;
     },
     down(p, e) {
-      if (mode.tool === 'type') { type.down(p); return; }
+      if (mode.tool === 'type') { type.down(p, e); return; }
       if (mode.tool === 'draw-balloon') {
         loop = [p];
         lastTap = null;
@@ -521,10 +533,27 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
         };
         const bounds = localBox(s);
         const frameBounds = frame(bounds, k);
-        const tail = s.cap.style === 'sfx' ? undefined : s.cap.tails.map((at, index) => ({ index, d: distance(at) })).sort((a, b) => a.d - b.d)[0];
+        const bends = s.cap.style === 'sfx' ? [] : tailHandles(s);
+        const tail = s.cap.style === 'sfx' ? undefined : [
+          ...s.cap.tails.map((at, index) => ({ index, d: distance(at), kind: 'tail' as const })),
+          ...bends.map((hd, index) => ({ index, d: distance(hd.bend), kind: 'bend' as const })),
+        ].sort((a, b) => a.d - b.d)[0];
         const rotateDistance = distance(onPage(rotationAt(frameBounds, k), s));
         const handle = boxHandles(frameBounds).map((side) => ({ side, d: distance(onPage(side.at, s)) })).sort((a, b) => a.d - b.d)[0]!;
         if (tail && tail.d <= Math.min(r, rotateDistance, handle.d)) {
+          if (tail.kind === 'bend') {
+            // a second tap on the curve handle straightens the tail
+            const again = lastBendTap && lastBendTap.id === s.id && lastBendTap.index === tail.index && now - lastBendTap.at < 350;
+            lastBendTap = { at: now, id: s.id, index: tail.index };
+            if (again && s.cap.tails[tail.index]?.bend) {
+              lastBendTap = null;
+              const i = tail.index;
+              edit('Straighten tail', () => { const l = sel(); if (l) l.cap = { ...l.cap, tails: l.cap.tails.map((t, k) => (k === i ? curveTail(bends[i]!.base, t, 0) : t)) }; });
+              return;
+            }
+            drag = { id: s.id, grab: { kind: 'bend', index: tail.index }, ...start() };
+            return;
+          }
           drag = { id: s.id, grab: { kind: 'tail', index: tail.index }, ...start() };
           return;
         }
@@ -559,7 +588,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
       downAt = p;
     },
     move(p, e) {
-      if (mode.tool === 'type') { type.move(p); return; }
+      if (mode.tool === 'type') { type.move(p, e); return; }
       if (loop) {
         const last = loop[loop.length - 1]!;
         if (Math.hypot(p.x - last.x, p.y - last.y) * ctx.scale() > 2) {
@@ -582,6 +611,8 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
         // the tails stay on their speakers; the balloon (and its joined balloons) move
         l.cap = { ...o, x: o.x + dx, y: o.y + dy, ...(o.links ? { links: o.links.map((k) => ({ ...k, x: k.x + dx, y: k.y + dy })) } : {}) };
         clampLetter(l, page);
+        // the tips stay on the speakers; curved tails keep their curve
+        l.cap = { ...l.cap, tails: o.tails.map((t) => followBody(t, l.cap.x - o.x, l.cap.y - o.y)) };
         const dxGroup = l.cap.x - o.x, dyGroup = l.cap.y - o.y;
         for (const part of groupOf(l)) {
           if (part.id === l.id) continue;
@@ -592,7 +623,10 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
         }
       } else if (drag.grab.kind === 'tail') {
         const i = drag.grab.index;
-        l.cap = { ...o, tails: o.tails.map((t, j) => (j === i ? { ...t, x: t.x + dx, y: t.y + dy } : t)) };
+        l.cap = { ...o, tails: o.tails.map((t, j) => (j === i ? moveTip(t, dx, dy) : t)) };
+      } else if (drag.grab.kind === 'bend') {
+        const i = drag.grab.index;
+        l.cap = { ...o, tails: o.tails.map((t, j) => (j === i ? { ...t, bend: [q.x, q.y] as [number, number] } : t)) };
       } else if (drag.grab.kind === 'rotate') {
         const angle = (point: Pt) => Math.atan2(point.y - o.y, point.x - o.x);
         let degrees = drag.grab.angle + (angle(q) - angle(drag.start)) * 180 / Math.PI;
@@ -655,14 +689,14 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
       const d = drag;
       drag = null;
       studio.drawing = false;
-      if (d.moved) commit(d.grab.kind === 'body' ? 'Move balloon' : d.grab.kind === 'tail' ? 'Aim tail' : d.grab.kind === 'rotate' ? 'Rotate lettering' : 'Resize balloon', d.before, d.beforeBeats);
+      if (d.moved) commit(d.grab.kind === 'body' ? 'Move balloon' : d.grab.kind === 'tail' ? 'Aim tail' : d.grab.kind === 'bend' ? 'Bend tail' : d.grab.kind === 'rotate' ? 'Rotate lettering' : 'Resize balloon', d.before, d.beforeBeats);
       lastTap = !d.moved && d.grab.kind === 'body' ? { at: performance.now(), id: d.id, point: p } : null;
       ctx.chrome();
     },
     overlay(g, s) {
       if (mode.tool === 'type') { type.overlay(g, s); return; }
       const k = s / PT;
-      const issues = new Set(readingOrderIssues(page, ctx.panels()).map((i) => i.balloon.id));
+      const issues = new Set(readingOrderIssues(page, ctx.panels(), printOf(book).rtl).map((i) => i.balloon.id));
       g.save();
       for (const l of page.balloons) {
         const b = box(l);
@@ -731,7 +765,26 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
           g.beginPath(); g.moveTo(x - 5, y); g.lineTo(x + 5, y); g.moveTo(x, y - 5); g.lineTo(x, y + 5); g.stroke();
         }
         for (const hd of handles) dot(onPage(hd.at, l), '#FFFDF7');
-        if (l.cap.style !== 'sfx') for (const tail of l.cap.tails) dot(tail, '#F2C230');
+        if (l.cap.style !== 'sfx') {
+          tailHandles(l).forEach(({ base, bend }, i) => {
+            const tip = l.cap.tails[i]!;
+            g.save();
+            g.strokeStyle = 'rgba(47,111,126,.55)';
+            g.lineWidth = 1;
+            g.setLineDash([3, 3]);
+            g.beginPath(); g.moveTo(base.x * k, base.y * k); g.lineTo(bend.x * k, bend.y * k); g.lineTo(tip.x * k, tip.y * k); g.stroke();
+            g.setLineDash([]);
+            // the curve handle: a diamond (filled when the tail is curved)
+            g.fillStyle = tip.bend ? '#2F6F7E' : '#FFFDF7';
+            g.strokeStyle = '#191A1F';
+            g.lineWidth = 1.5;
+            g.beginPath();
+            g.moveTo(bend.x * k, bend.y * k - 6); g.lineTo(bend.x * k + 6, bend.y * k); g.lineTo(bend.x * k, bend.y * k + 6); g.lineTo(bend.x * k - 6, bend.y * k); g.closePath();
+            g.fill(); g.stroke();
+            g.restore();
+          });
+          for (const tail of l.cap.tails) dot(tail, '#F2C230');
+        }
         if (l.cap.style !== 'sfx') {
           const p = plusAt(l, k);
           dot(p, '#FFFDF7');
@@ -759,8 +812,52 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
       }
       g.restore();
     },
+    /** Two fingers on a selected balloon: pinch resizes (to readable steps), twist turns, drift moves. */
+    pinchTransform(g) {
+      if (!g) {
+        type.pinch(null);
+        const done = pinchEdit;
+        pinchEdit = null;
+        if (done) { studio.drawing = false; commit('Transform balloon', done.before, done.beforeBeats); ctx.chrome(); }
+        return false;
+      }
+      if (mode.tool === 'type') return type.pinch(g && { anchor: g.anchor, to: g.to, scale: g.scale, turn: g.turn });
+      const l = sel();
+      if (!l) return false;
+      pinchEdit ??= { id: l.id, orig: structuredClone(l.cap), rotation: l.rotation, before: structuredClone(page.balloons), beforeBeats: JSON.stringify(page.beats) };
+      if (pinchEdit.id !== l.id) return false;
+      studio.drawing = true;
+      const o = pinchEdit.orig;
+      const a = toPt(g.anchor), t = toPt(g.to);
+      const dx = t.x - a.x, dy = t.y - a.y;
+      const scale = snapScale(o, sheet(), (o.scale ?? 1) * g.scale, state.keepReadable && !l.smallOk, true);
+      l.cap = { ...o, scale, x: o.x + dx, y: o.y + dy, tails: o.tails.map((tail) => followBody(tail, dx, dy)),
+        ...(o.links ? { links: o.links.map((k) => ({ ...k, x: k.x + dx, y: k.y + dy })) } : {}) };
+      const degrees = (((((pinchEdit.rotation ?? 0) + g.turn * 180 / Math.PI) + 180) % 360) + 360) % 360 - 180;
+      if (Math.abs(degrees) > 0.05) l.rotation = degrees; else delete l.rotation;
+      clampLetter(l, page);
+      ctx.request();
+      return true;
+    },
     key(e) {
       const l = sel();
+      const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number] | undefined>)[e.key];
+      if (arrow && mode.tool === 'type' && type.selected() && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))) {
+        const step = e.shiftKey ? 0.1 : 0.01;
+        if (type.nudge(arrow[0] * step, arrow[1] * step)) return true;
+      }
+      if (l && arrow && mode.tool !== 'type' && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))) {
+        // one point a press (ten with Shift); the tails stay on their speakers
+        const step = e.shiftKey ? 10 : 1;
+        edit('Nudge balloon', () => {
+          const o = l.cap, mx = arrow[0] * step, my = arrow[1] * step;
+          l.cap = { ...o, x: o.x + mx, y: o.y + my, tails: o.tails.map((tail) => followBody(tail, mx, my)),
+            ...(o.links ? { links: o.links.map((k) => ({ ...k, x: k.x + mx, y: k.y + my })) } : {}) };
+          clampLetter(l, page);
+        });
+        ctx.request();
+        return true;
+      }
       if (l && (e.key === 'Delete' || e.key === 'Backspace')) {
         edit('Delete balloon', () => removeLetter(l));
         selId = null;
@@ -845,7 +942,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
     el.append(sec('Words', text, destination ? h('label', { class: 'field' }, 'Script panel', destination) : null,
       c.style !== 'sfx' ? splitButton : null,
       h('p', { class: 'note' }, beatIdx >= 0 ? `Beat ${beatIdx + 1}, line ${root.src!.line + 1}${panel ? ' · Panel ' + (panel.index + 1) : ''}. Text edits update the script.` : 'Free text.'),
-      h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' },
+      h('div', { class: 'flex-wrap-6' },
         l.src && group.length === 1 ? h('button', { class: 'btn', type: 'button', onclick: () => cycleLine(l) }, 'Next line') : null,
         l.src ? h('button', { class: 'btn', type: 'button', onclick: () => edit('Unlink from script', () => { omitDialogue(page, l); delete l.src; delete l.generated; delete l.keptScriptLine; }) }, 'Unlink') : null,
         h('button', { class: 'btn danger', type: 'button', onclick: () => { edit('Delete balloon', () => removeLetter(l)); selId = null; ctx.chrome(); } }, 'Delete'))));
@@ -861,7 +958,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
     }));
     const st = characterStyle(sh, l.speaker);
     el.append(sec('Speaker', h('datalist', { id: 'inkflo-speakers' }, names.map((n) => h('option', { value: n }))), who,
-      l.speaker ? h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' },
+      l.speaker ? h('div', { class: 'flex-wrap-6' },
         h('button', { class: 'btn', type: 'button', onclick: () => {
           const next = withCharacterStyle(sh, l.speaker!, l.cap);
           const prev = structuredClone(book.lettering);
@@ -897,7 +994,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
       row('Font', font),
       seg<LetterSize>(LETTER_SIZES.map((s) => ({ id: s, label: `${s[0]!.toUpperCase()}${s.slice(1)} ${sh.sizes[s]}pt` })), c.size, (v) => editCap('Size', (x) => ({ ...x, size: v })), 'Size'),
       h('label', { class: 'mini' }, 'Scale', scale, scaleOut),
-      h('div', { style: 'display:flex;gap:8px;align-items:center' }, toggles, h('label', { class: 'mini' }, 'Colour', textColor)),
+      h('div', { class: 'flex-center-8' }, toggles, h('label', { class: 'mini' }, 'Colour', textColor)),
       seg(['left', 'center', 'right'].map((a) => ({ id: a, label: a === 'center' ? 'Centre' : a[0]!.toUpperCase() + a.slice(1) })), c.align, (v) => editCap('Align', (x) => ({ ...x, align: v as CaptionSpec['align'] })), 'Align'),
       c.style === 'sfx' ? h('p', { class: 'note' }, 'Markup: *bold*, _italic_.') : null));
 
@@ -956,7 +1053,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
     el.append(sec('Balloon',
       kinds,
       lookPicker,
-      c.style !== 'sfx' ? h('div', { style: 'display:flex;gap:10px' }, h('label', { class: 'mini' }, 'Fill', fill), h('label', { class: 'mini' }, 'Ink', ink)) : null,
+      c.style !== 'sfx' ? h('div', { class: 'flex-10' }, h('label', { class: 'mini' }, 'Fill', fill), h('label', { class: 'mini' }, 'Ink', ink)) : null,
       // the presets above cover most needs; every number stays one fold away
       fineTune('Fine-tune the shape',
         c.style !== 'sfx' ? slider('Border', 0, 0.4, 0.01, c.inkWidth, (x, v) => ({ ...x, inkWidth: v })) : slider('Outline', 0, 0.5, 0.01, c.textOutlineWidth, (x, v) => ({ ...x, textOutlineWidth: v, textOutline: x.textOutline ?? '#111111' })),
@@ -976,11 +1073,26 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
         ...c.tails.map((t, i) => {
           const join = h('select', { 'aria-label': `Tail ${i + 1} kind` }, TAIL_JOINS.filter((j) => j !== 'none').map((j) => h('option', { value: j, selected: j === t.join }, JOIN_LABEL[j])));
           join.addEventListener('change', () => editCap('Tail kind', (x) => ({ ...x, tails: x.tails.map((y, k) => (k === i ? { ...y, join: join.value as TailJoin } : y)) })));
-          return h('div', { style: 'display:flex;gap:6px;align-items:center' }, h('span', { class: 'hint' }, `Tail ${i + 1}`), join,
-            h('button', { class: 'btn', type: 'button', 'aria-label': `Remove tail ${i + 1}`, onclick: () => editCap('Remove tail', (x) => ({ ...x, tails: x.tails.filter((_, k) => k !== i) })) }, '✕'));
+          const base = tailHandles(l)[i]!.base;
+          const side = curveSide(base, t);
+          const setTail = (v: (y: CaptionTail) => CaptionTail) => (x: CaptionSpec) => ({ ...x, tails: x.tails.map((y, k) => (k === i ? v(y) : y)) });
+          const lim = (key: keyof typeof TAIL_LIMITS) => TAIL_LIMITS[key];
+          const tailSlider = (label: string, key: keyof typeof TAIL_LIMITS, step: number) =>
+            slider(label, lim(key)[0], lim(key)[1], step, (t[key] as number | undefined) ?? lim(key)[2], (x, v) => setTail((y) => ({ ...y, [key]: v }))(x));
+          const bolt = h('input', { type: 'checkbox', checked: !!t.bolt });
+          bolt.addEventListener('change', () => editCap('Lightning bolt', setTail((y) => ({ ...y, bolt: bolt.checked || undefined }))));
+          return h('div', { class: 'tail-row' },
+            h('div', { class: 'flex-center-6' }, h('span', { class: 'hint' }, `Tail ${i + 1}`), join,
+              h('button', { class: 'btn', type: 'button', 'aria-label': `Remove tail ${i + 1}`, onclick: () => editCap('Remove tail', (x) => ({ ...x, tails: x.tails.filter((_, k) => k !== i) })) }, '✕')),
+            h('div', { class: 'field' }, 'Curve', seg<'-1' | '0' | '1'>([{ id: '-1', label: 'Left' }, { id: '0', label: 'Straight' }, { id: '1', label: 'Right' }], String(side) as '-1' | '0' | '1',
+              (v) => editCap(v === '0' ? 'Straighten tail' : 'Curve tail', setTail((y) => curveTail(base, y, Number(v) as -1 | 0 | 1))), `Tail ${i + 1} curve`)),
+            t.join === 'bubbles' ? slider('Spread', 0.3, 4, 0.05, t.width, (x, v) => setTail((y) => ({ ...y, width: v }))(x)) : slider('Base width', 0.3, 4, 0.05, t.width, (x, v) => setTail((y) => ({ ...y, width: v }))(x)),
+            ...(t.join === 'merged' || t.join === 'seam' ? [tailSlider('Taper', 'taper', 0.05), tailSlider('Tip', 'tip', 0.02)] : []),
+            ...(t.join === 'bubbles' ? [tailSlider('Bubbles', 'count', 1), tailSlider('Bubble size', 'size', 0.05), tailSlider('Shrink', 'shrink', 0.05)] : []),
+            ...(t.join === 'lightning' ? [tailSlider('Zigs', 'zigs', 1), tailSlider('Zig width', 'amp', 0.05), tailSlider('Thickness', 'line', 0.05), h('label', { class: 'mini' }, bolt, 'Filled bolt')] : []));
         }),
         c.tails.length < 4 ? h('button', { class: 'btn', type: 'button', onclick: () => addTail(l) }, '+ Add tail') : null,
-        h('p', { class: 'note' }, 'Drag a yellow dot on the page to aim its tail at the speaker.')));
+        h('p', { class: 'note' }, 'On the page: drag a tail\u2019s yellow dot to aim it at the speaker, its diamond to curve it. Tap the diamond twice to straighten.')));
     }
 
     // Readability
@@ -997,14 +1109,14 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
       ...all.byTarget.filter((t) => t.r.issues.length).map((t) =>
         h('div', {}, h('div', { class: 'hint' }, t.target.name),
           h('ul', { class: 'check' }, t.r.issues.map((i) => h('li', { class: 'warn' }, i.text,
-            i.fix ? h('button', { class: 'btn', type: 'button', style: 'margin-left:auto;min-height:24px;padding:2px 8px', onclick: () => editCap(FIX_LABEL[i.fix!], (x) => applyFix(x, sh, i.fix!)) }, FIX_LABEL[i.fix]) : null))))),
+            i.fix ? h('button', { class: 'btn fix-btn', type: 'button', onclick: () => editCap(FIX_LABEL[i.fix!], (x) => applyFix(x, sh, i.fix!)) }, FIX_LABEL[i.fix]) : null))))),
       h('label', { class: 'mini' }, small, 'Small on purpose (whisper, chatter)')));
   }
 
   // ---- inspector: the page
   function inspectPage(el: HTMLElement): void {
     const sh = sheet();
-    const issues = readingOrderIssues(page, ctx.panels());
+    const issues = readingOrderIssues(page, ctx.panels(), printOf(book).rtl);
     const levels = page.balloons.map((l) => ({ l, level: readabilityAll(l, sh).level }));
     const weak = levels.filter((x) => x.level !== 'good');
     el.append(
