@@ -3,7 +3,7 @@ import { loadMarks } from '../render/marks';
 import type { Studio } from '../app/studio';
 import type { Book, BookAsset } from '../doc/model';
 import { parseBookFile } from '../doc/schema';
-import { exportAssets, IMAGE_ACCEPT, importAssets, prepareAsset } from '../io/bookassets';
+import { ART_ACCEPT, exportAssets, importAssets, prepareArt } from '../io/bookassets';
 import { makePaperAsset, PAPER_PRESETS } from '../io/paperassets';
 import { download, h, slug } from './dom';
 import { openModal } from './modal';
@@ -17,7 +17,7 @@ export function openBookAssets(studio: Studio, place?: (asset: BookAsset) => voi
   const urls = new Set<string>();
   let revision = 0;
   let busy = false;
-  const imageInput = h('input', { type: 'file', accept: IMAGE_ACCEPT, multiple: true, 'aria-label': 'Add asset images' });
+  const imageInput = h('input', { type: 'file', accept: ART_ACCEPT, multiple: true, 'aria-label': 'Add asset images' });
   const packInput = h('input', { type: 'file', accept: '.inkassets,.zip', 'aria-label': 'Import asset pack' });
   const other = h('select', { 'aria-label': 'Copy from book' }, h('option', { value: '' }, 'Choose another book'));
   const paperPreset = h('select', { 'aria-label': 'Paper preset' }, PAPER_PRESETS.map(({ id, label }) => h('option', { value: id }, label)));
@@ -113,13 +113,17 @@ export function openBookAssets(studio: Studio, place?: (asset: BookAsset) => voi
     void task(async () => {
       const assets = new Map<string, BookAsset>(), bytes = new Map<string, Uint8Array>();
       let skipped = 0;
+      const notes: string[] = [];
       for (const file of files) {
-        try { const result = await prepareAsset(file, askToReduce); assets.set(result.asset.key, result.asset); bytes.set(result.asset.key, result.bytes); }
-        catch { skipped++; }
+        try {
+          const result = await prepareArt(file, askToReduce);
+          for (const it of result.items) { assets.set(it.asset.key, it.asset); bytes.set(it.asset.key, it.bytes); }
+          for (const n of result.notes) if (!notes.includes(n)) notes.push(n);
+        } catch { skipped++; }
       }
       ensureOpen();
       const count = await studio.addAssets([...assets.values()], bytes);
-      return `Added ${count} images.${skipped ? ` ${skipped} unreadable or unsupported.` : ''}`;
+      return `Added ${count} images.${skipped ? ` ${skipped} unreadable or unsupported.` : ''}${notes.length ? ' From 2Dope: ' + notes.join(' ') : ''}`;
     });
   });
   packInput.addEventListener('change', () => {

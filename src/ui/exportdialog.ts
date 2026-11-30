@@ -4,7 +4,7 @@ import { sheetOf } from '../doc/model';
 import { derivePanels } from '../geom/carve';
 import { preflightPage } from '../geom/preflight';
 import { checkCount, kindById, printOf, spineWidth } from '../geom/printkinds';
-import { exportCbz, exportMotionComic } from '../io/exports';
+import { exportCbz, exportMotionComic, exportPageArtwork, exportPanelArtwork } from '../io/exports';
 import { exportCoverPdf, exportLayerFiles, exportPageFiles, exportPrintPdf, exportSpreadsPdf, planPrint, renderSeparation, SEPARATION_LABEL, tone, type FilesOptions, type Paper, type PrintMode, type Separation } from '../io/printexport';
 import { exportPsd, psdPlan, type PsdMode } from '../io/psd';
 import { DEFAULT_SCROLL_GAP, exportScroll, exportScrollPng, scrollEstimate, scrollPreview, type BreakArt, type ScrollOptions } from '../io/scroll';
@@ -178,6 +178,16 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
   const currentPage = open.page && open.page >= 1 && open.page <= book.pages.length
     ? Math.round(open.page)
     : Math.max(1, book.pages.findIndex((p) => p.id === book.lastPageId) + 1);
+  // 2Dope: the whole book as a motion comic, or this page / one panel as a 2Dope artwork
+  type DopeScope = 'book' | 'page' | 'panel';
+  let dopeScope: DopeScope = 'book';
+  let dopePanel = 0;
+  const pagePanels = derivePanels(book.pages[currentPage - 1]!).length;
+  const dopeHints: Record<DopeScope, string> = {
+    book: 'A 2Dope project: each page a comp with one layer per panel and balloon, and a camera that reads the book panel by panel.',
+    page: 'A 2Dope artwork of this page: one layer per panel and balloon. Open it in 2Dope, or drop it into a shot (+ Media, My Assets).',
+    panel: 'A 2Dope artwork the size of the panel: each layer its own 2Dope layer, balloons as live captions. Drop it into a shot or open it.',
+  };
   const scroll: ScrollOptions = { range: { from: 1, to: book.pages.length }, gap: DEFAULT_SCROLL_GAP, background: '#ffffff', width: 800, sliceHeight: 1280, format: 'png', quality: DEFAULT_QUALITY, trim: false };
   // Page-break art: a book image between pages (and optionally after the last), kept for the dialog
   const breakSet = { key: '' as string, fit: 'width' as BreakArt['fit'], end: false };
@@ -651,10 +661,19 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
       apps: () => [
       h('div', { class: 'option xd-stack' },
         h('div', { class: 'xd-row-start' },
-          h('div', {}, h('b', {}, 'Motion comic for 2Dope (.2dope)'),
-            h('p', {}, 'A 2Dope project: each page a comp with one layer per panel and balloon, and a camera that reads the book panel by panel.')),
-          btn('Export', () => void run('Motion comic', () => exportMotionComic(studio, motion, (m) => (progress.textContent = m)), `${name}-motion.2dope`))),
+          h('div', {}, h('b', {}, 'For 2Dope (.2dope)'),
+            h('p', {}, dopeHints[dopeScope])),
+          btn('Export', () => {
+            const tag = `${name}${dopeScope === 'book' ? '-motion' : `-p${currentPage}${dopeScope === 'panel' ? `-panel${dopePanel + 1}` : ''}`}.2dope`;
+            const say = (m: string) => (progress.textContent = m);
+            void run(dopeScope === 'book' ? 'Motion comic' : '2Dope artwork', () => dopeScope === 'book'
+              ? exportMotionComic(studio, motion, say)
+              : dopeScope === 'page' ? exportPageArtwork(studio, currentPage - 1, motion, say)
+              : exportPanelArtwork(studio, currentPage - 1, dopePanel, motion, say), tag);
+          })),
         h('div', { class: 'xd-grid10' },
+          select<DopeScope>('What', [['book', 'Whole book (motion comic)'], ['page', `Page ${currentPage}`], ...(pagePanels > 0 ? [['panel', 'One panel'] as [DopeScope, string]] : [])], dopeScope, (v) => { dopeScope = v; render(); }),
+          ...(dopeScope === 'panel' ? [select<number>('Panel', Array.from({ length: pagePanels }, (_, i): [number, string] => [i, `Panel ${i + 1}`]), dopePanel, (v) => (dopePanel = v))] : []),
           select<MotionTemplateId>('Template', MOTION_TEMPLATES.map((t) => [t.id, t.label] as [MotionTemplateId, string]), motion.template ?? 'guided', (v) => { motion.template = v; templateNote.textContent = templateById(v).note; }),
           select('Frame', [['wide', '16:9 video'], ['tall', '9:16 phone'], ['page', 'Page shape']], motion.frame, (v) => (motion.frame = v)),
           select('Resolution', [[100, '100 dpi'], [150, '150 dpi'], [200, '200 dpi']], motion.dpi, (v) => (motion.dpi = v)),
