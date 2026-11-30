@@ -398,7 +398,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
   const mode: DeskMode = {
     id: 'caption',
     actions: [
-      { label: 'Script dialogue', glyph: '❝', run: openScript },
+      { label: 'Script to balloons', glyph: '❝', run: openScript },
       { label: 'Style sheet', glyph: 'Aa', run: () => openStyleSheet(studio, () => { ctx.chrome(); ctx.request(); }) },
     ],
     tools: [
@@ -443,7 +443,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
       bar.append(
         h('button', { class: 'btn', type: 'button', 'data-review-script': '', 'aria-expanded': String(reviewOpen),
           onclick: (e) => showRevisions(e.currentTarget as HTMLElement) }, 'Review script changes' + (revisions ? ' · ' + revisions : '')),
-        h('button', { class: 'btn document-option', type: 'button', onclick: openScript }, 'Script dialogue'),
+        h('button', { class: 'btn document-option', type: 'button', onclick: openScript }, 'Script to balloons'),
         h('button', { class: 'btn primary', type: 'button', disabled: !left, onclick: () => edit('Place script lettering', () => reconcileDialogue(book, page, panels, true)) }, 'Place from script' + (left ? ' · ' + left : '')),
         ...(page.balloons.length ? [find] : []),
         ...(sel() ? [h('label', { class: 'mini', title: 'Resize around the centre. Turn off to anchor the opposite edge.' }, center, 'Resize from center')] : []),
@@ -508,7 +508,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
       items.push({ label: 'Type frame here', run: () => { mode.tool = 'type'; type.down(p); type.up(false); ctx.chrome(); } });
       items.push('sep',
         { label: 'Select', key: 'V', checked: mode.tool === 'select', run: () => { mode.tool = 'select'; ctx.chrome(); } },
-        { label: 'Script dialogue…', run: openScript },
+        { label: 'Script to balloons…', run: openScript },
         { label: 'Style sheet…', run: () => openStyleSheet(studio, () => { ctx.chrome(); ctx.request(); }) });
       return items;
     },
@@ -941,7 +941,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
     }));
     el.append(sec('Words', text, destination ? h('label', { class: 'field' }, 'Script panel', destination) : null,
       c.style !== 'sfx' ? splitButton : null,
-      h('p', { class: 'note' }, beatIdx >= 0 ? `Beat ${beatIdx + 1}, line ${root.src!.line + 1}${panel ? ' · Panel ' + (panel.index + 1) : ''}. Text edits update the script.` : 'Free text.'),
+      h('p', { class: 'note' }, beatIdx >= 0 ? `Script panel ${beatIdx + 1}, line ${root.src!.line + 1}${panel ? ' · Panel ' + (panel.index + 1) : ''}. Text edits update the script.` : 'Free text.'),
       h('div', { class: 'flex-wrap-6' },
         l.src && group.length === 1 ? h('button', { class: 'btn', type: 'button', onclick: () => cycleLine(l) }, 'Next line') : null,
         l.src ? h('button', { class: 'btn', type: 'button', onclick: () => edit('Unlink from script', () => { omitDialogue(page, l); delete l.src; delete l.generated; delete l.keptScriptLine; }) }, 'Unlink') : null,
@@ -1135,9 +1135,9 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
         page.beats.length
           ? page.beats.map((beat, bi) => {
               const lines = beat.lines.map((raw, i) => ({ raw, i })).filter(({ raw, i }) => parseLine(raw).text && !beat.dialogue?.[i]?.omit);
-              return h('div', { class: 'rows' }, `Beat ${bi + 1}`, h('b', {}, lines.filter(({ i }) => letterForLine(page, beat, i)).length + '/' + lines.length));
+              return h('div', { class: 'rows' }, `Panel ${bi + 1}`, h('b', {}, lines.filter(({ i }) => letterForLine(page, beat, i)).length + '/' + lines.length));
             })
-          : h('p', { class: 'note' }, 'Add beats in Script to place their dialogue here.')),
+          : h('p', { class: 'note' }, 'Write panels in Script to place their lines here.')),
     );
   }
 

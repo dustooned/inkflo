@@ -17,7 +17,9 @@ export interface ParsedLine {
   style: BalloonStyle;
 }
 
-const SCRIPT_LINE = /^\s*([A-Za-z][\w .'-]{0,30}?)\s*(\((?:[^)]{1,20})\))?\s*:\s*([\s\S]*)$/;
+/** A speaker's name: any alphabet, so José and Zoë are names too. */
+export const SPEAKER_NAME = /^\p{L}[\p{L}\p{M}\p{N}_ .'’-]{0,30}$/u;
+const SCRIPT_LINE = /^\s*(\p{L}[\p{L}\p{M}\p{N}_ .'’-]{0,30}?)\s*(\((?:[^)]{1,20})\))?\s*:\s*([\s\S]*)$/u;
 const ANONYMOUS_LINE = /^\s*\((whisper|shout|thought)\)\s*:\s*([\s\S]*)$/i;
 
 export function dialogueText(lines: string[]): string {

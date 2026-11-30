@@ -226,7 +226,7 @@ export const ICON_BY_LABEL: Record<string, IconName> = {
   // caption
   Select: 'pointer', Letter: 'speech', 'Speech balloon': 'speech', Thought: 'thought', Shout: 'shout',
   Whisper: 'whisper', 'Caption box': 'captionBox', 'Sound effect': 'sfx', 'Draw balloon': 'drawBalloon',
-  'Script dialogue': 'dialogue', 'Dialogue & panels': 'dialogue', 'Style sheet': 'styleSheet', 'Style sheet…': 'styleSheet',
+  'Script to balloons': 'dialogue', 'Script to balloons…': 'dialogue', 'Style sheet': 'styleSheet', 'Style sheet…': 'styleSheet',
   'Review script changes': 'review', 'Place from script': 'place', 'Page checks': 'checks',
   'Linear': 'gradient', Radial: 'radial', Parallel: 'rulerParallel', Perspective: 'rulerPerspective', Straight: 'rulers',
   Drag: 'dragFill', Enclose: 'enclose', Leftovers: 'leftovers', Flats: 'flats', Lasso: 'freehand', Selection: 'select',
