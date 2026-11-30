@@ -1,9 +1,14 @@
-# Procreate → inkflo integration matrix
+# Reference integration matrix — Procreate + Clip Studio Paint → inkflo
 
-2026-11-12 · the single table that turns the deep dive into work. Evidence is from
-`Procreate-v5-4-4.ipa` and `Procreate-Dreams-v1-0-15.ipa`; the studies behind it are
-[drawing features](procreate-drawing-features.md), [UI style](procreate-ui-style.md),
-[interface](procreate-interface.md) and [Dreams motion](dreams-1.0.15-motion.md).
+2026-11-12 (Procreate), 2026-11-29 (Clip Studio) · the single table that turns the deep dives into
+work. Part I is Procreate, from `Procreate-v5-4-4.ipa` and `Procreate-Dreams-v1-0-15.ipa`; the
+studies behind it are [drawing features](procreate-drawing-features.md),
+[UI style](procreate-ui-style.md), [interface](procreate-interface.md) and
+[Dreams motion](dreams-1.0.15-motion.md). Part II is Clip Studio Paint 5.0.4, from the shipped
+binary, two saved `.clip` documents and the tool database; the studies are
+[page model](csp-page-model.md), [inking](csp-inking.md) and [palettes and commands](csp-ui-and-palettes.md).
+
+The file keeps its old name so existing links resolve; it is no longer Procreate-only.
 
 `Size`: **S** ≤ 1 day, **M** 2–5 days, **L** > a week. `State`: what inkflo has **today**, from
 `src/` as of this read (BUILD-STATUS 2026-11-10 plus the uncommitted Draw work).
@@ -13,6 +18,8 @@
 Adopt the **behaviour and the proportions**, never the bytes. No Procreate icon, brush, texture,
 font, palette or nib geometry ships. Where a Procreate feature is listed as "same", check inkflo's
 implementation independently — parity of behaviour is the goal, not parity of code.
+
+## Part I — Procreate
 
 ## A. Stroke and brush
 
@@ -134,7 +141,7 @@ implementation independently — parity of behaviour is the goal, not parity of 
 | I4 | Video / timelapse | `VideoRecorder`, `VideoTimelapseWriter` | ❌ (motion goes out as `.2dope`) | skip | — |
 | I5 | 3D painting | `Transform3DMode`, materials | ❌ | skip | — |
 
-## Order of work
+## Order of work (Procreate)
 
 Ranked by leverage per day, and by what unblocks the rest:
 
@@ -162,10 +169,113 @@ edit · screentone · lettering with tails and copyfit · quickshape · 2D/isome
 symmetry · per-layer fill reference · typed layers in panel groups · PSD import and export · print
 PDF with bleed, marks and separations · `.2dope` export.
 
-## Evidence
+### Evidence (Procreate)
 
 Per-row evidence is in [drawing features](procreate-drawing-features.md) §3–§8 and
 [UI style](procreate-ui-style.md) §2–§7, which cite the tables in
 `beta/.rea-work/procreate-deep/` (`pc-classes.tsv`, `pc-methods.tsv`, `pc-strings.tsv`,
 `dr-classes.tsv`, `dr-strings.tsv`) and the REA Evidence IDs `ev_58d08d7f…`, `ev_48771e8b…`,
 `ev_859b9583…`.
+
+---
+
+## Part II — Clip Studio Paint
+
+Read from CSP 5.0.4 (`CLIPStudioPaint.exe`, SHA-256 `11a8ceab…3b93e0b89`), two saved `.clip`
+documents and `EditImageTool.todb`. Same rule as Part I: behaviour and proportions, never bytes. The
+rows below are only the places CSP differs from what Part I already schedules; where CSP confirms a
+Procreate decision the Part I row stands.
+
+## A. Stroke and brush
+
+| # | Feature | CSP evidence | inkflo today | Decision | Size |
+|---|---|---|---|---|---|
+| CSP-A1 | Water edge — dark rim that pools at the stroke edge | `BrushWaterEdgeRadius` 3.0, `…AlphaPower` 20, `…AfterDrag`, `…Blur` | ❌ (same as Procreate A7) | **Print Look module on a finished layer**, not a dab parameter | S |
+| CSP-A2 | Dual brush — a second brush modulating the first | `UseDualBrush` + ~50 `Dual*` columns | ❌ | **skip** — paper texture covers the look; doubles engine state | — |
+
+## B. Tools
+
+| # | Feature | CSP evidence | inkflo today | Decision | Size |
+|---|---|---|---|---|---|
+| CSP-B1 | Fill: soak into narrow areas | `FillSoakIntoNarrowArea` 1; `FillCloseGap` 2.0 | ❌ — no soak option; a sliver fills only if the flood reaches it | add to the existing barrier map | S |
+| CSP-B2 | Fill: close-gap, expand and threshold are all settings | `FillUseCloseGap` 1, `FillCloseGap` 2.0, `FillExpandLength` 10 | ✅ `gap`, `threshold` and a `grow` slider in the fill bar | keep — check parity, change nothing | — |
+| CSP-B3 | Vector line clean-up as named tools | Control point, Pinch vector line, Simplify, Connect, Adjust line width | ✅ `eraseStrokes` modes, `simplify`, `smooth`, `brushWidth` — but per control | group as one action in the Draw desk | S |
+| CSP-B4 | Rulers are drawable, linkable layers | `layerdrawonruler`, `layerlinkruler`, `canvasruler*` | ⚠️ page guides | **skip** — page-level guides are enough for comics | — |
+| CSP-B5 | Frame border is a tool family | Frame border pen, Divide frame folder/border | ✅ cuts derive panels (`geom/carve.ts`) | keep the derived model; take only CSP-I5 | — |
+
+## C. Adjustments
+
+| # | Feature | CSP evidence | inkflo today | Decision | Size |
+|---|---|---|---|---|---|
+| CSP-C1 | Mono conversion: tone removal, binarize, gradient map | `edittoneremoval*`, `filterbinarization`, `filtergradientmap` | ⚠️ tone and halftone exist; no one-way "make this page mono" path | only if a mono print path is asked for | M |
+
+## D. Layers
+
+| # | Feature | CSP evidence | inkflo today | Decision | Size |
+|---|---|---|---|---|---|
+| CSP-D1 | Layer comps — named versions of a layer stack | `LayerComp`, `CompLayerInfo` | ❌ | **defer**; undo and page copies cover the need | L |
+| CSP-D2 | Tone-layer conversion (LT) | `layerltconvert`, `LTConvertPreset` | ✅ screentone + halftone | keep | — |
+| CSP-D3 | Layer property: edge, layer colour, reduce colour | `layerpropuseedge`, `layerpropuselayercolor`, `layerpropusereducecolor` | ⚠️ partial (tone, outlines) | only edge/outline, if a lettering style asks | S |
+
+## E. Colour
+
+CSP has nothing here that inkflo lacks. No rows.
+
+## F. Guides and assist
+
+| # | Feature | CSP evidence | inkflo today | Decision | Size |
+|---|---|---|---|---|---|
+| CSP-F1 | Snap to ruler / special ruler / grid as three toggles | `viewsnapruler`, `viewsnapspecialruler`, `viewsnapgrid` | ⚠️ per tool | **covered by F6** — one shared snapper, one place to toggle | M |
+
+## G. Interface
+
+| # | Feature | CSP evidence | inkflo today | Decision | Size |
+|---|---|---|---|---|---|
+| CSP-G1 | A 22-item command strip: file, export, undo, fill, selection, snap | `workspacetoolbaritem`, 22 rows, identical on desktop and tablet | ⚠️ export sits in the desk header; undo has no button (key or two-finger tap); selection/snap toggles are scattered | add a Focus command strip with inkflo's own 22 | S |
+| CSP-G2 | Two layout presets per craft — Comic and Illustration | `presetAndroid_0/1`, `presetWin_1` (47 vs 37 palettes) | ❌ — page templates only | add Comic + Illustration workspace presets | S |
+| CSP-G3 | A layout switch resets placement and says so | "…position and size of the palette dialog … are reset" | ⚠️ `layout.toggle` switches Studio/Focus silently | confirm, reset, toast | S |
+| CSP-G4 | Every palette can be summoned as a bubble | 42 `phonebubble*` commands | ⚠️ popovers already | **skip** | — |
+
+## H. Motion
+
+CSP's timeline and animation surface (75 `animation*` commands) is a different product. No rows.
+
+## I. Import, export, print
+
+| # | Feature | CSP evidence | inkflo today | Decision | Size |
+|---|---|---|---|---|---|
+| CSP-I1 | Print frame stored **per page** (trim, bleed, safe) | `Canvas.CropFrame*` on every page, duplicated in `Project` as defaults | ⚠️ book-wide `PrintSpec` | per-page override, so a cover or spread can differ | S |
+| CSP-I2 | Crop ditch — an explicit gap between trim and crop mark | `CropFrameDitch` 0.01 | ❌ | add to `PrintSpec` and `render/marks.ts` | S |
+| CSP-I3 | Merge ditch for spreads | `CropFrameMergeDitch` | ❌ | add to the imposition model | S |
+| CSP-I4 | Page declares itself mono (tone line, B/W check) | `CanvasDefaultColor*`, `CanvasDefaultToneLine` 60 | ⚠️ tone is per layer | treat as a page property | S |
+| CSP-I5 | A divide uses independent horizontal and vertical gutters | `CutFrameHorizontalGap` 20.0 / `CutFrameVerticalGap` 50.0 (defaults differ) | ⚠️ one `gutter` value | split into `gutterX` / `gutterY` | S |
+| CSP-I6 | Broad raster export set | jpg, png, tga, tif, bmp, webp, PSD | ⚠️ PSD + PNG | only if a printer asks | S |
+| CSP-I7 | Book-binding exporters: EPUB, KDP, print | 15 `pagebookbinding*` commands | ❌ | **skip** — the publish kit is the web path | — |
+
+## Order of work — CSP additions
+
+These slot into the same weeks as the Procreate list; none needs a new subsystem.
+
+1. **CSP-I2 + I3 + I1 + I5** — print frame correctness. All S, one module (`geom/printkinds.ts`,
+   `geom/preflight.ts`, `render/marks.ts`, `geom/carve.ts`). Do this before any print round trip.
+2. **CSP-B1** — fill quality in hatching. The most visible defect on a real page.
+3. **CSP-G1 + G2 + G3** — the Focus command strip, two workspace presets, and an honest mode switch.
+4. **CSP-A1** — water edge as a Print Look, after the halftone module settles.
+5. **CSP-C1 / I4** — mono page declaration and a one-way mono path, only when print asks.
+
+## What is already at parity (CSP check)
+
+CSP adds to the Part I list: **balloons that own their text** (inkflo's `Letter.cap` is the same
+model), **vector eraser modes** (`crossing`/`whole`/`intersection`), **frame borders derived from
+cuts**, and **a page-level crop frame**.
+
+## Evidence
+
+Part I: [drawing features](procreate-drawing-features.md) §3–§8, [UI style](procreate-ui-style.md)
+§2–§7, tables in `beta/.rea-work/procreate-deep/`, REA `ev_58d08d7f…`, `ev_48771e8b…`,
+`ev_859b9583…`.
+
+Part II: [csp-page-model.md](csp-page-model.md), [csp-inking.md](csp-inking.md),
+[csp-ui-and-palettes.md](csp-ui-and-palettes.md); REA `ev_b3838d6b…` (tool database schema) and
+`ev_f8981c3e…` (`.clip` database schema); scripts in `beta/.rea-work/csp-page-model/` and
+`beta/.rea-work/csp-simple/`.

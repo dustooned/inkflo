@@ -1,6 +1,7 @@
 import type { CaptionSpec, LetterSize } from '../engine/lettering/spec';
 import type { CaptionStyle } from '../engine/lettering/styles';
 import type { BrushSettings } from '../engine/core/brush';
+import type { PerspectivePreset, PerspectiveSetup } from '../geom/perspective';
 
 /**
  * The book document (BUILD-HANDOFF §3). This is the truth every desk edits.
@@ -69,6 +70,8 @@ export interface Beat {
   desc: string;
   /** Five optional one-line prompts. Absent or empty means skipped. */
   intent?: PanelIntent;
+  /** Artist-declared staging, never an automatic clarity score. Points are panel-relative. */
+  staging?: { entry?: Pt; exit?: Pt; scene?: string; acting?: string; facing?: 'left' | 'right' | 'neutral'; crossing?: true };
   /** This panel is the page turn: the last thing read before the reader turns the page. */
   turn?: true;
   /** The link from the previous panel to this one. Beats follow panels in reading order. */
@@ -499,6 +502,9 @@ export interface Page {
   marks?: PageMark[];
   /** Paint selections kept by name, to bring back later. */
   savedSelections?: SavedSelection[];
+  /** Normalized to page width/height; rays and construction grids remain derived. */
+  perspective?: PerspectiveSetup;
+  perspectivePanels?: { at: Pt; setup: PerspectiveSetup }[];
   state: Record<Stage, StageState>;
   updatedAt: number;
 }
@@ -608,6 +614,7 @@ export interface Book {
   title: string;
   author: string;
   publication?: Publication;
+  perspectivePresets?: PerspectivePreset[];
   /** Choices for the published website (Publish Kit). */
   web?: { support?: SupportLink[] };
   folderId?: string;

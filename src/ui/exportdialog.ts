@@ -17,6 +17,7 @@ import { SUPPORT_KINDS, type SupportKind } from '../doc/model';
 import { exportGamePackage, type DialogueFormat } from '../io/gameexport';
 import { loadMarks, markKeys } from '../render/marks';
 import { DEFAULT_MOTION, type MotionOptions } from '../io/to2dope';
+import { MOTION_TEMPLATES, templateById, type MotionTemplateId } from '../io/motionplan';
 import { exportTwoInks, inkMix, twoInkProof, type InkPair } from '../io/twoink';
 import { letterBox } from '../render/caption';
 import { download, h, seg } from './dom';
@@ -173,6 +174,7 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
   const fo: FilesOptions = { format: 'png', seps: ['all'], background: 'white', colour: 'colour', borders: true, range: { from: 1, to: book.pages.length } };
   let dpi = book.dpi;
   const motion: MotionOptions = { ...DEFAULT_MOTION };
+  const templateNote = h('p', { class: 'note', 'aria-live': 'polite' }, templateById(motion.template).note);
   const currentPage = open.page && open.page >= 1 && open.page <= book.pages.length
     ? Math.round(open.page)
     : Math.max(1, book.pages.findIndex((p) => p.id === book.lastPageId) + 1);
@@ -653,11 +655,13 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
             h('p', {}, 'A 2Dope project: each page a comp with one layer per panel and balloon, and a camera that reads the book panel by panel.')),
           btn('Export', () => void run('Motion comic', () => exportMotionComic(studio, motion, (m) => (progress.textContent = m)), `${name}-motion.2dope`))),
         h('div', { class: 'xd-grid10' },
-          select('Frame', [['wide', '16:9 video'], ['page', 'Page shape']], motion.frame, (v) => (motion.frame = v)),
+          select<MotionTemplateId>('Template', MOTION_TEMPLATES.map((t) => [t.id, t.label] as [MotionTemplateId, string]), motion.template ?? 'guided', (v) => { motion.template = v; templateNote.textContent = templateById(v).note; }),
+          select('Frame', [['wide', '16:9 video'], ['tall', '9:16 phone'], ['page', 'Page shape']], motion.frame, (v) => (motion.frame = v)),
           select('Resolution', [[100, '100 dpi'], [150, '150 dpi'], [200, '200 dpi']], motion.dpi, (v) => (motion.dpi = v)),
           select('Per panel', [[1.2, '1.2 s'], [2, '2 s'], [3, '3 s'], [4, '4 s']], motion.panelHold, (v) => (motion.panelHold = v)),
           select('Frame rate', [[12, '12 fps'], [24, '24 fps'], [30, '30 fps']], motion.fps, (v) => (motion.fps = v)),
-          select('Balloons', [['live', 'Live captions'], ['image', 'Images']], motion.captions, (v) => (motion.captions = v)))),
+          select('Balloons', [['live', 'Live captions'], ['image', 'Images']], motion.captions, (v) => (motion.captions = v))),
+        templateNote),
       gamePackage()],
       backup: () => [
       h('div', { class: 'option' },

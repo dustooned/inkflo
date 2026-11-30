@@ -3,6 +3,7 @@ import { DEFAULT_SHEET, groupOf, newBook, newGroup, newLayer, newPage, PT, type 
 import { defaultCaption, readCaption } from '../engine/lettering/spec';
 import { captureStyle } from '../engine/lettering/styles';
 import { assetsOf, FORMAT, parseBookFile, SCHEMA, SchemaError, stringifyBookFile, V1_LAYER, type BookFile } from './schema';
+import { DEFAULT_RULER } from '../draw/assist';
 
 function file(): BookFile {
   const book = newBook('Test', 'A. Author', 1000);
@@ -24,6 +25,29 @@ function file(): BookFile {
 const ink = (f: BookFile) => f.book.pages[0]!.groups[1]!.layers[1]!;
 
 describe('book.json', () => {
+  it('round-trips independent page, panel and named perspective setups and staging', () => {
+    const f = file(), p = f.book.pages[0]!;
+    const setup = { ruler: structuredClone(DEFAULT_RULER) };
+    f.book.perspectivePresets = [{ id: 'hall', name: 'Hallway', setup }];
+    p.perspective = structuredClone(setup);
+    p.perspectivePanels = [{ at: { x: .2, y: .2 }, setup: structuredClone(setup) }];
+    p.beats[0]!.staging = { entry: { x: .2, y: .5 }, exit: { x: .8, y: .5 }, acting: 'Hesitation', scene: 'Door on left', facing: 'left', crossing: true };
+    const restored = parseBookFile(stringifyBookFile(f));
+    expect(restored).toEqual(f);
+    restored.book.pages[0]!.perspective!.ruler.vps[0]!.x = 10;
+    expect(restored.book.perspectivePresets![0]!.setup.ruler.vps[0]!.x).not.toBe(10);
+  });
+  it('rejects invalid staging and non-finite or degenerate perspective geometry', () => {
+    const f = file(), p = f.book.pages[0]!;
+    p.beats[0]!.staging = { entry: { x: 1.1, y: .5 } };
+    expect(() => stringifyBookFile(f)).toThrow(/staging/);
+    delete p.beats[0]!.staging;
+    p.perspective = { ruler: { ...structuredClone(DEFAULT_RULER), vps: [] } };
+    expect(() => stringifyBookFile(f)).toThrow(/vanishing/);
+    p.perspective.ruler = structuredClone(DEFAULT_RULER);
+    p.perspective.plane = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+    expect(() => stringifyBookFile(f)).toThrow(/convex/);
+  });
   it('keeps publishing details and page titles in a portable book', () => {
     const f = file();
     f.book.publication = { series: 'Night Shift', volume: '2', chapter: '7a' };

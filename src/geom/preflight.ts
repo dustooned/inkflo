@@ -56,7 +56,7 @@ export function preflightPage(book: Book, page: Page, panels: Panel[], box: Lett
   else if (page.balloons.length) out.push({ level: 'ok', text: 'All lettering inside the safe area.' });
   const unlettered = page.beats.reduce((n, b) => n + b.lines.filter((raw, i) => parseLine(raw).text && !b.dialogue?.[i]?.omit && !letterForLine(page, b, i)).length, 0);
   if (unlettered) out.push({ level: 'warn', text: `${unlettered} script line${unlettered === 1 ? '' : 's'} not lettered.` });
-  const order = readingOrderIssues(page, panels);
+  const order = readingOrderIssues(page, panels, printOf(book).rtl);
   if (order.length) out.push({ level: 'warn', text: `${order.length} balloon${order.length === 1 ? '' : 's'} out of reading order.` });
   if (centreCrossing(page)) out.push({ level: 'info', text: 'A gutter crossing sits at the centre of the page.' });
   for (const issue of revealIssues(book, page, panels)) out.push({ level: 'warn', text: issue.text });

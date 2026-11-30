@@ -5,6 +5,7 @@ import { readBrush } from '../engine/core/brushlib';
 import type { BrushSettings } from '../engine/core/brush';
 import { invert } from '../engine/core/selxform';
 import { meshFromFlat } from '../geom/meshwarp';
+import { planeMap, type PerspectiveSetup } from '../geom/perspective';
 import type { LiquifyMode, SavedSelection, SelectionStep, DialogueLine, ModularGrid, PageMark, PixelEdit, PixelTransform, PlacedImage, SavedBalloon, ScreenTone, TextFrame, ToneGradient, ToneScreen, FillGradient } from './model';
 import { INTENT_KEYS, LIQUIFY_MODES, isTransition, MAX_INTENT_CHARS, MAX_TONES_PER_LAYER, TONE_SHAPES, type PanelIntent } from './model';
 import type { BookAsset } from './model';
@@ -119,6 +120,19 @@ function beat(v: unknown, path: string): Beat {
   const o = obj(v, path);
   const b: Beat = { id: str(o.id, `${path}.id`), desc: str(o.desc, `${path}.desc`), lines: arr(o.lines, `${path}.lines`).map((l, i) => str(l, `${path}.lines[${i}]`)) };
   if (o.turn === true) b.turn = true;
+  if (o.staging !== undefined) {
+    const s = obj(o.staging, `${path}.staging`);
+    const staging: NonNullable<Beat['staging']> = {};
+    for (const key of ['entry', 'exit'] as const) if (s[key] !== undefined) staging[key] = relativePoint(s[key], `${path}.staging.${key}`);
+    for (const key of ['scene', 'acting'] as const) if (s[key] !== undefined) {
+      const text = str(s[key], `${path}.staging.${key}`).trim();
+      if (text.length > 200) fail(`${path}.staging.${key}`, 'has more than 200 characters');
+      if (text) staging[key] = text;
+    }
+    if (s.facing !== undefined) staging.facing = oneOf(s.facing, ['left', 'right', 'neutral'] as const, `${path}.staging.facing`);
+    if (s.crossing === true) staging.crossing = true;
+    if (Object.keys(staging).length) b.staging = staging;
+  }
   if (o.intent !== undefined) {
     const raw = obj(o.intent, `${path}.intent`);
     const intent: PanelIntent = {};
@@ -709,6 +723,35 @@ function stageState(v: unknown, path: string): Record<Stage, StageState> {
   return out;
 }
 
+function perspective(v: unknown, path: string): PerspectiveSetup {
+  const o = obj(v, path), r = obj(o.ruler, `${path}.ruler`);
+  const vps = pts(r.vps, `${path}.ruler.vps`);
+  if (!vps.length || vps.length > 3 || vps.some((p) => Math.abs(p.x) > 10000 || Math.abs(p.y) > 10000)) fail(path, 'needs 1–3 finite vanishing points within 10000 page lengths');
+  const strength = num(r.strength, `${path}.ruler.strength`);
+  if (strength < 0 || strength > 1) fail(path, 'strength should be from 0 to 1');
+  const setup: PerspectiveSetup = { ruler: { kind: oneOf(r.kind, ['off', 'straight', 'parallel', 'radial', 'perspective'], `${path}.ruler.kind`),
+    angle: num(r.angle, `${path}.ruler.angle`), center: pt(r.center, `${path}.ruler.center`), vps,
+    vertical: vps.length < 3 && bool(r.vertical, `${path}.ruler.vertical`, false), strength } };
+  if (o.plane !== undefined) {
+    const plane = pts(o.plane, `${path}.plane`);
+    if (!planeMap(plane)) fail(`${path}.plane`, 'needs four ordered convex corners without a horizon crossing');
+    setup.plane = plane as [Pt, Pt, Pt, Pt];
+  }
+  if (o.divisions !== undefined) {
+    const n = num(o.divisions, `${path}.divisions`);
+    if (!Number.isInteger(n) || n < 1 || n > 32) fail(path, 'divisions should be an integer from 1 to 32');
+    setup.divisions = n;
+  }
+  if (o.circle === true) setup.circle = true;
+  if (o.measure === true) setup.measure = true;
+  if (o.figure !== undefined) {
+    const f = obj(o.figure, `${path}.figure`), height = pos(f.height, `${path}.figure.height`);
+    if (height > 100) fail(path, 'reference height is too large');
+    setup.figure = { from: relativePoint(f.from, `${path}.figure.from`), to: relativePoint(f.to, `${path}.figure.to`), height };
+  }
+  return setup;
+}
+
 function page(v: unknown, path: string, v1Keys?: Obj): Page {
   const o = obj(v, path);
   const lay = layout(o.layout, `${path}.layout`);
@@ -729,6 +772,15 @@ function page(v: unknown, path: string, v1Keys?: Obj): Page {
   const title = optStr(o.title, `${path}.title`)?.trim().slice(0, 120);
   if (title) pg.title = title;
   if (lay) pg.layout = lay;
+  if (o.perspective !== undefined) pg.perspective = perspective(o.perspective, `${path}.perspective`);
+  if (o.perspectivePanels !== undefined) {
+    const list = arr(o.perspectivePanels, `${path}.perspectivePanels`);
+    if (list.length > 100) fail(path, 'holds at most 100 panel perspective setups');
+    pg.perspectivePanels = list.map((v, i) => {
+      const key = `${path}.perspectivePanels[${i}]`, p = obj(v, key);
+      return { at: relativePoint(p.at, `${key}.at`), setup: perspective(p.setup, `${key}.setup`) };
+    });
+  }
   if (o.grid !== undefined) pg.grid = modularGrid(o.grid, `${path}.grid`);
   if (o.downbeat !== undefined) pg.downbeat = relativePoint(o.downbeat, `${path}.downbeat`);
   if (o.autoLetter === true) pg.autoLetter = true;
@@ -785,6 +837,15 @@ function book(v: unknown, v1Art?: Obj): Book {
       if (value) publication[key] = value;
     }
     if (Object.keys(publication).length) b.publication = publication;
+  }
+  if (o.perspectivePresets !== undefined) {
+    const list = arr(o.perspectivePresets, 'book.perspectivePresets');
+    if (list.length > 64) fail('book.perspectivePresets', 'holds at most 64 presets');
+    b.perspectivePresets = list.map((v, i) => {
+      const key = `book.perspectivePresets[${i}]`, p = obj(v, key);
+      return { id: str(p.id, `${key}.id`), name: str(p.name, `${key}.name`).trim().slice(0, 80) || 'Perspective', setup: perspective(p.setup, `${key}.setup`) };
+    });
+    if (new Set(b.perspectivePresets.map((p) => p.id)).size !== b.perspectivePresets.length) fail('book.perspectivePresets', 'needs unique ids');
   }
   if (o.web !== undefined) {
     const w = obj(o.web, 'book.web');

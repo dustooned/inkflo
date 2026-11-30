@@ -5,6 +5,7 @@ import { openExport } from './exportdialog';
 import { askText, confirmDialog, h, toast } from './dom';
 import { closePopover, displayButton, popover } from './popover';
 import { spreadButton } from './spread';
+import { openReview } from './review';
 import { applyPageTemplate } from '../geom/pagetemplates';
 import { openPageTemplates } from './pagetemplates';
 import { openBookAssets } from './bookassets';
@@ -100,6 +101,7 @@ export async function renderBook(root: HTMLElement, studio: Studio, id: string, 
         h('button', { class: 'icon', type: 'button', 'aria-label': 'Redo', title: 'Redo', onclick: () => studio.redo() }, '↷'),
         h('button', { class: 'btn', type: 'button', onclick: () => openExport(studio) }, 'Export'),
         spreadButton(studio, undefined, 'layout', go),
+        h('button', { class: 'btn', type: 'button', onclick: () => openReview(studio, undefined, 'layout', go) }, 'Review'),
         h('button', { class: 'btn primary', type: 'button', onclick: () => go(`#desk/${book.id}/${last.id}/${book.lastStage}`) }, `Continue · ${STAGE_LABEL[book.lastStage]}`)),
       h('main', { class: 'body' }, grid)),
   );

@@ -9,6 +9,7 @@ import { resample } from '../../engine/core/quickshape';
 import { applyStyle, captureStyle } from '../../engine/lettering/styles';
 import { LETTER_SIZES, TAIL_JOINS, TAIL_LIMITS, type BalloonStyle, type CaptionSpec, type CaptionTail, type LetterSize, type TailJoin } from '../../engine/lettering/spec';
 import { panelAt } from '../../geom/carve';
+import { printOf } from '../../geom/printkinds';
 import { balloonGroup, balloonPaintOrder, captionGroups, firstBalloon } from '../../geom/captiongroup';
 import { applyScriptWording, assignDialoguePanel, assignDialoguePreset, centreIn, characterStyle, clampLetter, dialoguePanel, letterForLine, newLetter, nextPanelLine, omitDialogue, parseLine, readingOrderIssues, reconcileDialogue, scriptRevision, sourceIndex, speakers, syncScriptFromLetter, withCharacterStyle } from '../../geom/lettering';
 import { applyFix, letterPt, readabilityAll, safeFixes, snapScale, targetsFor, type FixId, type Level } from '../../geom/readability';
@@ -695,7 +696,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
     overlay(g, s) {
       if (mode.tool === 'type') { type.overlay(g, s); return; }
       const k = s / PT;
-      const issues = new Set(readingOrderIssues(page, ctx.panels()).map((i) => i.balloon.id));
+      const issues = new Set(readingOrderIssues(page, ctx.panels(), printOf(book).rtl).map((i) => i.balloon.id));
       g.save();
       for (const l of page.balloons) {
         const b = box(l);
@@ -1115,7 +1116,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
   // ---- inspector: the page
   function inspectPage(el: HTMLElement): void {
     const sh = sheet();
-    const issues = readingOrderIssues(page, ctx.panels());
+    const issues = readingOrderIssues(page, ctx.panels(), printOf(book).rtl);
     const levels = page.balloons.map((l) => ({ l, level: readabilityAll(l, sh).level }));
     const weak = levels.filter((x) => x.level !== 'good');
     el.append(

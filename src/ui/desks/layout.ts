@@ -1,5 +1,6 @@
 import { prefs } from '../prefs';
 import { panelCraftSection } from '../panelcraft';
+import { stagingSection } from '../staging';
 import { newId, type Beat, type Cut,type CutMode, type PageLayout, type Pt } from '../../doc/model';
 import { rhythmSection } from '../rhythm';
 import { canEvenOut, cornerOverrides, derivePanels, evenOut, gutterPaths, layoutOf, mapPanelPoint, nearestCut, newCutId, panelAt, panelStack, planKnifeCut, pointInPoly, type Panel } from '../../geom/carve';
@@ -489,6 +490,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
             });
             ctx.chrome();
           };
+          el.append(stagingSection(page.beats[sel], (staging) => edit('Edit staging notes', (_pg, b) => { if (staging) b.staging = staging; else delete b.staging; }), page.id + ':' + sel));
           el.append(panelCraftSection(page, ps.length, sel,
             (key, text) => edit('Edit panel intent', (_pg, b) => {
               const intent = { ...b.intent };

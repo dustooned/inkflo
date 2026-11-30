@@ -1,6 +1,7 @@
 /** Tiny DOM helpers: no framework (CLAUDE.md rule 6). */
 import { icon, type IconName } from './icons';
 import { openModal } from './modal';
+import { incrementNumber } from './numberstep';
 
 type Attrs = Record<string, string | number | boolean | null | undefined | ((e: Event) => void)>;
 type Child = Node | string | null | undefined | false;
@@ -57,7 +58,29 @@ export function slider(label: string, min: number, max: number, step: number, va
     onInput(v);
   });
   input.addEventListener('change', () => onCommit?.(Number(input.value)));
-  return h('label', { class: 'mini' }, label, input, out);
+  return h('label', { class: 'mini' }, label, numberStepper(input, step), out);
+}
+
+/** Visible, keyboard-reachable increment buttons use the input's existing live/commit path. */
+export function numberStepper(input: HTMLInputElement, step = Number(input.step) || 1): HTMLElement {
+  const label = input.getAttribute('aria-label') ?? 'Value';
+  const min = () => input.min === '' ? -Infinity : Number(input.min);
+  const max = () => input.max === '' ? Infinity : Number(input.max);
+  const buttons = [-1, 1].map((direction) => h('button', {
+    class: 'btn step-button', type: 'button', 'aria-label': `${direction < 0 ? 'Decrease' : 'Increase'} ${label}`,
+    title: `${direction < 0 ? 'Decrease' : 'Increase'} ${label} by ${step}`,
+    onclick: () => {
+      const next = incrementNumber(input.valueAsNumber, direction, step, min(), max());
+      if (next === input.valueAsNumber) return;
+      input.value = String(next);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      sync();
+    },
+  }, direction < 0 ? '−' : '+'));
+  const sync = () => { buttons[0]!.disabled = input.disabled || input.valueAsNumber <= min(); buttons[1]!.disabled = input.disabled || input.valueAsNumber >= max(); };
+  input.addEventListener('input', sync); input.addEventListener('change', sync); sync();
+  return h('span', { class: `number-stepper${input.type === 'range' ? ' range-stepper' : ''}`, role: 'group', 'aria-label': label + ' adjustment' }, buttons[0], input, buttons[1]);
 }
 
 export function seg<T extends string>(options: { id: T; label: string; icon?: IconName; hint?: string }[], value: T, onPick: (v: T) => void, label = ''): HTMLElement {

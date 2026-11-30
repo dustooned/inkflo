@@ -49,7 +49,7 @@ export async function openDesk(browser, base, stage, { width = 1400, touch = fal
   /** The current page, as the app holds it (edits are in memory as soon as they are made). */
   const pageData = () => page.evaluate((id) => { const b = window.__inkflo.book; return JSON.parse(JSON.stringify(b.pages.find((p) => p.id === id))); }, ids[1]);
   const edits = async () => (await pageData()).groups.flatMap((g) => g.layers).flatMap((l) => l.pixelTransforms ?? []);
-  const zoomLabel = () => page.evaluate(() => [...document.querySelectorAll('button')].map((x) => x.textContent.trim()).find((t) => /%\s*·/.test(t)));
+  const zoomLabel = () => page.evaluate(() => document.querySelector('button[aria-label="Canvas view"]')?.textContent.trim());
   return { page, context, ids, errors, OX, mv, drag, click, press, pageData, edits, zoomLabel };
 }
 
