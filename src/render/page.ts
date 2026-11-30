@@ -341,6 +341,34 @@ function makeCanvasLike(w: number, h: number): HTMLCanvasElement {
   return c;
 }
 
+/**
+ * One printing layer as the page shows it, with its looks (outline, Show as tone, screen tone)
+ * and at `alpha`: the exports use this so a layer looks the same in every file (rule 5).
+ */
+export function paintLayerLook(g: CanvasRenderingContext2D, l: Layer, art: PageArt, W: number, H: number, scale: number, alpha: number): void {
+  g.globalAlpha = alpha;
+  if (l.screenTone) drawScreenTone(g, l.screenTone, W, H, scale, undefined, l.id);
+  const c = art.parked ? null : art.planes[l.id];
+  if (c && c.width) {
+    const rev = String(art.revs[l.id] ?? 0);
+    const done = l.outline && l.outline.width > 0 ? outlinedLayer(c, W, H, scale, l.image, l.outline, rev) : null;
+    if (done) g.drawImage(done, 0, 0, W, H);
+    else if (!(l.asTone && drawLayerAsTone(g, l, c, rev, W, H, scale, l.image, undefined, drawLayerBitmap))) drawLayerBitmap(g, c, W, H, scale, l.image);
+  }
+  g.globalAlpha = 1;
+}
+
+/** The looks a layer's pixels carry that a plain bitmap would not: named for other apps' notes. */
+export function layerLooks(l: Layer): string[] {
+  const out: string[] = [];
+  if (l.outline && l.outline.width > 0) out.push('Outline');
+  if (l.asTone) out.push('Show as tone');
+  if (l.screenTone) out.push('Screen tone');
+  if (l.pixelTransforms?.some((e) => 'kind' in e && e.kind === 'adjustment')) out.push('Adjustments');
+  if (l.image?.cutout) out.push(l.image.torn ? 'Torn cut-out' : 'Cut-out');
+  return out;
+}
+
 /** Draw a group's layers bottom to top (`which` picks masked or over-frame layers). */
 function drawLayers(g: CanvasRenderingContext2D, group: LayerGroup, art: PageArt | null, opts: RenderOptions, W: number, H: number, which: 'all' | 'framed' | 'over', area?: ToneArea): void {
   for (let i = group.layers.length - 1; i >= 0; i--) {

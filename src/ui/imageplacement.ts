@@ -5,7 +5,8 @@ import { invert, type Mat } from '../engine/core/selxform';
 import { groupAt, groupLabel, insertIndex, panelForGroup } from '../geom/groups';
 import { fitImage, hitsImage, imageDpi, imagePoint, type PlacementBox } from '../geom/placement';
 import { decodePngInto, makeCanvas } from '../io/canvasops';
-import { IMAGE_ACCEPT, ImportCancelled, readAssetImage } from '../io/bookassets';
+import { ART_ACCEPT, ImportCancelled, readAssetImage } from '../io/bookassets';
+import { isDopeFile, readDopeFrames } from '../io/from2dopecanvas';
 import { touchLayer } from '../draw/residency';
 import { cleanCutout, toImageUnits } from '../geom/collage';
 import { createMarquee } from './marquee';
@@ -90,7 +91,7 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
     const panels = ctx.panels();
     const groups = page.groups.filter((g) => (g.kind === 'background' || g.kind === 'panel') && g.visible && !g.locked);
     if (!groups.length) { toast('Unlock or show a page or panel group to import an image.'); return; }
-    const file = h('input', { type: 'file', accept: IMAGE_ACCEPT, required: !asset, 'aria-label': 'Image file' });
+    const file = h('input', { type: 'file', accept: ART_ACCEPT, required: !asset, 'aria-label': 'Image file' });
     const role = h('select', { 'aria-label': 'Use image as' }, h('option', { value: 'art' }, 'Artwork'), h('option', { value: 'reference' }, 'Reference'));
     const dest = h('select', { 'aria-label': 'Place image in' },
       groups.filter((g) => g.kind === 'background').concat(groups.filter((g) => g.kind === 'panel')).map((g) =>
@@ -99,7 +100,7 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
     const submit = h('button', { class: 'btn primary', type: 'submit' }, 'Place image');
     const form = h('form', {}, h('header', {}, h('h2', {}, 'Place an image')),
       h('div', { class: 'content' },
-        asset ? h('p', {}, asset.name) : h('label', { class: 'field' }, 'PNG, JPEG or WebP', file),
+        asset ? h('p', {}, asset.name) : h('label', { class: 'field' }, 'PNG, JPEG, WebP or 2Dope (.2dope)', file),
         h('label', { class: 'field' }, 'Use as', role),
         h('label', { class: 'field' }, 'Place in', dest),
         h('p', { class: 'note' }, 'Artwork sits under lettering. Reference images stay on screen during drawing.'),
@@ -118,11 +119,18 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
       try {
         let canvas: HTMLCanvasElement;
         let reduced = false;
+        let dopeNotes: string[] = [];
         if (asset) {
           const bytes = await studio.store.getAsset(asset.key);
           if (!bytes) throw new Error('This asset’s image is missing.');
           canvas = makeCanvas(asset.width, asset.height);
           await decodePngInto(canvas, bytes);
+        } else if (isDopeFile(f!)) {
+          // a 2Dope shot or artwork: its first frame, drawn as 2Dope shows it (notes say what is left out)
+          const r = await readDopeFrames(new Uint8Array(await f!.arrayBuffer()), f!.name.replace(/\.2dope$/i, ''));
+          canvas = r.frames[0]!.canvas;
+          for (const x of r.frames.slice(1)) x.canvas.width = x.canvas.height = 0;
+          dopeNotes = [...(r.frames.length > 1 ? [`This file has ${r.frames.length} frames; the first was placed. Add the file to Image bins to get every frame.`] : []), ...r.plan.notes];
         } else ({ canvas, reduced } = await readAssetImage(f!, askToReduce));
         if (!d.open) return;
         if (!ctx.stage.isConnected || studio.book !== ctx.book || !ctx.book.pages.includes(page)) { d.close(); return; }
@@ -143,7 +151,8 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
         select(layer.id);
         const dpi = imageDpi(layer.image!);
         toast((reduced ? 'Image placed as a working copy of ' + canvas.width + ' × ' + canvas.height + ' px (your original is unchanged).' : 'Image placed: ' + canvas.width + ' × ' + canvas.height + ' px.')
-          + ' ' + dpi + ' dpi at this size' + (dpi < ctx.book.dpi ? ', below the book’s ' + ctx.book.dpi + ' dpi.' : '.'), 5000);
+          + ' ' + dpi + ' dpi at this size' + (dpi < ctx.book.dpi ? ', below the book’s ' + ctx.book.dpi + ' dpi.' : '.')
+          + (dopeNotes.length ? ' From 2Dope: ' + dopeNotes.join(' ') : ''), dopeNotes.length ? 9000 : 5000);
       } catch (e) {
         status.textContent = e instanceof ImportCancelled ? e.message : e instanceof Error ? 'Could not place this image. ' + e.message : 'Could not place this image.';
       } finally {

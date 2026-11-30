@@ -1,11 +1,12 @@
 import type { Studio } from '../app/studio';
 import type { BookAsset, Pt } from '../doc/model';
 import { withBin } from '../geom/bins';
-import { IMAGE_ACCEPT, prepareAsset } from '../io/bookassets';
+import { ART_ACCEPT, prepareArt } from '../io/bookassets';
+import { isDopeFile } from '../io/from2dopecanvas';
 import { loadMarks } from '../render/marks';
 import { binPanel } from './binpanel';
 import { openBookAssets } from './bookassets';
-import { h } from './dom';
+import { h, toast } from './dom';
 import { askToReduce } from './reducechoice';
 
 /** Image bins (Draw): the book's images, placed by a tap or dragged onto the page. */
@@ -20,24 +21,30 @@ export function assetBins(host: BinsHost) {
   const { studio } = host;
   const book = () => studio.book!;
   const urls = new Map<string, string>();
-  const fileInput = h('input', { type: 'file', accept: IMAGE_ACCEPT, multiple: true, hidden: true, 'aria-label': 'Add images to this bin' });
+  const fileInput = h('input', { type: 'file', accept: ART_ACCEPT, multiple: true, hidden: true, 'aria-label': 'Add images to this bin' });
 
   async function addFiles(files: File[], bin: string, at?: Pt): Promise<string> {
-    const images = files.filter((f) => /\.(png|jpe?g|webp)$/i.test(f.name));
-    if (!images.length) return 'Drop PNG, JPEG or WebP images.';
+    const images = files.filter((f) => /\.(png|jpe?g|webp)$/i.test(f.name) || isDopeFile(f));
+    if (!images.length) return 'Drop PNG, JPEG or WebP images, or a 2Dope file.';
     const assets: BookAsset[] = [], bytes = new Map<string, Uint8Array>();
-    let skipped = 0;
+    const notes: string[] = [];
+    let skipped = 0, why = '';
     for (const f of images) {
-      try { const r = await prepareAsset(f, askToReduce); assets.push(withBin(r.asset, bin)); bytes.set(r.asset.key, r.bytes); }
-      catch { skipped++; }
+      try {
+        const r = await prepareArt(f, askToReduce);
+        for (const it of r.items) { assets.push(withBin(it.asset, bin)); bytes.set(it.asset.key, it.bytes); }
+        for (const n of r.notes) if (!notes.includes(n)) notes.push(n);
+      } catch (e) { skipped++; if (isDopeFile(f) && e instanceof Error) why = ' ' + e.message; }
     }
+    // never silent: what of a 2Dope shot did not come across stays on screen
+    if (notes.length) toast('From 2Dope: ' + notes.join(' '), 9000);
     const added = await studio.addAssets(assets, bytes);
     // dropped on the page: place what was dropped, a little apart
     if (at) for (const [i, a] of assets.entries()) {
       const stored = book().assets?.find((x) => x.key === a.key);
       if (stored) await host.place(stored, { x: at.x + i * 0.3, y: at.y + i * 0.3 });
     }
-    return `Added ${added} to ${bin}.${skipped ? ` ${skipped} couldn’t be read.` : ''}${added < assets.length ? ' Some were already in this book.' : ''}`;
+    return `Added ${added} to ${bin}.${skipped ? ` ${skipped} couldn’t be read.${why}` : ''}${added < assets.length ? ' Some were already in this book.' : ''}`;
   }
 
   const panel = binPanel<BookAsset>({
@@ -64,7 +71,7 @@ export function assetBins(host: BinsHost) {
     },
     place: (asset, at) => host.place(asset, at),
     tip: 'Tap to place · drag onto the page or a bin',
-    empty: 'Drop images here, or tap + Add. Then drag them onto the page.',
+    empty: 'Drop images or a 2Dope file here, or tap + Add. Then drag them onto the page.',
     menu: (asset) => [
       { label: 'Place in the middle', run: () => void host.place(asset, null) },
       { label: 'Place as reference', run: () => void host.place(asset, null, true) },

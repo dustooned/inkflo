@@ -304,3 +304,70 @@ export function motionProject(name: string, pages: MotionPage[], size: { width: 
     drawings,
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// One page or one panel as a 2Dope artwork (the shared unit between the two apps)
+
+/** One layer of a page or panel artwork, top of the stack first. */
+export interface ArtworkLayer {
+  name: string;
+  art: LayerArt;
+  /** 0–1 (an inkflo layer's own opacity, kept live in 2Dope). */
+  opacity?: number;
+  /** Shown on the drawing in 2Dope: inkflo looks baked into its pixels, the beat, etc. */
+  note?: string;
+  action?: string;
+  dialogue?: string;
+  /** A live 2Dope caption, in page pixels; `offset` moves it into the artwork. */
+  caption?: Record<string, unknown>;
+  rotation?: { degrees: number; pivot: Vec2 };
+  locked?: boolean;
+}
+
+/**
+ * A 2Dope artwork (`asset: true` main comp, no camera): it opens in 2Dope as a project (Import)
+ * and goes straight into a shot from + Media, My Assets or a drop. `size` is the artwork's canvas;
+ * `offset` is where the artwork's top-left sits in the page's pixels (captions are page-placed).
+ * `seconds` is how long the still holds, so a placement loops a sensible length.
+ */
+export function artworkProject(name: string, layers: ArtworkLayer[], size: { width: number; height: number }, offset: Vec2 = [0, 0], opt: Pick<MotionOptions, 'fps'> & { seconds?: number } = { fps: 24 }, now = new Date()): TwoDopeProject {
+  const { width: W, height: H } = size;
+  const len = Math.max(1, Math.round((opt.seconds ?? 2) * opt.fps));
+  const drawings: TwoDopeProject['drawings'] = {};
+  let dn = 0;
+  const out: TwoDopeLayer[] = layers.map((a, i) => {
+    dn += 1;
+    const id = `d${dn}`;
+    drawings[id] = { num: dn, line: a.art.line, fill: a.art.fill, vectors: [] };
+    const exposure: NonNullable<TwoDopeLayer['exposures']>[number] = { drawing: id, length: len };
+    if (a.note) exposure.note = a.note;
+    if (a.action) exposure.action = a.action;
+    if (a.dialogue) exposure.dialogue = a.dialogue;
+    const xform = transform(W, H);
+    if (a.caption) {
+      // a caption keeps page coordinates; the layer moves it into the artwork
+      const pivot: Vec2 = a.rotation?.pivot ?? [0, 0];
+      xform.anchor = still(pivot);
+      xform.position = still<Vec2>([pivot[0] - offset[0], pivot[1] - offset[1]]);
+      if (a.rotation) xform.rotation = still(a.rotation.degrees);
+    }
+    if (a.opacity !== undefined && a.opacity < 1) xform.opacity = still(Math.round(a.opacity * 1000) / 10);
+    return layer(`L${i + 1}`, a.name.slice(0, 120) || `Layer ${i + 1}`, 'drawings', W, H, { transform: xform, exposures: [exposure], ...(a.locked ? { locked: true } : {}), ...(a.caption ? { caption: a.caption } : {}) });
+  });
+  const iso = now.toISOString();
+  const comp: TwoDopeComp & { asset: true } = { name, width: W, height: H, fps: opt.fps, duration: len, background: null, folder: null, layers: out, asset: true };
+  return {
+    format: '2dope',
+    schema: layers.some((l) => l.caption) ? CAPTION_SCHEMA : TWO_DOPE_SCHEMA,
+    savedBy: 'inkflo 0.0.1',
+    name,
+    created: iso,
+    modified: iso,
+    canvas: { width: W, height: H },
+    fps: opt.fps,
+    main: 'art',
+    comps: { art: comp },
+    folders: {},
+    drawings,
+  };
+}
