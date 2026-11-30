@@ -49,6 +49,21 @@ build step; the app will be a real project.
 5. **One renderer.** Screen, export, motion and thumbnails all come from the same render path.
 6. **Don't add a framework** unless the spec says so. Canvas 2D + DOM, like 2Dope.
 
+## Branches and agents
+
+Keep it simple. Several agents have shared this folder before, and the result was hours of sorting.
+
+1. **One task, one short branch** from `main` (`feat/…`, `fix/…`). Open a PR, merge it the same day,
+   delete the branch. Don't reuse a branch for a second task.
+2. **One agent per folder.** If two agents work at once, each uses its own `git worktree`.
+3. **Check `git status` before starting.** If it shows work you didn't make, stop and ask.
+4. **Nothing uncommitted at the end of a session.** Unfinished work goes on its own `wip/…` branch,
+   pushed, with no PR until it's done.
+5. **Stage by path** (`git add <files>`), never `git add -A`.
+6. **CI decides on the full browser run.** Locally, run the tests for what you changed; the full
+   `npm run e2e` is flaky on the main PC under load.
+7. **`main` is always deployable.** Merging to `main` deploys inkflo.xyz.
+
 ## Stack
 
 Vite · TypeScript (strict) · Canvas 2D for art · SVG for page geometry · IndexedDB (idb-keyval

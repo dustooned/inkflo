@@ -1200,3 +1200,11 @@ dialog.gesture-dialog { width: min(760px, calc(100vw - 32px)); }
 
 /* Classroom mode: no code or developer tools (the layout opens as Simple) */
 .screen.classroom :is(.code-tool, .layout-code, .script-code-input) { display: none; }
+
+/* Import pages */
+.page-import { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 16px; align-items: start; }
+.page-import-file { border: 1px solid var(--line); border-radius: var(--r-3); padding: 8px 10px; }
+.page-import-file ul { margin: 6px 0 0; padding-left: 18px; }
+.page-import-preview { position: sticky; top: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--board); text-align: center; }
+.page-import-preview canvas { display: block; width: 100%; height: auto; margin: 0 auto; box-shadow: var(--shadow); }
+@media (max-width: 620px) { .page-import { grid-template-columns: minmax(0, 1fr); } .page-import-preview { position: static; } }

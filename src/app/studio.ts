@@ -3,8 +3,9 @@ import type { SupportLink } from '../doc/model';
 import { loadMarks, markKeys } from '../render/marks';
 import { scalePanelTransforms } from '../geom/pagetemplates';
 import { newBook, newId, newPage, pagePixels, sheetOf, type Book, type BookAsset, type Page, type PrintSpec, type Stage } from '../doc/model';
-import { assetsOf, parseBookFile, readBookAssets, stringifyBookFile } from '../doc/schema';
-import { newPageArt, referencedKeys, Residency, residentBytes, type PageArt } from '../draw/residency';
+import { assetsOf, FORMAT, SCHEMA, parseBookFile, readBookAssets, stringifyBookFile, type BookFile } from '../doc/schema';
+import { newPageArt, storedPageArt, referencedKeys, Residency, residentBytes, type PageArt } from '../draw/residency';
+import type { ImportedPage } from '../io/pageimport';
 import { History, type Command } from '../engine/core/history';
 import { readZip, writeZip } from '../engine/io/zip';
 import { Autosaver, type SaveState } from '../io/autosave';
@@ -488,6 +489,43 @@ export class Studio {
   }
 
   // ---- files
+
+  /** Publish a completely prepared batch as one command; partial decoding never changes pages. */
+  async addImportedPages(items: ImportedPage[], bytes: Map<string, Uint8Array>, at: number, expected: Book): Promise<void> {
+    const book = this.requireBook();
+    if (book !== expected) throw new Error('The open book changed. Reopen Import pages in the destination book.');
+    if (!items.length) throw new Error('Select at least one page.');
+    if (items.some((p) => book.pages.some((old) => old.id === p.page.id))) throw new Error('An imported page id is already in this book.');
+    const check = newBook('Import validation'); check.pages = items.map((p) => p.page); check.dpi = book.dpi;
+    parseBookFile(stringifyBookFile({ format: FORMAT, schema: SCHEMA, savedBy: 'inkflo', book: check, art: Object.fromEntries(items.map((p) => [p.page.id, p.keys])) }));
+    for (const key of bytes.keys()) this.assetHistory.add(key);
+    await this.store.putAssets(bytes);
+    if (this.book !== book) throw new Error('The open book changed before the import could finish.');
+    const index = Math.max(0, Math.min(book.pages.length, at)), ids = new Set(items.map((p) => p.page.id));
+    this.run({ label: `Import ${items.length} page${items.length === 1 ? '' : 's'}`, drawings: items.map((p) => ({ id: p.page.id })),
+      do: () => {
+        for (const { page, keys } of items) if (!this.art.has(page.id)) {
+          const { width, height } = pagePixels(page, book.dpi);
+          const art = storedPageArt(page.id, page.title ?? 'Imported page', width, height, keys);
+          for (const layer of page.groups.flatMap((g) => g.layers)) if (layer.image) art.planeSizes[layer.id] = { width: layer.image.pixelWidth, height: layer.image.pixelHeight };
+          this.art.set(page.id, art);
+        }
+        book.pages.splice(index, 0, ...items.map((p) => p.page));
+      }, undo: () => { book.pages = book.pages.filter((p) => !ids.has(p.id)); } });
+  }
+
+  /** A new imported book is stored atomically, without creating an empty book on Cancel. */
+  async createImportedBook(title: string, dpi: number, items: ImportedPage[], bytes: Map<string, Uint8Array>, folder: string | null = null, cover?: Uint8Array): Promise<string> {
+    const book = newBook(title || 'Imported book'); book.dpi = dpi; book.pages = items.map((p) => p.page);
+    // the pages keep their own sizes: a custom print kind, no bleed added to finished art
+    book.print = { ...printOf(book), kind: 'custom', binding: 'none', bleed: 0, rtl: false };
+    book.lastPageId = book.pages[0]?.id; book.lastStage = 'draw';
+    const file: BookFile = { format: FORMAT, schema: SCHEMA, savedBy: 'inkflo', book, art: Object.fromEntries(items.map((p) => [p.page.id, p.keys])) };
+    const json = stringifyBookFile(file), meta = metaFromFile(file, { modified: Date.now(), folder });
+    if (cover) meta.cover = cover;
+    await this.store.saveHead(meta, { id: book.id, json, savedAt: Date.now() }, bytes, [...assetsOf(file)]);
+    return book.id;
+  }
 
   async addAssets(items: BookAsset[], bytes = new Map<string, Uint8Array>()): Promise<number> {
     const book = this.requireBook();

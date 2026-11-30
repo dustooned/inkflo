@@ -13,6 +13,7 @@ import { confirmDeleteBook, openBookDetails } from './bookdetails';
 import { openOfflineDialog } from './offlinedialog';
 import { DEFAULT_PRINT, kindById, specFor } from '../geom/printkinds';
 import { sizePicker } from './sizepicker';
+import { openPageImport } from './pageimport';
 import { DEFAULT_LAYOUT, stripCuts } from '../geom/carve';
 
 /** Home: the library of books on this device. */
@@ -328,6 +329,7 @@ export async function renderHome(root: HTMLElement, studio: Studio, go: (hash: s
         h('button', { class: 'btn', type: 'button', onclick: openOfflineDialog }, 'Offline'),
         h('button', { class: 'btn', type: 'button', onclick: () => openManual() }, 'Manual'),
         h('button', { class: 'btn', type: 'button', onclick: importBook }, 'Import .inkflo'),
+        h('button', { class: 'btn', type: 'button', title: 'Make a book from a PDF, PSD or images', onclick: () => openPageImport(studio, { folder: bin?.id ?? null, done: ({ bookId }) => go(`#book/${bookId}`) }) }, 'From PDF/PSD'),
         h('button', { class: 'btn primary', type: 'button', onclick: newBook }, 'New book')),
       h('main', { class: 'body' },
         h('div', { class: 'rowlabel' }, 'Start something'),

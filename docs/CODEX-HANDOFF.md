@@ -9,21 +9,21 @@ files named in §1 before writing anything.
 
 ## 0. Working tree — read before starting
 
-This handoff was written while the tree was changing. When it was finished, `git status` showed
-13 modified files and 8 untracked ones that are **not part of this handoff** — a Comic review
-feature (`src/geom/review.ts`, `src/ui/review.ts`, `e2e/review.e2e.mjs`), a perspective setup
-(`src/geom/perspective.ts`, `src/ui/perspective.ts`), staging notes (`src/ui/staging.ts`) and
-`docs/research/book-feature-deep-dive-2026-11-29.md`, plus edits to `doc/model.ts`, `doc/schema.ts`,
-`geom/preflight.ts`, `ui/desk.ts` and `ui/desks/draw.ts`.
+This handoff was written across several concurrent work streams; the repo moves. At the last check
+(2026-11-29 21:18 PT) the branch was `wip/page-import`, my documents were committed (`46e291a`,
+`21d4437`), and the tree held an **uncommitted page-import feature** — `src/ui/pageimport.ts`,
+`e2e/pageimport.e2e.mjs`, `src/io/importplan.test.ts`, edits to `app/studio.ts`, `ui/home.ts`,
+`ui/bookview.ts`, `styles/app.css`, `vite.config.ts`, and a bundled pdf.js licence. None of that is
+part of this handoff.
 
 Do **not** start on a dirty tree:
 
-1. Check `git status`. If it is clean, continue.
-2. If it is dirty, stop and ask for the concurrent work to be committed or stashed, or work on a
-   branch/worktree. Tasks 1B and 2C touch `model.ts`, `schema.ts`, `desk.ts` and `draw.ts` — the
-   same files that were being edited.
-3. Re-read the files listed in §1 after that settles; line numbers and shapes may have moved. The
-   contracts in this handoff still hold, the code around them may not.
+1. Run `git status`. If it is not clean, stop and ask for the work to be committed or stashed, or work
+   on a branch/worktree.
+2. Note the branch. This was written on `wip/page-import`; if these tasks belong on `main`, create the
+   branch first.
+3. Re-read the files in §1 once that settles. Shapes may have moved; the contracts in this handoff
+   still hold.
 
 ## Kickoff
 
@@ -89,8 +89,8 @@ What was added to the repo in this pass:
 | `docs/CLAUDE-PROMPTS/print-frame-batch.md`, `draw-ui-polish.md` | new build prompts |
 | `.rea-work/csp-page-model/*.py` | local evidence scripts, git-ignored |
 
-Nothing was staged when this was written: `git add` failed on the repo's index lock (permission
-denied). The tree has since changed — see §0 before committing anything.
+These documents are committed (`21d4437`, `46e291a`). No task code has been started; `git status`
+is the check that matters before Task 1 — see §0.
 
 ## 3. Build queue
 
@@ -196,7 +196,9 @@ Codex should do the manual checks listed in each prompt at 1400 px and 1024 px, 
   icons, brushes, tones, fonts, layouts or strings.
 - The page document is the truth; panels, gutters and print geometry stay derived.
 - One undo stack per book; every document mutation goes through a `Studio` command.
-- No new dependencies, no framework, no reformatting untouched files, no edits under
+- No new dependencies for these tasks. (The repo has since added `pdfjs-dist` for page import; that
+  predates this handoff and is not a reason to add more.)
+- No framework, no reformatting untouched files, no edits under
   `docs/research/` (one dated line in `docs/BUILD-STATUS.md` is fine).
 - If the code contradicts this handoff, follow the code and say so in the summary.
 
