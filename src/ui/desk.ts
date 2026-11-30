@@ -14,7 +14,7 @@ import { openExport } from './exportdialog';
 import { glyphEl, icon, iconFor } from './icons';
 import { openManual } from './manual';
 import { MARK_EVENT } from '../render/marks';
-import { copyToClipboard, pasteFromSystem, readClipboard, type ClipPayload } from '../app/clipboard';
+import { copyToClipboard, pasteFromSystem, readClipboard, takePasteNotes, type ClipPayload } from '../app/clipboard';
 import { gesturePrefs } from '../app/gestureprefs';
 import { keyCap, keyText, titleWithKey } from './keycap';
 import { h, slider, toast } from './dom';
@@ -629,7 +629,12 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   }
   function pasteNow(clip: ClipPayload | null, at: Pt): void {
     if (!clip) { ctx.hint('The clipboard is empty.', { timeout: 2500 }); return; }
-    if (mode.paste?.(clip, at)) { ctx.request(); return; }
+    if (mode.paste?.(clip, at)) {
+      ctx.request();
+      const notes = takePasteNotes();
+      if (notes.length) ctx.hint('From 2Dope: ' + notes.join(' '), { tone: 'warn', timeout: 9000 });
+      return;
+    }
     const where = clip.kind === 'balloons' || clip.kind === 'text' ? 'Caption' : 'Draw';
     ctx.hint('Paste ' + CLIP_NAMES[clip.kind] + ' in the ' + where + ' desk.', { tone: 'warn', timeout: 3500 });
   }

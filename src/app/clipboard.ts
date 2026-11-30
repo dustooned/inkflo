@@ -65,6 +65,10 @@ async function imageCanvas(source: Blob | string): Promise<HTMLCanvasElement> {
 }
 
 /** Turn clipboard contents into a payload: inkflo data first, then an image, then text. */
+/** What the last pasted 2Dope file left out (read once by the desk to tell the student). */
+let lastPasteNotes: string[] = [];
+export function takePasteNotes(): string[] { const n = lastPasteNotes; lastPasteNotes = []; return n; }
+
 export async function readClipboard(text: string | null, files: readonly File[]): Promise<ClipPayload | null> {
   if (text?.startsWith(MARK)) {
     try {
@@ -80,6 +84,16 @@ export async function readClipboard(text: string | null, files: readonly File[])
     } catch {
       return memory;
     }
+  }
+  const dope = files.find((f) => /\.2dope$/i.test(f.name));
+  if (dope) {
+    // a 2Dope shot or artwork: its first frame as pixels, at the shot's own pixel size (150 dpi)
+    const { readDopeFrames } = await import('../io/from2dopecanvas');
+    const r = await readDopeFrames(new Uint8Array(await dope.arrayBuffer()), dope.name.replace(/\.2dope$/i, ''));
+    for (const x of r.frames.slice(1)) x.canvas.width = x.canvas.height = 0;
+    const canvas = r.frames[0]!.canvas;
+    if (r.plan.notes.length) lastPasteNotes = r.plan.notes;
+    return { kind: 'pixels', name: r.plan.name, canvas, widthIn: canvas.width / 150, heightIn: canvas.height / 150, centre: { x: 0, y: 0 } };
   }
   const image = files.find((f) => f.type.startsWith('image/'));
   if (image) {

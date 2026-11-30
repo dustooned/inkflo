@@ -3,8 +3,11 @@ import { readBookAssets } from '../doc/schema';
 import { readZip, writeZip } from '../engine/io/zip';
 import { assetKey } from './capture';
 import { encodePng, makeCanvas } from './canvasops';
+import { isDopeFile, prepareDopeAssets } from './from2dopecanvas';
 
 export const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.webp';
+/** Images, plus 2Dope files (each frame comes in as an image). */
+export const ART_ACCEPT = IMAGE_ACCEPT + ',.2dope';
 
 /** Largest image a book can store: 8192 px on a side and 16 megapixels (browser canvas limits). */
 export function assetFit(width: number, height: number): { width: number; height: number; ratio: number } {
@@ -76,4 +79,19 @@ export async function importAssets(file: File): Promise<{ assets: BookAsset[]; b
     bytes.set(key, image);
   }
   return { assets, bytes };
+}
+
+/**
+ * Images or a 2Dope file as book images. A `.2dope` gives one image per frame, and `notes` says
+ * what of the 2Dope shot could not come across (effects, captions…), so the caller can tell the
+ * student.
+ */
+export async function prepareArt(file: File, reduce?: ReduceChoice): Promise<{ items: { asset: BookAsset; bytes: Uint8Array }[]; notes: string[] }> {
+  if (isDopeFile(file)) {
+    const r = await prepareDopeAssets(file);
+    if (!r.items.length) throw new Error(`“${file.name}” has no drawings to bring in.`);
+    return { items: r.items, notes: r.notes };
+  }
+  const r = await prepareAsset(file, reduce);
+  return { items: [{ asset: r.asset, bytes: r.bytes }], notes: [] };
 }

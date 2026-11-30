@@ -1,5 +1,5 @@
 import type { Studio } from '../app/studio';
-import { PT, sheetOf, tonesOf, type Book, type Layer, type LayerGroup, type LayerType, type Page } from '../doc/model';
+import { PT, sheetOf, type Book, type Layer, type LayerGroup, type LayerType, type Page } from '../doc/model';
 import { bookFileStem, pageFileStem } from './publication';
 import { centreIn } from '../geom/lettering';
 import type { PageArt } from '../draw/residency';
@@ -9,11 +9,10 @@ import { groupPanels } from '../geom/groups';
 import { captionWithLocalTails, paintBalloonGroup, sizePt, toPx } from '../render/caption';
 import { captionGroups, groupWords } from '../geom/captiongroup';
 import { lettersReady } from '../render/fonts';
-import { drawScreenTone } from '../render/tone';
-import { applyPanelTransform, COLORS, drawGutters, drawLayerBitmap, gutterBandPath, inGutterBands, paintPlacedFrame, placedPanelPath, renderPage, roundCorners } from '../render/page';
+import { applyPanelTransform, COLORS, drawGutters, gutterBandPath, layerLooks, paintLayerLook, inGutterBands, paintPlacedFrame, placedPanelPath, renderPage, roundCorners } from '../render/page';
 import { assetKey } from './capture';
 import { encodePng, makeCanvas } from './canvasops';
-import { DEFAULT_MOTION, motionProject, twoDopeCaption, type LayerArt, type MotionOptions, type MotionPage } from './to2dope';
+import { artworkProject, DEFAULT_MOTION, motionProject, twoDopeCaption, type ArtworkLayer, type LayerArt, type MotionOptions, type MotionPage } from './to2dope';
 
 export type Progress = (message: string) => void;
 
@@ -48,11 +47,8 @@ function paintLayers(g: CanvasRenderingContext2D, group: LayerGroup, art: PageAr
   for (let i = group.layers.length - 1; i >= 0; i--) {
     const l = group.layers[i]!;
     if (!l.visible || !l.prints || !pick(l)) continue;
-    g.globalAlpha = l.opacity * group.opacity;
-    for (const t of tonesOf(l)) drawScreenTone(g, t, W, H, scale);
-    const c = art.planes[l.id];
-    if (!c || !c.width) continue;
-    drawLayerBitmap(g, c, W, H, scale, l.image);
+    // the same painter the page uses: tone, outline and Show as tone
+    paintLayerLook(g, l, group, art, W, H, scale, l.opacity * group.opacity);
   }
   g.globalAlpha = 1;
 }
@@ -94,7 +90,22 @@ function balloonName(page: Page, i: number): string {
  */
 export async function exportMotionComic(studio: Studio, opt: MotionOptions = DEFAULT_MOTION, progress: Progress = () => {}): Promise<Blob> {
   const book = studio.book!;
-  const first = book.pages[0]!;
+  const { pages, assets, W, H } = await motionPages(studio, opt, progress, () => true);
+  progress('Writing the 2Dope project…');
+  const project = motionProject(book.title, pages, { width: W, height: H }, opt);
+  return dopeZip(project, assets);
+}
+
+function dopeZip(project: object, assets: Map<string, Uint8Array>): Blob {
+  const files: ZipFile[] = [{ name: 'project.json', data: new TextEncoder().encode(JSON.stringify(project, null, 1)) }];
+  for (const [name, data] of assets) files.push({ name, data });
+  return new Blob([writeZip(files) as BlobPart], { type: 'application/zip' });
+}
+
+/** The motion comic's pages (those `pick` keeps), rendered, with their PNG assets. */
+async function motionPages(studio: Studio, opt: MotionOptions, progress: Progress, pick: (index: number) => boolean): Promise<{ pages: MotionPage[]; assets: Map<string, Uint8Array>; W: number; H: number }> {
+  const book = studio.book!;
+  const first = book.pages.find((_, i) => pick(i)) ?? book.pages[0]!;
   const W = Math.round(first.widthIn * opt.dpi) & ~1;
   const H = Math.round(first.heightIn * opt.dpi) & ~1;
   const line = makeCanvas(W, H);
@@ -113,6 +124,7 @@ export async function exportMotionComic(studio: Studio, opt: MotionOptions = DEF
   const pages: MotionPage[] = await withPages(studio, async (artOf) => {
     const out: MotionPage[] = [];
     for (const [pi, page] of book.pages.entries()) {
+      if (!pick(pi)) continue;
       progress(`Page ${pi + 1} of ${book.pages.length}…`);
       await yieldToUi();
       const art = artOf(page);
@@ -208,11 +220,128 @@ export async function exportMotionComic(studio: Studio, opt: MotionOptions = DEF
     return out;
   });
 
-  progress('Writing the 2Dope project…');
-  const project = motionProject(book.title, pages, { width: W, height: H }, opt);
-  const files: ZipFile[] = [{ name: 'project.json', data: new TextEncoder().encode(JSON.stringify(project, null, 1)) }];
-  for (const [name, data] of assets) files.push({ name, data });
-  return new Blob([writeZip(files) as BlobPart], { type: 'application/zip' });
+  return { pages, assets, W, H };
+}
+
+/** The note a 2Dope drawing carries for inkflo looks that are baked into its pixels. */
+function looksNote(layers: Layer[]): string | undefined {
+  const looks = [...new Set(layers.flatMap(layerLooks))];
+  return looks.length ? `From inkflo, baked into the picture: ${looks.join(', ')}` : undefined;
+}
+
+/**
+ * One page as a 2Dope artwork: a layer per panel and balloon over the paper, no camera. It opens
+ * in 2Dope as a project and goes straight into a shot from + Media, My Assets or a drop.
+ */
+export async function exportPageArtwork(studio: Studio, pageIndex: number, opt: MotionOptions = DEFAULT_MOTION, progress: Progress = () => {}): Promise<Blob> {
+  const book = studio.book!;
+  const page = book.pages[pageIndex];
+  if (!page) throw new Error('That page is not in this book.');
+  const { pages, assets, W, H } = await motionPages(studio, opt, progress, (i) => i === pageIndex);
+  const mp = pages[0]!;
+  const panels = derivePanels(page);
+  const owners = groupPanels(page, panels);
+  const bg = page.groups.filter((g) => g.kind === 'background').flatMap((g) => g.layers);
+  const panelLayers = (index: number) => [...bg, ...page.groups.filter((g) => g.kind === 'panel' && owners.get(g.id)?.index === index).flatMap((g) => g.layers)].filter((l) => l.prints && l.visible);
+  const layers: ArtworkLayer[] = [
+    ...mp.balloons.map((b): ArtworkLayer => ({ name: b.name, art: b.art, dialogue: b.text, ...(b.caption ? { caption: b.caption } : {}), ...(b.rotation ? { rotation: b.rotation } : {}) })),
+    ...(mp.extras ?? []).map((x): ArtworkLayer => ({ name: x.name, art: x.art })),
+    ...mp.panels.map((p): ArtworkLayer => ({ name: `Panel ${p.index + 1}`, art: p.art, note: looksNote(panelLayers(p.index)), ...(p.beat?.desc ? { action: p.beat.desc } : {}), ...(p.beat?.lines.length ? { dialogue: p.beat.lines.join('\n') } : {}) })),
+    { name: 'Paper', art: mp.paper, locked: true },
+  ];
+  progress('Writing the 2Dope artwork…');
+  return dopeZip(artworkProject(`${book.title} · Page ${pageIndex + 1}`, layers, { width: W, height: H }, [0, 0], { fps: opt.fps, seconds: opt.panelHold }), assets);
+}
+
+/**
+ * One panel as a 2Dope artwork the size of the panel: each of its printing inkflo layers (and the
+ * page art under it) as its own 2Dope layer, Colour and Tone on the Fill plane, the rest on Line;
+ * its balloons as live captions (or images); the border and the panel paper at the bottom.
+ * Layer opacity stays live; looks such as Outline and Show as tone are baked in and named on
+ * the drawing's note.
+ */
+export async function exportPanelArtwork(studio: Studio, pageIndex: number, panelIndex: number, opt: MotionOptions = DEFAULT_MOTION, progress: Progress = () => {}): Promise<Blob> {
+  const book = studio.book!;
+  const page = book.pages[pageIndex];
+  if (!page) throw new Error('That page is not in this book.');
+  const panels = derivePanels(page);
+  const p = panels.find((x) => x.index === panelIndex);
+  if (!p) throw new Error('That panel is not on this page.');
+  const s = opt.dpi;
+  const W = Math.round(page.widthIn * s), H = Math.round(page.heightIn * s);
+  const x0 = Math.max(0, Math.floor(p.bbox.x0 * s)), y0 = Math.max(0, Math.floor(p.bbox.y0 * s));
+  const cw = Math.max(2, Math.min(W, Math.ceil(p.bbox.x1 * s)) - x0) & ~1, ch = Math.max(2, Math.min(H, Math.ceil(p.bbox.y1 * s)) - y0) & ~1;
+  const full = makeCanvas(W, H), crop = makeCanvas(cw, ch);
+  const assets = new Map<string, Uint8Array>();
+  const store = async (): Promise<string | null> => {
+    const g = clear(crop);
+    g.drawImage(full, x0, y0, cw, ch, 0, 0, cw, ch);
+    if (isBlankCanvas(crop)) return null;
+    const bytes = await encodePng(crop);
+    const key = assetKey(bytes);
+    assets.set(key, bytes);
+    return key;
+  };
+  const sheet = sheetOf(book);
+  await lettersReady(page.balloons.map((l) => l.cap));
+  const art = studio.ensureArt(page);
+  await studio.residency.pin(art);
+  try {
+    const path = placedPanelPath(page, p, s);
+    const owners = groupPanels(page, panels);
+    const mine = page.groups.filter((g) => g.kind === 'panel' && owners.get(g.id) === p);
+    const layers: ArtworkLayer[] = [];
+    // balloons whose centre is in this panel
+    for (const group of captionGroups(page.balloons)) {
+      const b = group[0]!;
+      if (panelAt(panels, centreIn(b))?.index !== p.index) continue;
+      const name = balloonName(page, page.balloons.indexOf(b)), text = groupWords(group);
+      if (opt.captions === 'live' && group.length === 1) {
+        const k = s / PT;
+        const pixels = captionWithLocalTails(toPx(b.cap, k), b.rotation);
+        const caption = twoDopeCaption(pixels as unknown as Record<string, unknown> & { size: string }, sizePt(b.cap, sheet) * k, ch);
+        layers.push({ name, art: { line: null, fill: null }, dialogue: text, caption, ...(b.rotation ? { rotation: { degrees: b.rotation, pivot: [pixels.x, pixels.y] as [number, number] } } : {}) });
+      } else {
+        paintBalloonGroup(clear(full), group, sheet, s, page.widthIn, page.heightIn);
+        layers.push({ name, art: { line: await store(), fill: null }, dialogue: text });
+      }
+    }
+    // one inkflo layer → one 2Dope layer
+    const one = async (l: Layer, grp: LayerGroup, label: string, clip: boolean, moved: boolean) => {
+      const g = clear(full);
+      g.save();
+      if (clip) g.clip(path);
+      if (moved) applyPanelTransform(g, p, s);
+      paintLayerLook(g, l, grp, art, W, H, s, grp.opacity);
+      g.restore();
+      const key = await store();
+      if (!key) return;
+      const fillPlane = FILL_TYPES.has(l.type);
+      layers.push({ name: label, art: { line: fillPlane ? null : key, fill: fillPlane ? key : null }, opacity: l.opacity, note: looksNote([l]) });
+      await yieldToUi();
+    };
+    const printing = (l: Layer, grp: LayerGroup) => grp.visible && l.visible && l.prints;
+    for (const grp of mine) for (const l of grp.layers) if (l.overFrame && printing(l, grp)) await one(l, grp, `${l.name} · over frame`, false, true);
+    for (const grp of mine) for (const l of grp.layers) if (!l.overFrame && printing(l, grp)) await one(l, grp, l.name, grp.mask, true);
+    if (!p.transform) for (const grp of page.groups.filter((x) => x.kind === 'background')) for (const l of grp.layers) if (!l.overFrame && printing(l, grp)) await one(l, grp, `Page · ${l.name}`, true, false);
+    progress('Panel border and paper…');
+    const bl = clear(full);
+    if (p.transform) paintPlacedFrame(bl, page, p, s, 'ink');
+    else { bl.save(); bl.clip(path); drawGutters(bl, page, s, { paper: false }); bl.restore(); }
+    const border = await store();
+    if (border) layers.push({ name: 'Panel border', art: { line: border, fill: null }, locked: true });
+    const pp = clear(full);
+    pp.fillStyle = COLORS.panel;
+    pp.fill(path);
+    layers.push({ name: 'Panel paper', art: { line: null, fill: await store() }, locked: true });
+    const beat = page.beats[p.index];
+    if (beat?.desc) layers[layers.length - 1]!.action = beat.desc;
+    progress('Writing the 2Dope artwork…');
+    return dopeZip(artworkProject(`${book.title} · Page ${pageIndex + 1} · Panel ${p.index + 1}`, layers, { width: cw, height: ch }, [x0, y0], { fps: opt.fps, seconds: opt.panelHold }), assets);
+  } finally {
+    studio.residency.unpin(art);
+    full.width = full.height = crop.width = crop.height = 0;
+  }
 }
 
 /** Every page rendered at the book's dpi as PNG bytes (pencil left out, as in print). */
