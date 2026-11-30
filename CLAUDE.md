@@ -16,6 +16,7 @@ src/                     the app (see docs/BUILD-STATUS.md for the module map)
 docs/
   BUILD-STATUS.md        ← what is built, verified and missing. Read this first.
   BUILD-HANDOFF.md       ← the build spec. Read this second.
+  CODEX-HANDOFF.md       ← single entry point for the CSP pass, build queue and backlog (2026-11-29)
   2DOPE-REUSE-INVENTORY.md  what came from 2Dope's engine and how
   BRUSH-AND-INK.md       brush engine + inking requirements (Procreate / CSP parity)
   REA-QUEUE.md           what to reverse-engineer and why
