@@ -1880,3 +1880,18 @@ pm run package:offline writes dist-offline/inkflo-offline.zip: the build plus a 
   was checked at 1400 and 390 px.
 - **Not verified:** real-world PDFs (fonts, scans, very large pages), PSDs from Procreate or Clip Studio,
   locked PDFs, Safari, the offline kit with a PDF, iPad memory with many pages.
+
+## Clearer Script desk and one vocabulary, 2026-11-29
+
+- Writers see **panel** everywhere (stored as `beats`; no format change). The line-assignment pop-up is **Script to
+  balloons** in Script and Caption.
+- Script cards: a page list, "What we see" and "What we read", one row per line (type, speaker, words;
+  `geom/scriptline.ts` converts to the same written line as before), Enter for the next line, speaker suggestions,
+  an empty state, "Is this a surprise reveal?", and a note saying what Send to Layout will do. The Code view is
+  **Type as text**; its JSON export is folded under "For developers". The panel-count warning shows only on a
+  carved page.
+- Speaker names may use any alphabet (José, Zoë, O’Brien); a `(radio)`-style manner is kept when edited.
+- **Verified:** unit tests (`scriptline.test.ts`), `e2e/script.e2e.mjs` (write from empty, tabbing keeps focus,
+  undo, reload with an unfinished line, page list, Send to Layout, 390 px), screenshots at 1400 px.
+- **Not verified:** physical tablet keyboard, classroom use with students, screen reader.
+- **Not done:** drag to reorder, a whole-book script on one screen, Draw toolbar labels at laptop heights.

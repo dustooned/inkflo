@@ -9,7 +9,7 @@ export function openDialogue(ctx: DeskCtx, onLocate?: (id: string) => void): voi
   const { studio, book, page } = ctx;
   // After the dialog closes (and anything the closing action calls), refresh the desk, as the "close" event used to.
   const modal = openModal<'done' | 'locate'>({
-    title: 'Script dialogue', className: 'dialogue-dialog', ariaLabel: 'Script dialogue', contentClass: 'dialogue-body', cancelId: 'done',
+    title: 'Script to balloons', className: 'dialogue-dialog', ariaLabel: 'Script to balloons', contentClass: 'dialogue-body', cancelId: 'done',
     actions: [{ id: 'done', label: 'Done' }],
     onClose: () => queueMicrotask(() => { ctx.chrome(); ctx.request(); }),
   });
@@ -45,7 +45,7 @@ export function openDialogue(ctx: DeskCtx, onLocate?: (id: string) => void): voi
     const items = beat.lines.map((raw, i) => {
       const line = beat.dialogue?.[i];
       const panel = dialoguePanel(page, panels, beat, i);
-      const key = 'Beat ' + (beatIndex + 1) + ', line ' + (i + 1);
+      const key = 'Panel ' + (beatIndex + 1) + ', line ' + (i + 1);
       const words = h('textarea', { rows: 1, placeholder: 'MAYA: Dialogue', 'aria-label': key + ' dialogue', 'data-dialogue': beat.id + '/' + i });
       words.value = raw;
       const status = h('span', { class: 'note' });
@@ -71,7 +71,7 @@ export function openDialogue(ctx: DeskCtx, onLocate?: (id: string) => void): voi
         updateCount();
       });
       const panelSelect = h('select', { 'aria-label': key + ' panel' },
-        h('option', { value: '' }, 'Follow beat order'),
+        h('option', { value: '' }, 'Same as the script'),
         panels.map((p) => h('option', { value: p.index, selected: !!line?.panel && p === panel }, 'Panel ' + (p.index + 1))));
       panelSelect.addEventListener('change', () => save('Assign dialogue panel', () =>
         assignDialoguePanel(page, panels, beat, i, panelSelect.value === '' ? null : panels[Number(panelSelect.value)] ?? null)));
@@ -100,7 +100,7 @@ export function openDialogue(ctx: DeskCtx, onLocate?: (id: string) => void): voi
           }), { 'aria-label': 'Remove ' + key })));
     });
     return h('section', { class: 'dialogue-beat' },
-      h('h3', {}, 'Beat ' + (beatIndex + 1) + (beat.desc ? ' · ' + beat.desc : '')),
+      h('h3', {}, 'Panel ' + (beatIndex + 1) + (beat.desc ? ' · ' + beat.desc : '')),
       items,
       action('Add line', () => {
         const i = beat.lines.length;
@@ -158,7 +158,7 @@ export function openDialogue(ctx: DeskCtx, onLocate?: (id: string) => void): voi
     ...(speakerRules ? [speakerRules] : []),
     ...page.beats.map(rows),
     page.beats.length ? h('p', { class: 'note' }, 'Use one line per balloon. Name speakers with “MAYA: …”, or use “CAPTION: …” and “SFX: …”. Refine the starter placement on the page.') :
-      h('p', { class: 'note' }, 'Add beats in the Script desk to start lettering this page.'));
+      h('p', { class: 'note' }, 'Write this page in the Script desk first, then place its lines here.'));
   }
 
   render();

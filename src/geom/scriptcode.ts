@@ -23,7 +23,7 @@ export interface CodeLine { tokens: Token[]; error?: string }
 export interface ParsedScript { beats: { desc: string; lines: string[] }[]; lines: CodeLine[]; errors: { line: number; message: string }[] }
 
 const PANEL = /^(\s*)(panel|p)\b\s*(\d+)?\s*(:?)\s*(.*)$/i;
-const DIALOGUE = /^(\s*)([A-Za-z][\w .'-]{0,30}?)(\s*\([^)]{1,20}\))?(\s*:\s*)(.*)$/;
+const DIALOGUE = /^(\s*)(\p{L}[\p{L}\p{M}\p{N}_ .'’-]{0,30}?)(\s*\([^)]{1,20}\))?(\s*:\s*)(.*)$/u;
 
 /** Read script code into beats, with tokens for highlighting and plain-language errors. */
 export function parseScriptCode(src: string): ParsedScript {

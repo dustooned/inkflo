@@ -176,16 +176,17 @@ section[hidden] { display: none; }
 
 <section id="script">
 <h2><span class="desk">Script</span>Writing the page</h2>
-<p>A comic script describes each panel and lists its words. In inkflo each panel is a <strong>beat</strong>: a scene description, then the dialogue, one line per balloon.</p>
+<p>A comic script describes each panel and lists its words. The Script desk shows one card for each panel, with your pages listed beside it.</p>
 <ul>
-<li>Start a line with a name and a colon to name the speaker: <code>MINA: Hold that door!</code></li>
-<li><code>CAPTION:</code> makes a narration box instead of a speech balloon.</li>
-<li><strong>+ Add panel beat</strong> adds a panel; the arrows reorder beats.</li>
-<li><strong>Dialogue &amp; panels</strong> assigns each line to a panel and a lettering preset, such as a whisper style for one character.</li>
-<li><strong>Send to Layout</strong> carries the beat count over, so Layout knows how many panels the page wants.</li>
+<li><strong>What we see</strong> is the picture: where we are, who is there, how close the view is.</li>
+<li><strong>What we read</strong> has one row per balloon: choose <strong>Speech</strong>, <strong>Whisper</strong>, <strong>Shout</strong>, <strong>Thought</strong>, <strong>Caption</strong> or <strong>Sound effect</strong>, name who says it, and type the words. <kbd>Enter</kbd> starts the next line; <kbd>Shift</kbd>+<kbd>Enter</kbd> breaks the line inside one balloon.</li>
+<li><strong>+ Speech</strong>, <strong>+ Caption</strong> and <strong>+ Sound effect</strong> add lines; <strong>+ Add panel</strong> adds a card, and the arrows reorder cards.</li>
+<li><strong>Is this a surprise reveal?</strong> links a panel to the one that sets it up, so inkflo can warn you if readers would see the surprise early.</li>
+<li><strong>Script to balloons</strong> chooses which panel and which lettering style each line gets.</li>
+<li><strong>Send to Layout</strong> splits the page into as many panels as you wrote. The note beside it says how many.</li>
 </ul>
-<h3 id="script-code">Writing the script as code</h3>
-<p>Prefer typing to cards? Switch Script to <strong>Code</strong> in the tool bar and write the whole page as plain text, like a screenplay. A legend beside the editor shows the syntax, colours mark each part as you type, and the panels update live (the <em>Live</em> list shows what inkflo has read). Switch back to <strong>Cards</strong> any time; both edit the same script.</p>
+<h3 id="script-code">Typing the script as text</h3>
+<p>Prefer typing to cards? Switch Script to <strong>Type as text</strong> in the tool bar and write the whole page as plain text, like a screenplay. A legend beside the editor shows the syntax, colours mark each part as you type, and the panels update live (<em>Panels so far</em> shows what inkflo has read). Switch back to <strong>Cards</strong> any time; both edit the same script.</p>
 <table>
 <tr><th>Type</th><th>Gives you</th></tr>
 <tr><td><code>PANEL 1: Wide shot…</code></td><td>A new panel and what we see (the number is optional)</td></tr>
@@ -562,7 +563,7 @@ section[hidden] { display: none; }
 <section id="glossary">
 <h2>Glossary</h2>
 <table>
-<tr><td><strong>Beat</strong></td><td>One moment in the script; usually one panel.</td></tr>
+<tr><td><strong>Beat</strong></td><td>A writer’s word for one moment of the story; in inkflo, one panel of the script.</td></tr>
 <tr><td><strong>Bleed</strong></td><td>Art printed past the trim so the cut page has no white edges.</td></tr>
 <tr><td><strong>Closure</strong></td><td>The reader filling in what happens between panels.</td></tr>
 <tr><td><strong>Downbeat</strong></td><td>The panel that lands a page's punchline or turn, usually the last.</td></tr>

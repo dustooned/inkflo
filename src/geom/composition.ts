@@ -154,7 +154,7 @@ export function revealIssues(book: Book, page: Page, panels: Panel[]): { index: 
   const spreadIndex = spreads.findIndex((pair) => pair.includes(pageIndex));
   return page.beats.flatMap((beat, index) => {
     if (!beat.reveal) return [];
-    const issue = (text: string) => [{ index, text: 'Reveal in beat ' + (index + 1) + ' ' + text }];
+    const issue = (text: string) => [{ index, text: 'Reveal in panel ' + (index + 1) + ' ' + text }];
     const setupIndex = book.pages.findIndex((p) => p.id === beat.reveal!.pageId);
     const setupPage = book.pages[setupIndex];
     const setupBeat = setupPage?.beats.findIndex((b) => b.id === beat.reveal!.beatId) ?? -1;

@@ -128,7 +128,7 @@ export function variantOf(mode: Pick<DeskMode, 'tools'>, toolId: string): string
 }
 
 export const DESK_META: Record<Stage, { label: string; glyph: string; note: string }> = {
-  script: { label: 'Script', glyph: '✎', note: 'beats' },
+  script: { label: 'Script', glyph: '✎', note: 'writing' },
   layout: { label: 'Layout', glyph: '▦', note: 'panels' },
   draw: { label: 'Draw', glyph: '✒', note: 'pencil · ink · colour' },
   caption: { label: 'Caption', glyph: '❝', note: 'balloons' },

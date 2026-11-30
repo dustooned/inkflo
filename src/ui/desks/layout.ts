@@ -344,7 +344,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
     // panels not tapped follow in their current order
     const rest = displayPanels().filter((q) => !taps.some((t) => sameSource(t, q)));
     setOrder(orderPoints(page, [...taps, ...rest]), 'Reading order');
-    ctx.hint('Reading order set. Script beats moved with their panels.', { timeout: 3000 });
+    ctx.hint('Reading order set. The script moved with its panels.', { timeout: 3000 });
   }
   function tapOrder(p: Pt): void {
     const hit = panelAt(displayPanels(), p);
@@ -534,7 +534,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
             slider('Panel corner radius', 0, 0.5, 0.01, overrides.at(-1)?.radius ?? radius, (v) => `${v.toFixed(2)}″`, (v) => setRadius(v, false), (v) => { setRadius(v, true); ctx.chrome(); }),
             overrides.length ? h('button', { class: 'btn', type: 'button', onclick: () => { setLayout({ panelCorners: otherCorners }, true); ctx.chrome(); } }, 'Use page radius') : null,
             h('button', { class: 'btn', type: 'button', onclick: () => markDownbeat(p, p === downbeat) }, p === downbeat ? 'Clear downbeat' : 'Mark downbeat'),
-            beat ? h('p', { class: 'note' }, h('strong', {}, 'Beat: '), beat.desc || '(no description)') : h('p', { class: 'note' }, 'No beat for this panel yet.')),
+            beat ? h('p', { class: 'note' }, h('strong', {}, 'Script: '), beat.desc || '(no description)') : h('p', { class: 'note' }, 'Nothing written for this panel yet.')),
         );
       }
       el.append(
@@ -544,7 +544,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
             studio.editPage(page, 'Remove unused cuts', ['cuts'], (p) => { p.cuts = p.cuts.filter((cut) => activeCuts.has(cut.id)); });
             ctx.chrome();
           } }, `Remove ${unused} unused ${unused === 1 ? 'cut' : 'cuts'}`) : null,
-          h('div', { class: 'rows' }, 'Beats', h('b', {}, String(page.beats.length))),
+          h('div', { class: 'rows' }, 'Panels written', h('b', {}, String(page.beats.length))),
           downbeat ? h('div', { class: 'rows' }, 'Downbeat', h('b', {}, 'Panel ' + (downbeat.index + 1))) : null,
           !downbeat && ps.length > 1 ? h('button', { class: 'btn', type: 'button', onclick: () => markDownbeat(ps.at(-1)!) }, 'Mark last panel as downbeat') : null,
           crossing ? h('p', { class: 'note' }, 'A gutter crossing sits at the centre. Stagger the cuts to move attention away from the crossing.') : null,
@@ -553,7 +553,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
             ctx.chrome();
           } }, 'Stagger centre') : null,
           ...revealIssues(book, page, ps).map(({ text }) => h('p', { class: 'warnline' }, text)),
-          page.beats.length && ps.length !== page.beats.length ? h('p', { class: 'note' }, h('strong', {}, 'Count differs: '), `${page.beats.length} beats, ${ps.length} panels.`) : null,
+          page.beats.length && ps.length !== page.beats.length ? h('p', { class: 'note' }, h('strong', {}, 'Count differs: '), `${page.beats.length} written, ${ps.length} panels.`) : null,
           h('p', { class: 'note' }, 'One panel cuts the first panel you cross completely. Across page cuts every panel along the swipe.')),
       );
     },
