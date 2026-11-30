@@ -517,6 +517,8 @@ export class Studio {
   /** A new imported book is stored atomically, without creating an empty book on Cancel. */
   async createImportedBook(title: string, dpi: number, items: ImportedPage[], bytes: Map<string, Uint8Array>, folder: string | null = null, cover?: Uint8Array): Promise<string> {
     const book = newBook(title || 'Imported book'); book.dpi = dpi; book.pages = items.map((p) => p.page);
+    // the pages keep their own sizes: a custom print kind, no bleed added to finished art
+    book.print = { ...printOf(book), kind: 'custom', binding: 'none', bleed: 0, rtl: false };
     book.lastPageId = book.pages[0]?.id; book.lastStage = 'draw';
     const file: BookFile = { format: FORMAT, schema: SCHEMA, savedBy: 'inkflo', book, art: Object.fromEntries(items.map((p) => [p.page.id, p.keys])) };
     const json = stringifyBookFile(file), meta = metaFromFile(file, { modified: Date.now(), folder });

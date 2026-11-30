@@ -8,6 +8,7 @@ import { spreadButton } from './spread';
 import { openReview } from './review';
 import { applyPageTemplate } from '../geom/pagetemplates';
 import { openPageTemplates } from './pagetemplates';
+import { openPageImport } from './pageimport';
 import { openBookAssets } from './bookassets';
 import { confirmDeleteBook, openBookDetails } from './bookdetails';
 import { publicationLabel } from '../io/publication';
@@ -53,7 +54,8 @@ export async function renderBook(root: HTMLElement, studio: Studio, id: string, 
         h('button', { class: 'btn', type: 'button', onclick: () => openPageTemplates(book.pages.at(-1)!, (template) => {
           const p = studio.addPage(undefined, (next) => applyPageTemplate(next, template));
           go(`#desk/${book.id}/${p.id}/layout`);
-        }, false) }, 'From template')),
+        }, false) }, 'From template'),
+        h('button', { class: 'btn', type: 'button', title: 'Add pages from a PDF, PSD or images', onclick: () => openPageImport(studio, { at: book.pages.length, done: ({ bookId, firstPageId }) => go(`#desk/${bookId}/${firstPageId}/draw`) }) }, 'Import pages')),
     );
   };
 

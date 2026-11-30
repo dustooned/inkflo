@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [pdfResources(), offlinePlugin()],
   // Relative asset paths, so the build works from any folder (static hosting, file://).
   base: './',
+  // Pre-bundled up front: importing a PDF must not make the dev server reload the page mid-dialog.
+  optimizeDeps: { include: ['pdfjs-dist', 'ag-psd'] },
   server: {
     port: 5190,
     strictPort: true,

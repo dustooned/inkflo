@@ -1863,3 +1863,20 @@ pm run package:offline writes dist-offline/inkflo-offline.zip: the build plus a 
 - **Not verified:** real-time playback, sound, video export from 2Dope, Quiet by eye, a fully drawn book.
 - **Seen, not changed:** tall panels barely zoom in a 16:9 frame; lettering is small on screen.
 - Choices are not saved on the book yet.
+
+## Import pages: PDF, PSD and images, 2026-11-29
+
+- **Book → Import pages** adds pages to the open book; **Home → From PDF/PSD** makes a new book. The dialog
+  (`ui/pageimport.ts`) reads the files, takes a page selection per PDF, page size (fit inside, fill, or the
+  file's own size), image dpi, PSD layers on/off and Reduce oversized, and previews the first page.
+- The engine (`io/pageimport.ts`, `io/pdfimport.ts`, `io/psdimport.ts`, `io/importplan.ts`) decodes one page
+  at a time and encodes each layer to PNG straight away. Pages are added in one undo step only after everything
+  is ready; a new book is written in one save. PDF.js (`pdfjs-dist`, Apache 2.0, notice in
+  `public/third-party/`) is loaded only when a PDF is opened; its fonts, CMaps and decoders ship with the build
+  for offline use. Vite pre-bundles it, because a first-load dependency reload closed the dialog.
+- **Verified:** typecheck; `importplan.test.ts` (11); `e2e/pageimport.e2e.mjs`: a PNG and a two-layer PSD added
+  to a book (fitted to the page, layer names kept, pixel values read back, one undo, redo, reload); a new book
+  from page 2 of a two-page PDF at 150 dpi (4 × 6 in, right colour); an EPS refused with a message. The dialog
+  was checked at 1400 and 390 px.
+- **Not verified:** real-world PDFs (fonts, scans, very large pages), PSDs from Procreate or Clip Studio,
+  locked PDFs, Safari, the offline kit with a PDF, iPad memory with many pages.
