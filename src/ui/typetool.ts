@@ -72,7 +72,7 @@ export function typeTool(ctx: DeskCtx) {
     const before = structuredClone(page.texts);
     page.texts = frames().filter((x) => x.id !== f.id);
     selectedId = null;
-    commit('Delete type frame', before);
+    commit('Delete text frame', before);
   }
 
   function inspector(el: HTMLElement): void {
@@ -113,7 +113,7 @@ export function typeTool(ctx: DeskCtx) {
       h('button', { class: 'btn', type: 'button', 'aria-pressed': String(on), onclick: () => live(patch(!on), true, label) }, label);
     const layout = layoutType(f, 72, measure(f));
     el.append(
-      h('div', { class: 'insp-head' }, h('div', { class: 'ins-title' }, 'Type frame'),
+      h('div', { class: 'insp-head' }, h('div', { class: 'ins-title' }, 'Text frame'),
         layout.overset ? h('p', { class: 'warnline tight-top' }, 'More text than fits. Enlarge the frame, add a column or reduce the size.') : null),
       h('div', { class: 'sec stack' },
         h('h4', {}, 'Style'),
@@ -207,7 +207,7 @@ export function typeTool(ctx: DeskCtx) {
       if (!g) {
         const done = pinching;
         pinching = null;
-        if (done) { studio.drawing = false; commit('Transform type frame', done.before); }
+        if (done) { studio.drawing = false; commit('Transform text frame', done.before); }
         return false;
       }
       const f = selected();
@@ -226,7 +226,7 @@ export function typeTool(ctx: DeskCtx) {
       if (!f) return false;
       const before = structuredClone(page.texts);
       f.x += dx; f.y += dy;
-      commit('Nudge type frame', before);
+      commit('Nudge text frame', before);
       return true;
     },
     up(cancel: boolean): void {
@@ -241,7 +241,7 @@ export function typeTool(ctx: DeskCtx) {
         f.x = Math.max(0.25, Math.min(page.widthIn - f.w - 0.25, d.start.x));
         f.y = Math.max(0.25, Math.min(page.heightIn - f.h - 0.25, d.start.y));
       }
-      const label = d.kind === 'create' ? 'Add type frame' : d.grab?.kind === 'move' ? 'Move type frame' : d.grab?.kind === 'rotate' ? 'Rotate type frame' : 'Resize type frame';
+      const label = d.kind === 'create' ? 'Add text frame' : d.grab?.kind === 'move' ? 'Move text frame' : d.grab?.kind === 'rotate' ? 'Rotate text frame' : 'Resize text frame';
       commit(label, d.before);
     },
     overlay(g: CanvasRenderingContext2D, s: number): void {

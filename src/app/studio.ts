@@ -414,7 +414,7 @@ export class Studio {
       this.residency.setPages(this.art);
     };
     this.run({
-      label: resize ? 'Print kind and page size' : 'Print settings',
+      label: resize ? 'Book format and page size' : 'Print settings',
       do: () => {
         b.print = { ...after };
         setReadingRtl(!!after.rtl);

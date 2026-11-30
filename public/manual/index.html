@@ -101,7 +101,7 @@ section[hidden] { display: none; }
     <li class="sub"><a href="#balloons">Balloon kinds</a></li>
     <li class="sub"><a href="#stylesheet">The style sheet</a></li>
     <li class="sub"><a href="#reading">Reading order and readability</a></li>
-    <li class="sub"><a href="#type">Type frames: text-led pages</a></li>
+    <li class="sub"><a href="#type">Text frames: text-led pages</a></li>
     <li><a href="#print">7. Print</a></li>
     <li><a href="#export">8. Export and sharing</a></li>
     <li class="sub"><a href="#website">Publishing a website</a></li>
@@ -221,7 +221,7 @@ section[hidden] { display: none; }
 <li>Hold <kbd>Shift</kbd> for a perfectly straight cut that turns in 15° steps. While you cut, a readout by the pen shows the angle in degrees with an arc from level; straight cuts click to level, upright and 45° when you get within a few degrees, and turn green with a guide across the page.</li>
 <li><strong>Auto Shape</strong> (on by default): pause at the end of a cut without lifting, and inkflo snaps it to the cleanest shape it sees: a <strong>straight line</strong>, an <strong>arc</strong>, a <strong>zig-zag</strong> for jagged action edges, or a <strong>smooth curve</strong> with the wobble taken out. Keep holding and drag to adjust the end, then lift.</li>
 <li><strong>Smoothing</strong> in the tool bar (0–100%) rounds the bends of cuts you draw: 0% keeps sharp zig-zags, higher is rounder, smoothly. Straight cuts stay straight; to bend a gutter, use <strong>Curve edges</strong> (<kbd>B</kbd>). In Layout code it reads <code>smooth 75%</code>.</li>
-<li><strong>Uncut</strong> (<kbd>E</kbd>) removes a cut: click its gutter.</li>
+<li><strong>Remove cut</strong> (<kbd>E</kbd>) removes a cut: click its gutter.</li>
 </ul>
 
 <h3 id="grids">Grids, presets and rhythm</h3>
@@ -229,20 +229,20 @@ section[hidden] { display: none; }
 <div class="history">The <strong>splash page</strong>, a single huge panel, has opened stories since the early superhero comics. The <strong>nine-panel grid</strong> is famous from <em>Watchmen</em> (Alan Moore and Dave Gibbons, 1986–87), where an unchanging grid acts like a metronome, so breaking it hits hard. Many cartoonists teach the grid as a rhythm: panel after panel like beats in a bar, with the last panel on the page (the <em>downbeat</em>) saved for the punchline or the turn.</div>
 <p>Use <strong>Mark last panel as downbeat</strong> to flag the panel that carries the page's hit. Use <strong>Spread</strong> in the header to see facing pages together. Readers take in a whole spread at once, so a big reveal is best placed after a page turn, on a left-hand page, rather than where the reader's eye can catch it early.</p>
 
-<h3 id="layout-code">Layout as numbers and code</h3>
-<p>Select a panel (with <strong>Resize gutters</strong>) to see its <strong>position and size</strong> in inches and type exact <strong>Move right</strong>, <strong>Move down</strong>, <strong>Turn</strong> and <strong>Scale</strong> values; <strong>Put back in place</strong> undoes a move. For the whole page, press <strong>Code</strong> in the tool bar: the sidebar shows the layout as short lines you can edit, and the page follows as soon as every line reads.</p>
+<h3 id="layout-code">Layout as numbers and text</h3>
+<p>Select a panel (with <strong>Resize gutters</strong>) to see its <strong>position and size</strong> in inches and type exact <strong>Move right</strong>, <strong>Move down</strong>, <strong>Turn</strong> and <strong>Scale</strong> values; <strong>Put back in place</strong> undoes a move. For the whole page, press <strong>Edit as text</strong> in the tool bar: the sidebar shows the layout as short lines you can edit, and the page follows as soon as every line reads.</p>
 <table>
 <tr><th>Type</th><th>Does</th></tr>
 <tr><td><code>gutter 0.2</code> · <code>border 2.5pt</code> · <code>curve 2</code> · <code>round 0.1</code></td><td>Gutter width, border width, rounding of drawn cuts, corner radius</td></tr>
-<tr><td colspan="2">The code lists the build first (cuts, then panel moves) and the look after it under <code># look</code>. Settings at their defaults (white gutters, no edge) aren't written; add the line to change them. Drawn cuts are shown with only the points their shape needs, to 0.01 in. Leave the line as it is and the cut keeps every drawn point; edit it and the cut becomes what the line says.</td></tr>
+<tr><td colspan="2">The text lists the build first (cuts, then panel moves) and the look after it under <code># look</code>. Settings at their defaults (white gutters, no edge) aren't written; add the line to change them. Drawn cuts are shown with only the points their shape needs, to 0.01 in. Leave the line as it is and the cut keeps every drawn point; edit it and the cut becomes what the line says.</td></tr>
 <tr><td><code>gutters black</code> · <code>edge on</code></td><td>Gutter colour (white, black, none for see-through, or a hex like <code>#1a1a1a</code>); ink the page edge so outer panels are framed too</td></tr>
 <tr><td><code>cut 3.3,0 -&gt; 3.3,10</code></td><td>A cut through these points (inches from the top-left); it runs on to the page edges</td></tr>
 <tr><td><code>cut … bend 2,1 4,3</code></td><td>Curves the cut with two handles</td></tr>
 <tr><td><code>keep c1a2b</code></td><td>A one-panel cut you drew; delete the line to remove it</td></tr>
 <tr><td><code>panel 2 move 0.4,0 turn 8 scale 1.1</code> · <code>panel 2 round 0.3</code></td><td>Move, turn and resize a panel · round one panel's corners</td></tr>
 </table>
-<p>Draw with the Knife and the code updates; edit the code and the page updates. Each pause in typing is one undo step.</p>
-<p><strong>For game makers:</strong> both Script's and Layout's code views have <strong>Copy JSON</strong> and <strong>Download</strong>: every panel's shape (in inches and as 0–1 page fractions), its position, any move or turn, its description and its lines with speaker and kind. Script also exports the whole book. Use it for cutscenes, visual novels, motion comics or your own reader.</p>
+<p>Draw with the Knife and the text updates; edit the text and the page updates. Each pause in typing is one undo step.</p>
+<p><strong>For game makers:</strong> Script's <strong>Type as text</strong> view and Layout's <strong>Edit as text</strong> sidebar have <strong>Copy JSON</strong> and <strong>Download</strong> under <em>For developers</em>: every panel's shape (in inches and as 0–1 page fractions), its position, any move or turn, its description and its lines with speaker and kind. Script also exports the whole book. Use it for cutscenes, visual novels, motion comics or your own reader.</p>
 <p><strong>Game engine package:</strong> <strong>Export → Export files → Apps &amp; games → Game engine package (.zip)</strong> packs a page range for Unity, Godot, Unreal or Ren’Py at 1024, 2048 or 4096 px wide. Inside: <code>manifest.json</code> (pages, panels, camera boxes and balloons with speaker, text, size and tail points, all in pixels), each panel as a PNG cut to its shape, each page’s art without lettering, the lettering alone on transparent, the finished page, the dialogue as Yarn Spinner and/or Ink tagged by panel, and a README with loading examples. Lines come from Script; a panel with no script uses its balloons.</p>
 <h3 id="panel-tools">Moving and shaping panels</h3>
 <ul>
@@ -348,12 +348,12 @@ section[hidden] { display: none; }
 <li><strong>Duplicate piece</strong> makes another copy to cut differently; <strong>Reset cut</strong> brings back the whole image.</li>
 </ol>
 <div class="history"><strong>Zines</strong> are small self-published magazines. Science-fiction fans made <em>fanzines</em> from the 1930s; punk bands and their fans made photocopied zines in the 1970s; the riot grrrl movement used them in the 1990s; and mini-comics and zine fairs carry on today. Cut-and-paste collage itself goes back to artists such as Picasso and Braque gluing paper into paintings in 1912, and to Hannah Höch's Dada photomontages. The look of a zine (ragged edges, mixed type, photos next to drawings) came from the tools: scissors, glue sticks and the photocopier.</div>
-<div class="tip">Make a one-sheet mini-zine: set Print kind to <em>Mini-zine</em> in the Print desk, make 8 pages, collage them, and print <strong>Mini-zine (one sheet)</strong>. The PDF comes with folding steps.</div>
+<div class="tip">Make a one-sheet mini-zine: set <strong>Book format</strong> to <em>Mini-zine</em> in the Print desk, make 8 pages, collage them, and print <strong>Mini-zine (one sheet)</strong>. The PDF comes with folding steps.</div>
 </section>
 
 <section id="caption">
 <h2><span class="desk">Caption</span>Lettering</h2>
-<p>Caption places the words from your script onto the art. Click in a panel with <strong>Letter</strong> to place its next line, or use <strong>Place from script</strong> to letter the whole page. Drag a balloon to move it; drag the yellow dot to aim its tail at the speaker; the <strong>+</strong> beside a balloon adds a joined balloon, one underneath, or another tail.</p>
+<p>Caption places the words from your script onto the art. Click in a panel with <strong>Add balloon</strong> to place its next line, or use <strong>Place from script</strong> to letter the whole page. Drag a balloon to move it; drag the yellow dot to aim its tail at the speaker; the <strong>+</strong> beside a balloon adds a joined balloon, one underneath, or another tail.</p>
 <p><strong>Tails curve too.</strong> Each tail has a yellow <strong>tip</strong> (drag it to aim at the speaker) and a <strong>diamond</strong> halfway along (drag it to curve the tail around art or between characters; it fills in once the tail is curved). Tap the diamond twice to straighten. In the inspector, <strong>Curve: Left · Straight · Right</strong> bends a tail in one tap, and each tail kind has its own settings: base width, taper and tip for joined and pointed tails; spread, bubble count, size and shrink for thought bubbles; zigs, zig width, thickness and a filled bolt for lightning. Moving the balloon keeps the tip on the speaker and the curve in shape.</p>
 <div class="history">For most of comics history, lettering was done by hand, in ink, often by specialist letterers working with a ruled guide (the Ames Lettering Guide was a favourite) to keep letter heights even. American comics settled on all-capital letters, partly because they stayed legible on cheap, absorbent newsprint. Digital comic fonts now do the job, but letterers still decide balloon placement, reading order and sound effect design. That's a craft of its own.</div>
 
@@ -379,10 +379,10 @@ section[hidden] { display: none; }
 </section>
 
 <section id="type">
-<h2><span class="desk">Caption</span>Type frames: text-led pages</h2>
-<p>Not every illustrated book is a comic. The <strong>Type</strong> tool (<kbd>X</kbd>) in the Caption desk sets <em>text</em> on the page, for illustrated novels, picture books, poems, short stories told beside a single image, and title or chapter pages.</p>
+<h2><span class="desk">Caption</span>Text frames: text-led pages</h2>
+<p>Not every illustrated book is a comic. The <strong>Text frame</strong> tool (<kbd>X</kbd>) in the Caption desk sets <em>text</em> on the page, for illustrated novels, picture books, poems, short stories told beside a single image, and title or chapter pages.</p>
 <ol>
-<li>Choose <strong>Type</strong> and drag a frame on the page (or click for a ready-sized one, or right-click → <strong>Type frame here</strong>).</li>
+<li>Choose <strong>Text frame</strong> and drag a frame on the page (or click for a ready-sized one, or right-click → <strong>Text frame here</strong>).</li>
 <li>Write in the <strong>Text</strong> box. Each line break starts a new paragraph; an empty line adds space.</li>
 <li>Pick a <strong>style</strong> to start from: Novel body, Chapter opening, Title, Poem, Pull quote or Picture-book.</li>
 <li>Drag the frame to move it and its corner to resize. A red <strong>+</strong> means more text than fits: enlarge the frame, add a column or reduce the size.</li>
@@ -398,19 +398,19 @@ section[hidden] { display: none; }
 <tr><td>Drop cap</td><td>A large first letter 2–4 lines tall.</td></tr>
 <tr><td>Columns, column gap, inset, rotation, background</td><td>Page design: two-column stories, text on a coloured block, tilted labels.</td></tr>
 </table>
-<div class="history">Text pages have their own long craft. Medieval manuscripts opened chapters with large painted initials, the ancestor of the <strong>drop cap</strong>. Printers settled on <strong>justified</strong> columns and first-line indents for continuous reading, while poems keep their line breaks and space between stanzas. Illustrated books, from Victorian novels with engraved plates to picture books where words and pictures share every spread, mix text and image in ways comics borrowed and changed. Type frames let you design pages in that tradition alongside your comic pages.</div>
+<div class="history">Text pages have their own long craft. Medieval manuscripts opened chapters with large painted initials, the ancestor of the <strong>drop cap</strong>. Printers settled on <strong>justified</strong> columns and first-line indents for continuous reading, while poems keep their line breaks and space between stanzas. Illustrated books, from Victorian novels with engraved plates to picture books where words and pictures share every spread, mix text and image in ways comics borrowed and changed. Text frames let you design pages in that tradition alongside your comic pages.</div>
 <div class="tip">For a single-image story, place one large drawing or collage and add a Pull quote frame over a quiet area, with a background colour and a little inset. Then a Novel body frame below for the story.</div>
-<p>Type frames print and export with the lettering, including the lettering separation, and they are kept in the .inkflo book with every setting.</p>
+<p>Text frames print and export with the lettering, including the lettering separation, and they are kept in the .inkflo book with every setting.</p>
 </section>
 
 <section id="print">
 <h2><span class="desk">Print</span>Getting ready to print</h2>
-<p>Choose a <strong>Print kind</strong>: US comic book, trade paperback, manga digest, European album, zine, picture book, webtoon and more. Each sets the trim size, bleed, safe area, binding and the resolution to draw at.</p>
+<p>Choose a <strong>Book format</strong>: US comic book, trade paperback, manga digest, European album, zine, picture book, webtoon and more. Each sets the trim size, bleed, safe area, binding and the resolution to draw at.</p>
 <p><strong>Your own page size.</strong> You are not limited to the presets. <strong>New book</strong> asks for a size: pick a preset to start from, or type a width and height in inches, millimetres or centimetres (the <strong>⇄</strong> button turns portrait into landscape). In the Print desk, <strong>Page size</strong> does the same for an existing book. A line under the boxes shows the size in inches, millimetres and pixels, and tells you in plain words if it is too small (under 1 in) or too large (over 60 in, or too many pixels to draw on). Typing a standard size, such as 210 × 297 mm, picks the matching preset for you. You can change the size until you start drawing; after that the page size is fixed, so start a new book if you need a different one.</p>
 <ul>
 <li><strong>Trim</strong> is where the page is cut. <strong>Bleed</strong> is extra art beyond the trim, so a cut that wanders slightly never leaves a white edge. Keep words and faces inside the <strong>safe area</strong>.</li>
 <li><strong>Saddle stitch</strong> (stapled through the fold, like most comic books and zines) needs a page count in multiples of 4; perfect binding needs an even count. inkflo adds blank pages where they're needed and tells you.</li>
-<li><strong>Preflight</strong> checks every page: resolution, lettering size and position, ink coverage.</li>
+<li><strong>Checks before printing</strong> (preflight) looks at every page: resolution, lettering size and position, ink coverage.</li>
 </ul>
 <div class="history">A printed comic is folded from large sheets, so pages come in groups (signatures) of 4, 8 or 16. That's why a stapled comic book has a page count divisible by 4, and why a single folded sheet can hold an 8-page mini-zine.</div>
 </section>
@@ -535,7 +535,7 @@ section[hidden] { display: none; }
 <tr><td><kbd>Space</kbd> + drag</td><td>Pan</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Cancel, close a menu, clear a selection</td></tr>
 <tr><th>Layout</th><th></th></tr>
-<tr><td><kbd>K</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>V</kbd> <kbd>B</kbd> <kbd>O</kbd></td><td>Knife, Uncut, Resize gutters, Transform panel, Curve edges, Reading order</td></tr>
+<tr><td><kbd>K</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>V</kbd> <kbd>B</kbd> <kbd>O</kbd></td><td>Knife, Remove cut, Resize gutters, Transform panel, Curve edges, Reading order</td></tr>
 <tr><td><kbd>Shift</kbd> while cutting</td><td>Straight cut</td></tr>
 <tr><th>Draw</th><th></th></tr>
 <tr><td><kbd>I</kbd> <kbd>P</kbd> <kbd>S</kbd> <kbd>E</kbd></td><td>Brush, Pencil, Smudge, Eraser</td></tr>

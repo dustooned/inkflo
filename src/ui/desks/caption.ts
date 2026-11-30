@@ -403,9 +403,9 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
     ],
     tools: [
       { id: 'select', label: 'Select', glyph: '➤', key: 'v', group: 'edit' },
-      { id: 'letter', label: 'Letter', glyph: '💬', group: 'make', variants: KINDS.map((k) => ({ id: k.id, label: k.label, glyph: k.glyph, key: k.key })) },
+      { id: 'letter', label: 'Add balloon', glyph: '💬', group: 'make', variants: KINDS.map((k) => ({ id: k.id, label: k.label, glyph: k.glyph, key: k.key })) },
       { id: 'draw-balloon', label: 'Draw balloon', glyph: '◌', key: 'd', group: 'make' },
-      { id: 'type', label: 'Type', glyph: '¶', key: 'x', group: 'make' },
+      { id: 'type', label: 'Text frame', glyph: '¶', key: 'x', group: 'make' },
     ],
     tool: 'letter',
     cursor: () => (mode.tool === 'select' ? 'move' : 'cross'),
@@ -441,14 +441,14 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
       find.addEventListener('change', () => selectLetter(find.value || null));
       const revisions = page.balloons.filter((l) => scriptRevision(page, l)).length;
       bar.append(
-        h('button', { class: 'btn', type: 'button', 'data-review-script': '', 'aria-expanded': String(reviewOpen),
+        h('button', { class: 'btn', type: 'button', title: 'Compare balloons with lines you rewrote after lettering them', 'data-review-script': '', 'aria-expanded': String(reviewOpen),
           onclick: (e) => showRevisions(e.currentTarget as HTMLElement) }, 'Review script changes' + (revisions ? ' · ' + revisions : '')),
-        h('button', { class: 'btn document-option', type: 'button', onclick: openScript }, 'Script to balloons'),
-        h('button', { class: 'btn primary', type: 'button', disabled: !left, onclick: () => edit('Place script lettering', () => reconcileDialogue(book, page, panels, true)) }, 'Place from script' + (left ? ' · ' + left : '')),
+        h('button', { class: 'btn document-option', type: 'button', title: 'Choose which panel and lettering style each script line gets', onclick: openScript }, 'Script to balloons'),
+        h('button', { class: 'btn primary', type: 'button', title: left ? 'Puts the script lines that are not on the page yet into their panels' : 'No script lines are waiting to be placed', disabled: !left, onclick: () => edit('Place script lettering', () => reconcileDialogue(book, page, panels, true)) }, 'Place from script' + (left ? ' · ' + left : '')),
         ...(page.balloons.length ? [find] : []),
         ...(sel() ? [h('label', { class: 'mini', title: 'Resize around the centre. Turn off to anchor the opposite edge.' }, center, 'Resize from center')] : []),
         h('label', { class: 'mini', title: 'Sizes snap to readable steps and never drop below the style sheet minimum' }, keep, 'Keep readable'),
-        h('button', { class: 'btn document-option', type: 'button', onclick: () => openStyleSheet(studio, () => { ctx.chrome(); ctx.request(); }) }, 'Style sheet…'),
+        h('button', { class: 'btn document-option', type: 'button', title: 'Lettering fonts, sizes and saved styles for the whole book', onclick: () => openStyleSheet(studio, () => { ctx.chrome(); ctx.request(); }) }, 'Style sheet…'),
         h('span', { class: 'hint' }, mode.tool === 'select'
           ? 'Drag body to move · edges to resize · top stem to rotate · yellow dots aim tails'
           : mode.tool === 'draw-balloon' ? 'Draw a closed outline. Return to the starting point to finish.'
@@ -505,7 +505,7 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
           'sep');
       }
       items.push(...KINDS.map((k) => ({ label: k.label + ' here', run: () => place(p, k.id) })));
-      items.push({ label: 'Type frame here', run: () => { mode.tool = 'type'; type.down(p); type.up(false); ctx.chrome(); } });
+      items.push({ label: 'Text frame here', run: () => { mode.tool = 'type'; type.down(p); type.up(false); ctx.chrome(); } });
       items.push('sep',
         { label: 'Select', key: 'V', checked: mode.tool === 'select', run: () => { mode.tool = 'select'; ctx.chrome(); } },
         { label: 'Script to balloons…', run: openScript },

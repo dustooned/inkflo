@@ -15,9 +15,9 @@ describe('classroom mode', () => {
     await d.page.mouse.click(1380, 700);
   };
 
-  it('Layout: the Code button is there normally and gone in classroom mode', async () => {
+  it('Layout: the Edit as text button is there normally and gone in classroom mode', async () => {
     const d = await openDesk(browser, server.url, 'layout', { width: 2000 });
-    const codeVisible = () => d.page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Code'); return !!b && b.offsetParent !== null; });
+    const codeVisible = () => d.page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Edit as text'); return !!b && b.offsetParent !== null; });
     assert.equal(await codeVisible(), true);
     await turnOn(d);
     assert.equal(await d.page.evaluate(() => document.querySelector('.screen').classList.contains('classroom')), true, 'the screen is in classroom mode');

@@ -219,12 +219,12 @@ export const ICON_BY_LABEL: Record<string, IconName> = {
   'Whole layer': 'layers', Invert: 'selInvert', 'Colour select': 'eyedropper', 'Selection ▾': 'select', Snapping: 'snap', Pivot: 'pivot', 'Flip horizontal': 'flip', 'Flip vertical': 'flipV', 'Rotate 45°': 'rotate',
   'Fit to page': 'fit', Arrange: 'moveLine', 'Keep original': 'copy', Duplicate: 'copy',
   // layout
-  'Smooth cuts': 'cutSmooth', Knife: 'knife', 'Across page': 'cutAcross', 'One panel': 'cutPanel', 'All panels': 'templates', 'Reading order': 'readingOrder', Uncut: 'uncut', 'Resize gutters': 'resizeGutters',
+  'Smooth cuts': 'cutSmooth', Knife: 'knife', 'Across page': 'cutAcross', 'One panel': 'cutPanel', 'All panels': 'templates', 'Reading order': 'readingOrder', 'Remove cut': 'uncut', 'Resize gutters': 'resizeGutters',
   'Straight line': 'cutStraight', Arc: 'cutArc', 'Zig-zag': 'cutZigzag', 'Smooth curve': 'cutSmooth',
-  'Layout as code': 'layoutCode', 'Edit layout code': 'layoutCode',
+  'Layout as text': 'layoutCode', 'Edit as text': 'layoutCode',
   'Transform panel': 'panelTransform', 'Curve edges': 'curve', 'Page templates': 'templates', 'Even out': 'evenOut',
   // caption
-  Select: 'pointer', Letter: 'speech', 'Speech balloon': 'speech', Thought: 'thought', Shout: 'shout',
+  Select: 'pointer', 'Add balloon': 'speech', 'Speech balloon': 'speech', Thought: 'thought', Shout: 'shout',
   Whisper: 'whisper', 'Caption box': 'captionBox', 'Sound effect': 'sfx', 'Draw balloon': 'drawBalloon',
   'Script to balloons': 'dialogue', 'Script to balloons…': 'dialogue', 'Style sheet': 'styleSheet', 'Style sheet…': 'styleSheet',
   'Review script changes': 'review', 'Place from script': 'place', 'Page checks': 'checks',
@@ -236,7 +236,7 @@ export const ICON_BY_LABEL: Record<string, IconName> = {
   'Add book assets': 'assets', 'Place as reference': 'image', 'Share & read': 'export', 'Print it': 'print', 'Reset all': 'resetBox',
   // canvas menu
   'Pick colour here': 'eyedropper', 'Reset rotation': 'rotate', 'Show pencil': 'pencil', 'Delete balloon': 'trash',
-  'Add tail': 'speech', 'Joined balloon': 'speech', 'Export…': 'export', Manual: 'manual', 'Open the manual': 'manual', Type: 'typeFrame', 'Type frame here': 'typeFrame', 'Artist mark': 'mark', 'Place Artist mark here': 'mark', 'Place Artist mark': 'mark',
+  'Add tail': 'speech', 'Joined balloon': 'speech', 'Export…': 'export', Manual: 'manual', 'Open the manual': 'manual', 'Text frame': 'typeFrame', 'Text frame here': 'typeFrame', 'Artist mark': 'mark', 'Place Artist mark here': 'mark', 'Place Artist mark': 'mark',
   Copy: 'copy', 'Paste here': 'copy',
 };
 
