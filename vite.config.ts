@@ -1,9 +1,10 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { offlinePlugin } from './scripts/offline-plugin';
+import { pdfResources } from './scripts/pdf-resources';
 
 export default defineConfig({
-  plugins: [offlinePlugin()],
+  plugins: [pdfResources(), offlinePlugin()],
   // Relative asset paths, so the build works from any folder (static hosting, file://).
   base: './',
   server: {
