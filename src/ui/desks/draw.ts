@@ -1919,22 +1919,22 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       };
     },
     tools: [
-      { id: 'ink', label: 'Brush', glyph: '✒', key: 'i', group: 'paint' },
+      { id: 'ink', label: 'Brush', glyph: '✒', key: 'i', group: 'paint', keep: 'core' },
       { id: 'smudge', label: 'Smudge', glyph: '≈', key: 's', group: 'paint' },
-      { id: 'liquify', label: 'Liquify', glyph: '☄', key: 'u', group: 'paint', variants: [
+      { id: 'liquify', label: 'Liquify', glyph: '☄', key: 'u', group: 'paint', keep: 'rare', variants: [
         { id: 'push', label: 'Push', glyph: '→' }, { id: 'twirl', label: 'Twirl', glyph: '↻' },
         { id: 'pinch', label: 'Pinch', glyph: '⇥' }, { id: 'bloat', label: 'Bloat', glyph: '◎' },
       ] },
-      { id: 'eraser', label: 'Eraser', glyph: '⌫', key: 'e', group: 'paint', variants: [
+      { id: 'eraser', label: 'Eraser', glyph: '⌫', key: 'e', group: 'paint', keep: 'core', variants: [
         { id: 'ink', label: 'Erase ink', glyph: '⌫' },
         { id: 'pencil', label: 'Erase pencil', glyph: '⌦' },
         { id: 'vector', label: 'Erase vector lines', glyph: '⌧' },
         { id: 'tone', label: 'Erase painted tone', glyph: '░' },
       ] },
-      { id: 'pencil', label: 'Pencil', glyph: '✏', key: 'p', group: 'paint' },
-      { id: 'clone', label: 'Clone', glyph: '⧉', group: 'paint' },
+      { id: 'pencil', label: 'Pencil', glyph: '✏', key: 'p', group: 'paint', keep: 'core' },
+      { id: 'clone', label: 'Clone', glyph: '⧉', group: 'paint', keep: 'rare' },
       { id: 'vpen', label: 'Vector pen', glyph: '✑', key: 'v', group: 'vector' },
-      { id: 'vedit', label: 'Edit lines', glyph: '⌇', key: 'a', group: 'vector', variants: [
+      { id: 'vedit', label: 'Edit lines', glyph: '⌇', key: 'a', group: 'vector', keep: 'rare', variants: [
         { id: 'pull', label: 'Pull and select', glyph: '⌇' },
         { id: 'nodes', label: 'Edit points', glyph: '◇' },
         { id: 'move', label: 'Move line', glyph: '✥' },
@@ -1945,7 +1945,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         { id: 'focus', label: 'Focus lines', glyph: '✺' },
         { id: 'speed', label: 'Speed lines', glyph: '≡' },
       ] },
-      { id: 'fill', label: 'Colour', glyph: '◐', key: 'f', group: 'colour', variants: [
+      { id: 'fill', label: 'Colour', glyph: '◐', key: 'f', group: 'colour', keep: 'core', variants: [
         { id: 'bucket', label: 'Bucket', glyph: '◐' },
         { id: 'drag', label: 'Drag fill', glyph: '〰' },
         { id: 'lasso', label: 'Enclose and fill', glyph: '◌' },
@@ -1954,12 +1954,12 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         { id: 'gradient', label: 'Gradient', glyph: '◧' },
       ] },
       { id: 'tone', label: 'Screentone', glyph: '▦', key: 't', group: 'colour' },
-      { id: 'tonebrush', label: 'Paint tone', glyph: '░', key: 'y', group: 'colour' },
-      { id: 'select', label: 'Select', glyph: '↖', key: 'q', group: 'edit' },
-      { id: 'selection', label: 'Select lines', glyph: '⬚', key: 'm', group: 'edit', variants: [...MARQUEE_SHAPES] },
-      { id: 'pixels', label: 'Transform', glyph: '↗', key: 'r', group: 'edit', variants: [...MARQUEE_SHAPES] },
-      { id: 'image', label: 'Position image', glyph: '▧', group: 'image' },
-      { id: 'mark', label: 'Artist mark', glyph: '✍', group: 'image' },
+      { id: 'tonebrush', label: 'Paint tone', glyph: '░', key: 'y', group: 'colour', keep: 'rare' },
+      { id: 'select', label: 'Select', glyph: '↖', key: 'q', group: 'edit', keep: 'core' },
+      { id: 'selection', label: 'Select lines', glyph: '⬚', key: 'm', group: 'edit', keep: 'rare', variants: [...MARQUEE_SHAPES] },
+      { id: 'pixels', label: 'Transform', glyph: '↗', key: 'r', group: 'edit', keep: 'core', variants: [...MARQUEE_SHAPES] },
+      { id: 'image', label: 'Position image', glyph: '▧', group: 'image', keep: 'rare' },
+      { id: 'mark', label: 'Artist mark', glyph: '✍', group: 'image', keep: 'rare' },
     ],
     tool: 'ink',
     cursor: () => (perspectiveAdjust ? 'cross' : pickingColor ? 'cross' : mode.tool === 'select' ? 'default' : mode.tool === 'image' || shapeEditor.active() ? 'move' : ['fill', 'tone', 'lines', 'vedit', 'selection', 'pixels'].includes(mode.tool) ? 'cross' : 'brush'),

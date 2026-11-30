@@ -46,6 +46,8 @@ export interface Tool {
   key?: string;
   /** Tools in the same group sit together on the rail, with a divider between groups. */
   group?: string;
+  /** When the rail is short, 'rare' tools move into More first and 'core' tools last. */
+  keep?: 'rare' | 'core';
   /** Sub-tools (CSP-style flyout). The chosen one is `variant`. */
   variants?: ToolVariant[];
   variant?: string;
@@ -812,29 +814,41 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     toolRail.scrollTop = scrollTop;
   }
 
-  /** Tools that don't fit the rail's height go into More (the current tool always stays). */
+  const leaves = (t: Tool) => (t.keep === 'rare' ? 0 : t.keep === 'core' ? 2 : 1);
+
+  /**
+   * A short rail first tightens its buttons, then moves whole tools into More (rarely used ones
+   * first). Every tool left on the rail keeps its name, and the current tool always stays.
+   */
   function fitRail(visible: Tool[], opt: HTMLElement): void {
-    toolRail.classList.remove('compact');
-    if (!toolRail.clientHeight || toolRail.scrollHeight <= toolRail.clientHeight + 1) return;
-    // first drop the labels (tooltips still name the tools), then move what still doesn't fit
-    toolRail.classList.add('compact');
-    if (toolRail.scrollHeight <= toolRail.clientHeight + 1) return;
-    const hidden: Tool[] = [];
+    const fits = () => toolRail.scrollHeight <= toolRail.clientHeight + 1;
+    toolRail.classList.remove('snug');
+    if (!toolRail.clientHeight || fits()) return;
+    toolRail.classList.add('snug');
+    if (fits()) return;
     const more = h('button', { class: 'tool rail-more', type: 'button', 'aria-label': 'More tools', 'aria-haspopup': 'menu', title: 'More tools' }, h('span', {}, '⋯'), h('em', {}, 'More'));
     toolRail.insertBefore(more, opt);
-    const buttons = () => [...toolRail.querySelectorAll<HTMLElement>('.tool:not(.rail-more)')];
-    while (toolRail.scrollHeight > toolRail.clientHeight + 1) {
-      const candidates = buttons().filter((b) => b.getAttribute('aria-pressed') !== 'true');
-      const last = candidates[candidates.length - 1];
-      if (!last || buttons().length <= 3) break;
-      const t = visible[buttons().indexOf(last)];
-      if (t) hidden.unshift(t);
-      last.remove();
-      // no separator left dangling above More
-      while (more.previousElementSibling?.tagName === 'HR') more.previousElementSibling.remove();
+    const buttons = [...toolRail.querySelectorAll<HTMLElement>('.tool:not(.rail-more)')];
+    const candidates = visible.map((tool, i) => ({ tool, el: buttons[i]! }))
+      .filter(({ el }) => el.getAttribute('aria-pressed') !== 'true')
+      .reverse()
+      .sort((x, y) => leaves(x.tool) - leaves(y.tool));
+    const gone = new Set<Tool>();
+    // dividers with nothing left between them go too
+    const tidy = () => {
+      for (const hr of toolRail.querySelectorAll('hr')) {
+        const next = hr.nextElementSibling;
+        if (!hr.previousElementSibling || !next || next.tagName === 'HR' || next === more) hr.remove();
+      }
+    };
+    for (const { tool, el } of candidates) {
+      if (fits() || visible.length - gone.size <= 3) break;
+      el.remove();
+      gone.add(tool);
+      tidy();
     }
-    if (!hidden.length) { more.remove(); return; }
-    more.addEventListener('click', () => popover(more, h('div', { role: 'menu', 'aria-label': 'More tools' }, hidden.map((t) =>
+    if (!gone.size) { more.remove(); return; }
+    more.addEventListener('click', () => popover(more, h('div', { role: 'menu', 'aria-label': 'More tools' }, visible.filter((t) => gone.has(t)).map((t) =>
       h('button', { class: 'item', type: 'button', role: 'menuitem', onclick: () => { closePopover(); selectTool(t.id); } }, glyphEl(t.label, t.glyph), t.label, t.key ? h('kbd', {}, t.key.toUpperCase()) : null))), 'right', 'More tools'));
   }
 

@@ -1895,3 +1895,11 @@ pm run package:offline writes dist-offline/inkflo-offline.zip: the build plus a 
   undo, reload with an unfinished line, page list, Send to Layout, 390 px), screenshots at 1400 px.
 - **Not verified:** physical tablet keyboard, classroom use with students, screen reader.
 - **Not done:** drag to reorder, a whole-book script on one screen, Draw toolbar labels at laptop heights.
+
+## Tool rail keeps its names, 2026-11-29
+
+- On a short window the Studio rail used to drop every label at once (Draw at 1400 × 900 was icons only). Now it
+  tightens the buttons (still 44 px), then moves whole tools into **More**: `keep: 'rare'` tools leave first and
+  `keep: 'core'` tools last (`ui/desk.ts` `fitRail`, `ui/desks/draw.ts`). The current tool always stays.
+- **Verified:** `e2e/rail.e2e.mjs` at 1300, 900, 768 and 620 px; screenshots of Draw and Layout at 900 and 620.
+- **Not changed:** Focus and Simple layouts (icon clusters). **Not checked:** a real tablet.
