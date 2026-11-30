@@ -979,19 +979,17 @@ dialog.exportcenter .content > .seg:first-child { position: sticky; top: -14px; 
 .ctx-more .seg { align-self: flex-start; }
 .ctx-more .hint { font-size: var(--fs-sm); color: var(--text-soft); }
 
-/* Tool rail on shorter screens: icons only (tooltips name them), tighter; a fade where it scrolls */
-/* .compact is set by fitRail only when the rail doesn't fit with its labels */
-.rail.compact { gap: 2px; padding: 6px 5px; }
-.rail.compact .tool { min-height: 40px; padding: 6px 2px; gap: 0; justify-content: center; }
-.rail.compact .tool em { display: none; }
-.rail.compact .tool span { font-size: var(--fs-2xl); }
-.rail.compact hr { margin: 2px auto; }
+/* Tool rail on shorter screens: tighter buttons that keep their names; what still does not fit
+   moves into More (fitRail in ui/desk.ts sets .snug). */
+.rail.snug { gap: 1px; padding: 5px 3px; }
+.rail.snug .tool { min-height: var(--tap); padding: 3px 0; gap: 1px; justify-content: center; }
+.rail.snug .tool span { font-size: var(--fs-lg); }
+.rail.snug .tool em { line-height: 1.05; }
+.rail.snug hr { margin: 1px auto; }
 .rail.more-below { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
 .rail.more-above { mask-image: linear-gradient(to top, #000 calc(100% - 28px), transparent); }
 .rail.more-above.more-below { mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 @media (max-height: 820px) {
-  .rail.compact .tool { min-height: 34px; padding: 4px 2px; }
-  .rail .tool span { font-size: var(--fs-xl); }
   .rail .railopt { padding: 5px 0; }
 }
 @media (max-width: 900px) {
