@@ -162,7 +162,7 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
               location.hash = '#desk/' + book!.id + '/' + page.id + '/print';
             } }, 'Review page ' + number),
             h('ul', { class: 'check' }, warnings.map((c) => h('li', { class: 'warn' }, c.text))))))
-        : h('p', { class: 'note flush' }, 'Preflight: nothing to fix.'),
+        : h('p', { class: 'note flush' }, 'Checks before printing: nothing to fix.'),
       coverBlock,
       h('div', { class: 'xd-end' },
         btn('Make the PDF', () => void run('Print PDF', () => exportPrintPdf(studio, { ...pr }, (m) => (progress.textContent = m)), file), true)),

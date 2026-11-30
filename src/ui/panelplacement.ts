@@ -214,7 +214,7 @@ export function panelPlacement(ctx: DeskCtx, selected: () => number | null, sele
         guides = !guides;
         preview.setAttribute('aria-pressed', String(guides));
         ctx.request();
-      } }, 'Trim & bleed');
+      } }, 'Show trim & bleed');
       if (resizeAll) return [scope, preview, h('span', { class: 'hint' }, 'Drag an outer edge or corner. Shift keeps proportions.')];
       const panel = current();
       sync(panel);

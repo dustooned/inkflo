@@ -1903,3 +1903,13 @@ pm run package:offline writes dist-offline/inkflo-offline.zip: the build plus a 
   `keep: 'core'` tools last (`ui/desk.ts` `fitRail`, `ui/desks/draw.ts`). The current tool always stays.
 - **Verified:** `e2e/rail.e2e.mjs` at 1300, 900, 768 and 620 px; screenshots of Draw and Layout at 900 and 620.
 - **Not changed:** Focus and Simple layouts (icon clusters). **Not checked:** a real tablet.
+
+## Plainer names in Layout, Caption and Print, 2026-11-30
+
+- **Layout:** Uncut → **Remove cut**; Code → **Edit as text**; "Open layout bins" → **Browse grids and saved layouts**;
+  tooltips on cut modes, Gutter, Border and Smoothing.
+- **Caption:** Letter → **Add balloon**; Type → **Text frame**; tooltips on the script buttons and Style sheet.
+- **Print:** Print kind → **Book format**; guides are **Show guides / Hide guides** with a colour key; Bleed and Safe
+  area each have a one-line explanation; Preflight → **Checks before printing**.
+- Undo labels, menus, icons and the manual use the new names. Tool ids and saved books are unchanged.
+- Started in a forked chat and finished here after it hit its usage limit.

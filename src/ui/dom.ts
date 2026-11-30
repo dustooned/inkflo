@@ -61,6 +61,12 @@ export function slider(label: string, min: number, max: number, step: number, va
   return h('label', { class: 'mini' }, label, numberStepper(input, step), out);
 }
 
+/** Give a built control a tooltip. */
+export function tipped<T extends HTMLElement>(tip: string, el: T): T {
+  el.title = tip;
+  return el;
+}
+
 /** Visible, keyboard-reachable increment buttons use the input's existing live/commit path. */
 export function numberStepper(input: HTMLInputElement, step = Number(input.step) || 1): HTMLElement {
   const label = input.getAttribute('aria-label') ?? 'Value';

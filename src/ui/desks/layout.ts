@@ -11,7 +11,7 @@ import { inGutter } from '../../geom/gutters';
 import { panelHandles } from '../../geom/gutterhandles';
 import { panelPath } from '../../render/page';
 import { variantOf, type DeskCtx, type DeskMode } from '../desk';
-import { h, seg, slider, toast } from '../dom';
+import { h, seg, slider, toast, tipped } from '../dom';
 import { centreCrossing, DEFAULT_GRID, downbeatPanel, gridLines, revealIssues, snapGridCut, staggerCentre } from '../../geom/composition';
 import { drawModularGrid } from '../composition';
 import { openGrid } from '../grid';
@@ -175,7 +175,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
   let lastWritten = '';
   const livePanels = h('ol', { class: 'script-code-live', 'aria-label': 'Panels as read so far' });
   const layoutCode = codeEditor({
-    label: 'Layout as code',
+    label: 'Layout as text',
     minHeight: 260,
     parse: (text) => parseLayoutCode(text, page),
     onLive: (text) => {
@@ -197,7 +197,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       if (!was) return;
       const now = { cuts: structuredClone(page.cuts), layout: structuredClone(page.layout) };
       const apply = (s: typeof now) => { page.cuts = structuredClone(s.cuts); page.layout = structuredClone(s.layout); };
-      studio.run({ label: 'Edit layout code', do: () => apply(now), undo: () => apply(was) }, true);
+      studio.run({ label: 'Edit layout as text', do: () => apply(now), undo: () => apply(was) }, true);
       studio.markStage(page, 'layout', 1);
       ctx.chrome();
     },
@@ -214,9 +214,9 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
     layoutCode.paint();
     paintLive();
     return h('div', { class: 'layout-code' },
-      h('div', { class: 'insp-head' }, h('div', { class: 'kick' }, 'Layout'), h('div', { class: 'ins-title' }, 'Layout as code')),
+      h('div', { class: 'insp-head' }, h('div', { class: 'kick' }, 'Layout'), h('div', { class: 'ins-title' }, 'Layout as text')),
       h('div', { class: 'sec stack' }, layoutCode.editor, layoutCode.problems,
-        h('p', { class: 'note flush' }, 'Inches from the top-left of the page. The page updates when every line reads, and each pause is one undo step. Draw on the canvas any time and the code follows.')),
+        h('p', { class: 'note flush' }, 'Inches from the top-left of the page. The page updates when every line reads, and each pause is one undo step. Draw on the canvas any time and the text follows.')),
       h('div', { class: 'sec' }, h('h4', {}, 'Panels'), livePanels),
       h('details', { class: 'sec' }, h('summary', {}, 'Legend'),
         h('dl', { class: 'code-legend' }, LAYOUT_LEGEND.flatMap((l) => [h('dt', {}, h('code', {}, l.code)), h('dd', {}, l.means)]))),
@@ -392,14 +392,14 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       { label: 'Page templates', glyph: '▦', run: templates },
       { label: 'Smooth cuts', glyph: '〜', disabled: () => !page.cuts.some((c) => isHandDrawn(c, page)), run: smoothCuts },
       { label: 'Even out', glyph: '⇔', disabled: () => !canEvenOut(page), run: () => studio.editPage(page, 'Even out', ['cuts'], (p) => (p.cuts = evenOut(p))) },
-      { label: 'Uncut', glyph: '⌫', run: () => { mode.tool = 'erase'; ctx.chrome(); ctx.request(); } },
+      { label: 'Remove cut', glyph: '⌫', run: () => { mode.tool = 'erase'; ctx.chrome(); ctx.request(); } },
     ],
     tools: [
       { id: 'knife', label: 'Knife', glyph: '⟋', key: 'k', group: 'cut', variants: [
         { id: 'across', label: 'Across page', glyph: '⟋' },
         { id: 'panel', label: 'One panel', glyph: '⟷' },
       ] },
-      { id: 'erase', label: 'Uncut', glyph: '⌫', key: 'e', group: 'cut' },
+      { id: 'erase', label: 'Remove cut', glyph: '⌫', key: 'e', group: 'cut' },
       { id: 'resize', label: 'Resize gutters', glyph: '⇔', key: 'r', group: 'edit' },
       { id: 'select', label: 'Select', glyph: '↖', key: 'q', group: 'edit' },
       { id: 'place', label: 'Transform panel', glyph: '↗', key: 'v', group: 'edit' },
@@ -419,7 +419,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
     },
     ctx(bar) {
       if (mode.tool !== 'order' && taps.length) taps = [];
-      bar.append(h('button', { class: 'btn document-option code-tool', type: 'button', 'aria-pressed': String(codeOpen), title: 'Edit the layout as numbers and code in the sidebar', onclick: () => setCodeOpen(!codeOpen) }, codeOpen ? 'Close code' : 'Code'));
+      bar.append(h('button', { class: 'btn document-option code-tool', type: 'button', 'aria-pressed': String(codeOpen), title: 'Type exact panel positions and sizes in the sidebar', onclick: () => setCodeOpen(!codeOpen) }, codeOpen ? 'Close text' : 'Edit as text'));
       const L = layoutOf(page);
       if (mode.tool === 'place' || mode.tool === 'select') {
         if (mode.tool === 'select') bar.append(h('span', { class: 'hint' }, 'Tap a panel to select it, drag to move it, or drag a gutter to resize.'));
@@ -438,14 +438,14 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       if (mode.tool === 'knife') {
         const snap = h('input', { type: 'checkbox', checked: autoShape });
         snap.addEventListener('change', () => (autoShape = snap.checked));
-        bar.append(seg<CutMode>([{ id: 'across', label: 'Across page' }, { id: 'panel', label: 'One panel' }], cutMode(), (v) => ctx.setVariant('knife', v), 'Cut mode'),
+        bar.append(seg<CutMode>([{ id: 'across', label: 'Across page', hint: 'Cuts every panel along your swipe' }, { id: 'panel', label: 'One panel', hint: 'Cuts only the first panel you cross' }], cutMode(), (v) => ctx.setVariant('knife', v), 'Cut mode'),
           h('label', { class: 'mini', title: 'Hold at the end of a cut: it snaps to a straight line, an arc, a zig-zag or a smooth curve. Keep holding and drag to adjust.' }, snap, 'Auto Shape'));
       }
       bar.append(
-        slider('Gutter', 0, 2, 0.01, L.gutter, (v) => `${v.toFixed(2)}″`, (v) => setLayout({ gutter: v }, false), (v) => setLayout({ gutter: v }, true)),
-        slider('Border', 0, 0.12, 0.005, L.border, (v) => `${(v * 72).toFixed(1)}pt`, (v) => setLayout({ border: v }, false), (v) => setLayout({ border: v }, true)),
+        tipped('The space between panels', slider('Gutter', 0, 2, 0.01, L.gutter, (v) => `${v.toFixed(2)}″`, (v) => setLayout({ gutter: v }, false), (v) => setLayout({ gutter: v }, true))),
+        tipped('The thickness of panel borders', slider('Border', 0, 0.12, 0.005, L.border, (v) => `${(v * 72).toFixed(1)}pt`, (v) => setLayout({ border: v }, false), (v) => setLayout({ border: v }, true))),
         h('span', { title: 'Rounds the bends in cuts you draw with the Knife. Straight cuts stay straight: bend a gutter with Curve edges (B).' },
-          slider('Smoothing', 0, 100, 5, Math.round(smoothOf(L) * 100), (v) => `${v}%`, (v) => setLayout({ smooth: v / 100 }, false), (v) => setLayout({ smooth: v / 100 }, true))),
+          tipped('How round the bends are in cuts you draw', slider('Smoothing', 0, 100, 5, Math.round(smoothOf(L) * 100), (v) => `${v}%`, (v) => setLayout({ smooth: v / 100 }, false), (v) => setLayout({ smooth: v / 100 }, true)))),
         h('button', { class: 'btn', type: 'button', disabled: !page.cuts.some((c) => isHandDrawn(c, page)), title: 'Take the wobble out of hand-drawn cuts: straight where they are nearly straight, curved where they curve', onclick: smoothCuts }, 'Smooth cuts'),
         h('button', { class: 'btn document-option', type: 'button', disabled: !canEvenOut(page), title: 'Evenly space a straight grid', onclick: () => studio.editPage(page, 'Even out', ['cuts'], (p) => (p.cuts = evenOut(p))) }, 'Even out'),
         h('span', { class: 'hint' }, mode.tool === 'knife' ? (cutMode() === 'panel' ? 'Draw a line through a panel. It runs on to the panel’s borders.' : 'Draw a line across the page. It runs on to the page edges.') : mode.tool === 'resize' ? 'Drag a gutter or panel handle' : mode.tool === 'curve' ? 'Select a gutter, then drag a Bézier handle' : 'Click a gutter to remove it'),
@@ -511,13 +511,13 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       el.append(
         h('div', { class: 'sec stack' }, h('h4', {}, 'Grids and saved layouts'),
           h('p', { class: 'note flush' }, 'Tap a grid to lay out the page, or drag it onto a panel to split just that panel.'),
-          h('button', { class: 'btn', type: 'button', onclick: () => side.open('bins') }, 'Open layout bins')),
+          h('button', { class: 'btn', type: 'button', onclick: () => side.open('bins') }, 'Browse grids and saved layouts')),
       );
       const grid = page.grid ?? book.fixedGrid;
       const show = h('input', { type: 'checkbox', checked: showGrid, disabled: !grid });
       show.addEventListener('change', () => { showGrid = show.checked; ctx.request(); });
       el.append(h('div', { class: 'sec' }, h('h4', {}, 'Modular grid'),
-        h('label', { class: 'mini' }, show, 'Show guides and snap Knife'),
+        h('label', { class: 'mini' }, show, 'Show grid guides and snap cuts to them'),
         grid ? h('p', { class: 'note' }, grid.columns.length + ' columns × ' + grid.rows.length + ' rows' + (book.fixedGrid ? ' · book grid enabled' : '')) : null,
         h('button', { class: 'btn', type: 'button', onclick: () => openGrid(ctx, grid ?? DEFAULT_GRID) }, 'Grid settings')));
       if (p) {
@@ -563,7 +563,7 @@ export function layoutDesk(ctx: DeskCtx): DeskMode {
       return [
         { label: 'Across page', key: 'K', checked: mode.tool === 'knife' && knife === 'across', run: use('knife', 'across') },
         { label: 'One panel', checked: mode.tool === 'knife' && knife === 'panel', run: use('knife', 'panel') },
-        { label: 'Uncut', key: 'E', checked: mode.tool === 'erase', run: use('erase') },
+        { label: 'Remove cut', key: 'E', checked: mode.tool === 'erase', run: use('erase') },
         { label: 'Resize gutters', key: 'R', checked: mode.tool === 'resize', run: use('resize') },
         { label: 'Select', key: 'Q', checked: mode.tool === 'select', run: use('select') },
         { label: 'Transform panel', key: 'V', checked: mode.tool === 'place', run: use('place') },

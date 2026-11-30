@@ -70,13 +70,13 @@ export function printDesk(ctx: DeskCtx): DeskMode {
       const spec = printOf(book);
       const groups = new Map<KindGroup, typeof PRINT_KINDS>();
       for (const k of PRINT_KINDS) groups.set(k.group, [...(groups.get(k.group) ?? []), k]);
-      const sel = h('select', { 'aria-label': 'Print kind' },
+      const sel = h('select', { 'aria-label': 'Book format' },
         [...groups.entries()].map(([g, ks]) => h('optgroup', { label: g }, ks.map((k) => h('option', { value: k.id, selected: k.id === spec.kind }, `${k.label} · ${size(k.w, k.h)}`)))),
         h('option', { value: 'custom', selected: !kindById(spec.kind) }, 'Custom'));
       sel.addEventListener('change', () => void pickKind(sel.value));
       bar.append(
-        h('label', { class: 'mini' }, 'Print kind', sel),
-        seg([{ id: 'all', label: 'Trim · bleed · safe' }, { id: 'none', label: 'Clean' }], guides, (v) => { guides = v; ctx.chrome(); ctx.request(); }, 'Guides'),
+        h('label', { class: 'mini' }, 'Book format', sel),
+        seg([{ id: 'all', label: 'Show guides', hint: 'Black ticks: where the page is trimmed. Red dashes: bleed. Green dashes: safe area.' }, { id: 'none', label: 'Hide guides', hint: 'Just the page' }], guides, (v) => { guides = v; ctx.chrome(); ctx.request(); }, 'Guides'),
         h('span', { class: 'hint' }, `${size(page.widthIn, page.heightIn)} trim · ${inch(spec.bleed)} bleed · ${inch(spec.safe)} safe · ${BINDING_LABEL[spec.binding]}${spec.rtl ? ' · right to left' : ''}`),
       );
     },
@@ -91,13 +91,13 @@ export function printDesk(ctx: DeskCtx): DeskMode {
         ctx.chrome();
         ctx.request();
       };
-      const num = (label: string, v: number, onSet: (x: number) => void, max: number) => {
+      const num = (label: string, v: number, onSet: (x: number) => void, max: number, note: string) => {
         const i = h('input', { type: 'number', min: 0, max, step: 0.025, value: v, 'aria-label': label, class: 'w-76' });
         i.addEventListener('change', () => {
           const x = Number(i.value);
           if (Number.isFinite(x) && x >= 0 && x <= max) onSet(x);
         });
-        return h('label', { class: 'field' }, label, h('span', {}, i, ` in (${mmOf(v)})`));
+        return h('label', { class: 'field' }, label, h('span', {}, i, ` in (${mmOf(v)})`), h('small', {}, note));
       };
       const binding = h('select', { 'aria-label': 'Binding' }, (Object.keys(BINDING_LABEL) as Binding[]).map((b) => h('option', { value: b, selected: b === spec.binding }, BINDING_LABEL[b])));
       binding.addEventListener('change', () => set({ binding: binding.value as Binding }));
@@ -117,8 +117,8 @@ export function printDesk(ctx: DeskCtx): DeskMode {
           } }, 'Apply size')),
         h('div', { class: 'sec stack' }, h('h4', {}, kind ? kind.label : 'Custom print'),
           kind ? h('p', { class: 'note' }, `${size(kind.w, kind.h)}. ${kind.note} Suggested ${kind.dpi} dpi (this book: ${book.dpi}). Sizes are common values: always confirm with your printer.`) : null,
-          num('Bleed', spec.bleed, (x) => set({ bleed: x }), 1),
-          num('Safe area', spec.safe, (x) => set({ safe: x }), 2),
+          num('Bleed', spec.bleed, (x) => set({ bleed: x }), 1, 'Art that touches the edge should run this far past it. It gets trimmed off.'),
+          num('Safe area', spec.safe, (x) => set({ safe: x }), 2, 'Keep words and faces at least this far inside the edge.'),
           h('label', { class: 'field' }, 'Binding', binding),
           h('label', { class: 'field' }, 'Blank pages go', blanks),
           h('label', { class: 'mini' }, rtl, 'Reads right to left (manga)')),
@@ -126,7 +126,7 @@ export function printDesk(ctx: DeskCtx): DeskMode {
           h('ul', { class: 'check' },
             h('li', { class: count.blanks ? 'warn' : '' }, count.blanks ? count.message : `${book.pages.length} pages: fits ${spec.binding === 'saddle' ? 'a booklet (multiple of 4)' : spec.binding === 'perfect' || spec.binding === 'hardcover' ? 'a bound book (even)' : 'loose pages'}.`),
             spec.binding === 'perfect' || spec.binding === 'hardcover' ? h('li', { class: 'info' }, `Spine about ${inch(spineWidth(count.total))} on standard 50 lb paper (ask your printer for theirs).`) : null)),
-        h('div', { class: 'sec' }, h('h4', {}, 'Preflight'), h('ul', { class: 'check' }, checks.map((c) => h('li', { class: c.level === 'ok' ? '' : c.level }, c.text)))),
+        h('div', { class: 'sec' }, h('h4', {}, 'Checks before printing'), h('ul', { class: 'check' }, checks.map((c) => h('li', { class: c.level === 'ok' ? '' : c.level }, c.text)))),
         h('div', { class: 'sec stack' }, h('h4', {}, 'Print and export'),
           h('button', { class: 'btn primary', type: 'button', onclick: () => openExport(studio, 'print') }, 'Print it…'),
           h('button', { class: 'btn', type: 'button', onclick: () => openExport(studio, 'files') }, 'Export files…'),
