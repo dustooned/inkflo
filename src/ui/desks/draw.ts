@@ -25,7 +25,7 @@ import { openBookAssets } from '../bookassets';
 import { MARQUEE_SHAPES, marqueeShape } from '../marquee';
 import { closePopover, popover } from '../popover';
 import type { SymmetryMode } from '../../engine/core/adjust';
-import { layerKit, paintFill, passForType, rebuildPage, refAlpha, strokeStyle, wallLayers, type FillPaint, type LinePass } from '../../draw/replay';
+import { layerKit, paintFill, passForType, rebuildPage, refAlpha, strokeStyle, wallLayers, withStrokePoints, type FillPaint, type LinePass } from '../../draw/replay';
 import { FILL_THRESHOLD, FillKit, flatColours, openEnds } from '../../draw/fillkit';
 import type { Panel } from '../../geom/carve';
 import { planeCanvas, touchLayer } from '../../draw/residency';
@@ -52,7 +52,7 @@ import { openPerspective, setupAt, commitSetupAt } from '../perspective';
 import { constructionLines, measuringPoint, type PerspectiveSetup } from '../../geom/perspective';
 import { drawPerspectiveGuides, movePerspectiveHandle, perspectiveHandles } from '../perspectiveguides';
 import { sideChoice } from '../binpanel';
-import { brushWidth, eraseStrokes, hitStroke, pointAt, removePoint, reshape, scaleWidth, simplify, smooth, type VectorErase } from '../../draw/vectoredit';
+import { brushWidth, eraseStrokes, hasCapturedInput, hitStroke, pointAt, removePoint, reshape, scaleWidth, simplify, smooth, type VectorErase } from '../../draw/vectoredit';
 
 type SizedTool = 'pencil' | 'ink' | 'eraser';
 const MIN_SIZE = 0.25;
@@ -422,9 +422,10 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       before += b; after += a;
       if (a < b) { editVector(layer.id, 'Simplify lines', next); changed++; }
     }
-    if (!changed) { toast('These lines are already as simple as this setting makes them.', 2000); return; }
+    const protectedInput = layers.some((l) => l.strokes.some(hasCapturedInput));
+    if (!changed) { toast(protectedInput ? 'Captured pen samples are kept to preserve tilt and speed. Other lines are already simple.' : 'These lines are already as simple as this setting makes them.', 3000); return; }
     if (changed > 1) studio.history.combine(changed, 'Simplify lines');
-    toast(`${before.toLocaleString()} → ${after.toLocaleString()} points${layers.length > 1 ? ` on ${layers.length} vector layers` : ` on “${layers[0]!.name}”`}.`, 2400);
+    toast(`${before.toLocaleString()} → ${after.toLocaleString()} points${layers.length > 1 ? ` on ${layers.length} vector layers` : ` on “${layers[0]!.name}”`}.${protectedInput ? ' Captured pen samples kept to preserve tilt and speed.' : ''}`, 3000);
     ctx.chrome();
     ctx.request();
   }
@@ -810,10 +811,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     const pts = l.record.points;
     if (l.vector) {
       if (!pts.length) return;
-      const stroke = l.stroke;
+      const stroke = withStrokePoints(l.stroke, pts, dpi);
       if (l.record.brush.vectorStyle) stroke.styledVector = true;
-      stroke.pts = pts.map((q) => ({ x: q.x / dpi, y: q.y / dpi }));
-      stroke.pressure = pts.map((q) => Math.max(0, Math.min(1, q.pressure)));
       // thin out the points as the line lands (a ruler or shape is already exact)
       const eps = POINTS_EPS[ink.vectorPoints ?? 'light'];
       const landed = eps && !l.shape && stroke.pts.length > 2 ? simplify(stroke, eps) : stroke;
@@ -834,9 +833,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     }
     const commit = engine.commit(corrected || !!l.shape);
     if (!commit) return;
-    const stroke = l.stroke;
-    stroke.pts = pts.map((q) => ({ x: q.x / dpi, y: q.y / dpi }));
-    stroke.pressure = pts.map((q) => Math.max(0, Math.min(1, q.pressure)));
+    const stroke = withStrokePoints(l.stroke, pts, dpi);
     const canvas = art.planes[l.layerId]!;
     const id = l.layerId;
     keepResident();
@@ -1338,7 +1335,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       engine.begin(rec, null);
       const c = engine.commit(true);
       if (c) commits.push(c);
-      strokes.push(stroke);
+      strokes.push(withStrokePoints(stroke, rec.points, dpi));
     });
     const id = layer.id;
     keepResident();
@@ -2080,8 +2077,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         const level = ink.vectorPoints ?? 'light';
         const targets = vectorTargets();
         bar.append(
-          h('span', { class: 'mini', title: 'How many points each new vector line keeps. Fewer points: lighter files and easier editing.' }, 'Points'),
-          seg<PointsLevel>(POINTS_LEVELS, level, (v) => { ink.vectorPoints = v; saveInk(); ctx.chrome(); }, 'Points per line'),
+          h('span', { class: 'mini', title: 'Simplify older lines. Captured pen samples stay intact to preserve tilt and speed.' }, 'Simplify'),
+          seg<PointsLevel>(POINTS_LEVELS, level, (v) => { ink.vectorPoints = v; saveInk(); ctx.chrome(); }, 'Simplification'),
           h('button', { class: 'btn', type: 'button', disabled: !targets.some((l) => l.strokes.length), title: active()?.layer.vector ? 'Simplify every line on this vector layer (one undo step)' : 'Simplify every vector line on this page (one undo step)', onclick: () => simplifyLayer(level === 'off' ? 'light' : level) }, 'Simplify lines'));
         if (mode.tool === 'vpen') bar.append(h('span', { class: 'hint' }, 'Editable lines on a vector layer. Reshape and re-weight them with Edit lines (A).'));
       }
@@ -2101,7 +2098,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
               h('b', {}, `${(sel.w * 72).toFixed(1)}pt`),
               h('button', { class: 'btn', type: 'button', title: 'Thicker line', onclick: () => changeSelected('Thicker line', (x) => scaleWidth(x, 1.2)) }, '+')),
             h('button', { class: 'btn', type: 'button', title: 'Smooth out wobbles', onclick: () => changeSelected('Smooth line', (x) => smooth(x, 3)) }, 'Smooth'),
-            h('button', { class: 'btn', type: 'button', title: 'Drop points the line does not need', onclick: () => { const n = sel.pts.length; changeSelected('Simplify line', (x) => simplify(x, Math.max(0.006, POINTS_EPS[ink.vectorPoints ?? 'light']))); const m = vsel ? findLayer(page, vsel.layerId)?.layer.strokes[vsel.index]?.pts.length : 0; toast(`${n} → ${m ?? n} points.`, 1400); } }, 'Simplify'),
+            h('button', { class: 'btn', type: 'button', disabled: hasCapturedInput(sel), title: hasCapturedInput(sel) ? 'Pen samples are kept to preserve tilt and speed' : 'Drop points the line does not need', onclick: () => { const n = sel.pts.length; changeSelected('Simplify line', (x) => simplify(x, Math.max(0.006, POINTS_EPS[ink.vectorPoints ?? 'light']))); const m = vsel ? findLayer(page, vsel.layerId)?.layer.strokes[vsel.index]?.pts.length : 0; toast(`${n} → ${m ?? n} points.`, 1400); } }, 'Simplify'),
             h('button', { class: 'btn', type: 'button', title: 'Reset width changes along the line', onclick: () => changeSelected('Even width', (x) => { const { pw: _pw, ...rest } = x; return rest; }) }, 'Even width'),
             h('button', { class: 'btn danger', type: 'button', title: 'Delete line (Del)', onclick: () => changeSelected('Delete line', () => null) }, 'Delete'),
           );

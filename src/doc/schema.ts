@@ -230,6 +230,21 @@ function stroke(v: unknown, path: string): Stroke {
     if (p.length !== s.pts.length) fail(`${path}.pressure`, `should have one value per point (${s.pts.length})`);
     s.pressure = p;
   }
+  for (const key of ['tiltX', 'tiltY', 'time'] as const) {
+    if (o[key] === undefined) continue;
+    const values = arr(o[key], `${path}.${key}`).map((v, i) => {
+      const n = num(v, `${path}.${key}[${i}]`);
+      if (key === 'time' ? n < 0 : n < -90 || n > 90) fail(`${path}.${key}[${i}]`, key === 'time' ? 'should be nonnegative' : 'should be from -90 to 90');
+      return n;
+    });
+    if (values.length !== s.pts.length) fail(`${path}.${key}`, `should have one value per point (${s.pts.length})`);
+    if (key === 'time' && values.some((v, i) => i > 0 && v < values[i - 1]!)) fail(`${path}.time`, 'should be nondecreasing');
+    s[key] = values;
+  }
+  if (o.timeDpi !== undefined) {
+    if (!s.time) fail(`${path}.timeDpi`, 'requires captured time');
+    s.timeDpi = pos(o.timeDpi, `${path}.timeDpi`);
+  }
   if (o.pw !== undefined) {
     const pw = arr(o.pw, `${path}.pw`).map((x, i) => {
       const n = num(x, `${path}.pw[${i}]`);

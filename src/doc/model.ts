@@ -156,6 +156,13 @@ export function sheetOf(book: Pick<Book, 'lettering'>): LetterSheet {
 export interface Stroke {
   pts: Pt[];
   pressure?: number[];
+  /** Captured page-relative pen tilt in degrees, parallel to pts. Missing = upright. */
+  tiltX?: number[];
+  tiltY?: number[];
+  /** Captured elapsed milliseconds, parallel to pts and nondecreasing. Missing = legacy synthetic timing. */
+  time?: number[];
+  /** DPI at which time was captured; replay scales time with pixels to retain speed dynamics. */
+  timeDpi?: number;
   /** Base width in page units. */
   w: number;
   brushId: string;

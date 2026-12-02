@@ -8,6 +8,7 @@ import type { V } from '../engine/core/quickshape';
 import { unionRect } from '../engine/core/selxform';
 import type { StrokeRecord } from '../engine/core/stroke';
 import { renderVectorLayer } from '../render/vector';
+import { withStrokePoints } from '../draw/replay';
 import type { DeskCtx } from './desk';
 import { h, seg, toast } from './dom';
 
@@ -78,7 +79,7 @@ export function quickShapeEditor(ctx: DeskCtx, engine: RasterEngine, editVector:
   }
 
   function replacement(stroke: Stroke, points: StrokeRecord['points']): Stroke {
-    return { ...stroke, pts: points.map((p) => ({ x: p.x / dpi, y: p.y / dpi })), pressure: points.map((p) => p.pressure) };
+    return withStrokePoints(stroke, points, dpi);
   }
 
   function render(target: NonNullable<ReturnType<typeof current>>, shape: InkShape): HTMLCanvasElement | null {
