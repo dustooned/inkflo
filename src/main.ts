@@ -4,6 +4,7 @@ import { Studio } from './app/studio';
 import { STAGES, type Stage } from './doc/model';
 import { renderBook } from './ui/bookview';
 import { renderDesk } from './ui/desk';
+import { clearTrail } from './ui/deskmotion';
 import { h, toast } from './ui/dom';
 import { renderHome } from './ui/home';
 import { applyTheme } from './ui/prefs';
@@ -42,6 +43,7 @@ async function boot(): Promise<void> {
     const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
     try {
       if (parts[0] === 'book' && parts[1]) {
+        clearTrail();
         const off = await renderBook(root, studio, parts[1], go);
         if (my === seq) cleanup = off;
         else off();
@@ -55,6 +57,7 @@ async function boot(): Promise<void> {
         return;
       }
       await studio.close();
+      clearTrail();
       if (my === seq) await renderHome(root, studio, go, parts[0] === 'home' ? parts[1] : undefined);
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), 5000);
