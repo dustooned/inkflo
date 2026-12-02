@@ -1,11 +1,12 @@
 import { askToReduce } from './reducechoice';
-import { findLayer, newLayer, type BookAsset, type LayerGroup, type PlacedImage, type Pt } from '../doc/model';
+import { findLayer, newLayer, sheetOf, type BookAsset, type LayerGroup, type PlacedImage, type Pt } from '../doc/model';
 import { mapPanelPoint, panelAt } from '../geom/carve';
 import { invert, type Mat } from '../engine/core/selxform';
 import { groupAt, groupLabel, insertIndex, panelForGroup } from '../geom/groups';
 import { fitImage, hitsImage, imageDpi, imagePoint, type PlacementBox } from '../geom/placement';
 import { decodePngInto, makeCanvas } from '../io/canvasops';
-import { ART_ACCEPT, ImportCancelled, readAssetImage } from '../io/bookassets';
+import { ART_ACCEPT, IMAGE_ACCEPT, ImportCancelled, readAssetImage } from '../io/bookassets';
+import { renderPage } from '../render/page';
 import { isDopeFile, readDopeFrames } from '../io/from2dopecanvas';
 import { touchLayer } from '../draw/residency';
 import { cleanCutout, toImageUnits } from '../geom/collage';
@@ -86,6 +87,104 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
     ctx.chrome();
     ctx.request();
   };
+
+  function replace(): void {
+    const item = get();
+    if (!item || item.layer.locked || item.group.locked) return;
+    const id = item.layer.id;
+    const original = structuredClone(item.image);
+    const source = art.planes[id];
+    const revision = art.revs[id];
+    if (!source?.width) { toast('This image is not loaded yet. Try again in a moment.'); return; }
+    let candidate: HTMLCanvasElement | null = null;
+    let next = original;
+    let reading = false;
+    let version = 0;
+    const file = h('input', { type: 'file', accept: IMAGE_ACCEPT, 'aria-label': 'Replacement image file' });
+    const status = h('p', { class: 'note', role: 'status' }, 'Choose the revised PNG exported from Affinity, or a JPEG or WebP.');
+    const preview = h('canvas', { 'aria-label': 'Replacement page preview', style: 'max-width:100%;max-height:50vh;object-fit:contain;display:block;margin:auto' });
+    const sizing = h('select', { 'aria-label': 'Replacement sizing' }, h('option', { value: 'fit' }, 'Fit'), h('option', { value: 'fill' }, 'Fill'));
+    const choices = h('label', { class: 'field', hidden: true, style: 'display:none' }, 'Different aspect ratio: fit inside or fill the previous image area', sizing);
+    const apply = h('button', { class: 'btn primary', type: 'submit', disabled: true }, 'Replace image');
+    const form = h('form', {}, h('header', {}, h('h2', {}, 'Replace image')),
+      h('div', { class: 'content' }, h('label', { class: 'field' }, 'Revised artwork', file), choices, preview, status),
+      h('footer', {}, h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, 'Cancel'), apply));
+    const d = h('dialog', { 'aria-label': 'Replace image' }, form);
+    const valid = () => {
+      const current = findLayer(page, id);
+      return ctx.stage.isConnected && studio.book === ctx.book && ctx.book.pages.includes(page)
+        && current?.layer.image && !current.layer.locked && !current.group.locked && current.group.id === item.group.id
+        && JSON.stringify(current.layer.image) === JSON.stringify(original) && art.planes[id] === source && art.revs[id] === revision;
+    };
+    function draw(): void {
+      if (!candidate) return;
+      next = { ...original, pixelWidth: candidate.width, pixelHeight: candidate.height };
+      if (!choices.hidden) {
+        next = fitImage(next, { x0: original.x - original.width / 2, y0: original.y - original.height / 2,
+          x1: original.x + original.width / 2, y1: original.y + original.height / 2 }, sizing.value === 'fill');
+        next.rotation = original.rotation;
+      }
+      // Render an isolated draft: previewing never changes the document or its live pixels.
+      const draft = structuredClone(page);
+      findLayer(draft, id)!.layer.image = next;
+      preview.width = 500;
+      preview.height = Math.round(500 * page.heightIn / page.widthIn);
+      renderPage(preview.getContext('2d')!, draft, { ...art, planes: { ...art.planes, [id]: candidate } },
+        { scale: 500 / page.widthIn, sheet: sheetOf(ctx.book) });
+    }
+    sizing.addEventListener('change', draw);
+    file.addEventListener('change', async () => {
+      const token = ++version;
+      candidate = null;
+      apply.disabled = true;
+      choices.hidden = true;
+      choices.style.display = 'none';
+      preview.width = preview.height = 0;
+      const f = file.files?.[0];
+      if (!f) { status.textContent = 'Choose revised artwork to preview.'; return; }
+      reading = true;
+      status.textContent = 'Reading image…';
+      try {
+        const result = await readAssetImage(f, askToReduce);
+        if (!d.open || token !== version) return;
+        if (!valid()) throw new Error('The selected image changed. Cancel and reopen Replace image.');
+        candidate = result.canvas;
+        choices.hidden = candidate.width * original.pixelHeight === candidate.height * original.pixelWidth;
+        choices.style.display = choices.hidden ? 'none' : '';
+        sizing.value = 'fit';
+        draw();
+        status.textContent = `${candidate.width} × ${candidate.height} px${result.reduced ? ' · reduced working copy' : ''}. Review the page before replacing.`
+          + (choices.hidden ? ' Placement and crop stay unchanged.' : ' Fit keeps all artwork; Fill may extend beyond the previous area. Existing panel clipping and crop still apply.');
+        apply.disabled = false;
+      } catch (e) {
+        if (d.open && token === version) status.textContent = e instanceof Error ? e.message : 'Could not read this image.';
+      } finally { if (token === version) reading = false; }
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (reading || !candidate || apply.disabled) return;
+      if (!valid()) { apply.disabled = true; status.textContent = 'The selected image changed. Cancel and reopen Replace image.'; return; }
+      // Keep the live canvas object: earlier paint history may still hold a reference to it.
+      const before = makeCanvas(source.width, source.height);
+      before.getContext('2d')!.drawImage(source, 0, 0);
+      const after = candidate;
+      const metadata = structuredClone(next);
+      const write = (pixels: HTMLCanvasElement, image: PlacedImage) => {
+        source.width = pixels.width; source.height = pixels.height;
+        source.getContext('2d')!.drawImage(pixels, 0, 0);
+        art.planeSizes[id] = { width: pixels.width, height: pixels.height };
+        findLayer(page, id)!.layer.image = structuredClone(image);
+        touchLayer(art, id);
+      };
+      studio.pinDrawn(art);
+      studio.run({ label: 'Replace image', drawings: [{ id: page.id }], do: () => write(after, metadata), undo: () => write(before, original) });
+      d.close();
+      ctx.chrome(); ctx.request();
+    });
+    d.addEventListener('close', () => { ++version; d.remove(); });
+    document.body.append(d);
+    d.showModal();
+  }
 
   function open(asset?: BookAsset): void {
     const panels = ctx.panels();
@@ -223,6 +322,7 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
     credit.addEventListener('change', () => commit(layer.id, { ...image, credit: credit.value.trim() || undefined }, 'Edit image credit'));
     const span = Math.max(page.widthIn, page.heightIn);
     return h('div', { class: 'sec image-inspector' }, h('h4', {}, layer.name),
+      h('button', { class: 'btn', type: 'button', disabled: locked, onclick: replace }, 'Replace image'),
       imageDpi(image) < ctx.book.dpi
         ? h('p', { class: 'warnline' }, image.pixelWidth + ' × ' + image.pixelHeight + ' px · ' + imageDpi(image) + ' dpi at placed size, below this book’s ' + ctx.book.dpi + ' dpi. It may print soft; place it smaller or use a larger source.')
         : h('p', { class: 'note' }, image.pixelWidth + ' × ' + image.pixelHeight + ' px · ' + imageDpi(image) + ' dpi at placed size'),
