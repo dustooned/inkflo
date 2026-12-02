@@ -5,6 +5,23 @@ Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-
 Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-check is at
 `/selfcheck.html`. Checks: `npm test` (291 tests), `npx tsc --noEmit`, `npx vite build`.
 
+## Replace placed artwork, 2026-12-01
+
+- Select a placed image in Draw and choose **Replace image** in its inspector. Choose an exported
+  PNG (including transparency), JPEG or WebP and review the page preview before applying.
+- Same-ratio replacements retain layer identity, stack position, panel clipping, physical placement,
+  rotation, collage crop and credit. Different ratios offer Fit and Fill relative to the previous
+  image's area, retaining its centre and rotation. Fill can extend beyond that area; existing panel
+  clipping and collage crops still apply. Source pixels remain whole.
+- The existing decoder, resident layer canvases, revision tracking, autosave and book history handle
+  the replacement. One undo step restores both pixels and image metadata. Cancel and decode failures
+  leave the current artwork intact; locked layers and groups cannot be replaced.
+- Validation: `e2e/replace-image.e2e.mjs` passes both browser cases (transparent PNG placement,
+  page preview, positioning, rotation, crop, credit, caption/order, undo/redo, saved reload,
+  Fit/Fill, Cancel, Escape, empty selection and corrupt input). All 668 unit tests pass, one is
+  skipped. Typecheck and production build pass; Windows esbuild required a project-local temp folder.
+- Batch replacement, SVG and Affinity scripting remain separate follow-ups.
+
 ## Numeric increment controls and handoff check, 2026-11-29
 
 - Numeric fields in Perspective and Staging, the shared range sliders, and brush size/opacity now
