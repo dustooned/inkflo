@@ -2418,7 +2418,15 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     },
     states() {
       const p = prefs();
+      const pinned = target === 'layer' ? active()?.layer : undefined;
+      /** Switch a flag off on the pinned layer as one undo step. */
+      const unflag = (label: string, flag: 'lockAlpha' | 'clipBelow') => () => {
+        const id = pinned?.id;
+        if (id) studio.editPage(page, label, ['groups'], (pg) => { for (const g of pg.groups) for (const l of g.layers) if (l.id === id) delete l[flag]; });
+      };
       const turnOff: Partial<Record<OnStateId, () => void>> = {
+        lock: unflag('Unlock transparent pixels', 'lockAlpha'),
+        clip: unflag('Unclip layer', 'clipBelow'),
         layer: () => setTarget('auto'),
         symmetry: () => { ink.symmetry = 'off'; saveInk(); },
         ruler: () => { ink.ruler.kind = 'off'; saveInk(); },
@@ -2427,7 +2435,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         finger: () => setPrefs({ fingerDrawing: true }),
       };
       return onStates({
-        pinnedLayer: target === 'layer' ? active()?.layer.name ?? null : null,
+        pinnedLayer: pinned?.name ?? null, lockAlpha: !!pinned?.lockAlpha, clipBelow: !!pinned?.clipBelow,
         symmetry: ink.symmetry, ruler: ink.ruler.kind, guide: p.guide, snapGuide: p.snapGuide,
         transparentColour: inkClear, finger: p.fingerDrawing,
       }).flatMap((s) => { const run = turnOff[s.id]; return run ? [{ ...s, run }] : []; });
