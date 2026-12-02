@@ -3,6 +3,11 @@
 2026-12-01. Research only; no Inkflo runtime changes. This pass extends and corrects
 [the original package study](csp-simple-mode.md) and [palette inventory](csp-ui-and-palettes.md).
 
+**December 2 integration:** the first [tablet workspace polish](tablet-workspace-polish.md) implements
+persistent Layers access and mirrored handedness, and adds a mode-continuity browser regression.
+The source observations below retain their December 1 baseline; they are not a description of
+the resulting UI. This does not complete the physical-tablet study at the end of this report.
+
 ## What the evidence actually establishes
 
 **Observed, shipped artifact:** the installed Windows executable is CSP **5.0.4**, SHA-256

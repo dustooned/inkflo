@@ -98,6 +98,8 @@ export interface DeskMode {
   ctx(host: HTMLElement): void;
   actions?: ChromeAction[];
   sidebar?: HTMLElement;
+  /** Persistent canvas controls in Simple/Focus; the desk stays mounted across layout changes. */
+  compactControls?: HTMLElement;
   resetOptions?: () => void;
   inspector(host: HTMLElement): void;
   cursor?(): string;
@@ -720,7 +722,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       h('h4', {}, t.label, compact && t.key ? h('kbd', { class: 'flyout-key' }, t.key.toUpperCase()) : null),
       t.variants!.map((v) =>
         h('button', { class: 'item', type: 'button', role: 'menuitemradio', 'aria-checked': String(v.id === t.variant), onclick: () => { closePopover(); mode.tool = t.id; ctx.setVariant(t.id, v.id); } },
-          glyphEl(v.label, v.glyph), v.label, v.key ? h('kbd', {}, v.key.toUpperCase()) : null))), compact ? 'left' : 'right', `${t.label} options`);
+          glyphEl(v.label, v.glyph), v.label, v.key ? h('kbd', {}, v.key.toUpperCase()) : null))), compact && prefs().handed !== 'left' ? 'left' : 'right', `${t.label} options`);
   }
 
   function customize(anchor: HTMLElement): void {
@@ -817,7 +819,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     if (simple) {
       const more = h('button', { class: 'tool', type: 'button', 'aria-label': 'More tools', 'aria-haspopup': 'dialog' }, h('span', {}, '⋯'), h('em', {}, 'More'));
       more.addEventListener('click', () => popover(more, h('div', {}, available.filter((t) => !essentials.has(t.id)).map((t) =>
-        h('button', { class: 'item', type: 'button', onclick: () => { closePopover(); selectTool(t.id); } }, glyphEl(t.label, t.glyph), t.label, t.key ? h('kbd', {}, t.key.toUpperCase()) : null))), 'left', 'More tools'));
+        h('button', { class: 'item', type: 'button', onclick: () => { closePopover(); selectTool(t.id); } }, glyphEl(t.label, t.glyph), t.label, t.key ? h('kbd', {}, t.key.toUpperCase()) : null))), prefs().handed === 'left' ? 'right' : 'left', 'More tools'));
       items.push(more);
     }
     toolRail.replaceChildren(...items, opt);
@@ -1004,7 +1006,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   // Secondary view buttons; on narrow screens (iPad portrait) they fold into one View menu so
   // the bar never pushes Export off-screen.
   const headerSpread = spreadButton(studio, page, stage, go);
-  const headerDisplay = displayButton(true, composition);
+  const headerDisplay = displayButton(true, composition, true);
   const headerSimple = stage === 'draw' ? h('button', { class: 'btn simple-toggle', type: 'button', onclick: () => setPrefs({ layout: prefs().layout === 'simple' ? 'studio' : 'simple' }) }, 'Simple / Studio') : null;
   const headerFocus = layoutBtn('⤢', 'Focus layout');
   const barExtras = [headerSpread, headerDisplay,
@@ -1065,7 +1067,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       exportHeader),
     ctxBar,
     h('div', { class: `work${mode.tools.length ? '' : ' norail'}` }, toolRail, stageEl, insp),
-    rail, top, compactStatus, message.el,
+    rail, top, compactStatus, message.el, mode.compactControls ?? null,
   );
   let inspectorTrigger: HTMLElement | null = null;
   const toggleInspector = (trigger?: HTMLElement) => {
@@ -1089,7 +1091,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   const railOff = placeRailMark(rail, STAGES.indexOf(stage));
   const arriveOff = trail && trail.stage !== stage ? arrive(screen) : () => {};
   if (mode.pane) stageEl.append(paneHost);
-  const idle = autoHideChrome(screen, [top, ctxBar, toolRail, insp, compactStatus, message.el, strip.el, ...(mode.sidebar ? [mode.sidebar] : [])]);
+  const idle = autoHideChrome(screen, [top, ctxBar, toolRail, insp, compactStatus, message.el, strip.el, ...(mode.sidebar ? [mode.sidebar] : []), ...(mode.compactControls ? [mode.compactControls] : [])]);
 
   function applyLayout(): void {
     screen.classList.toggle('classroom', prefs().classroom);

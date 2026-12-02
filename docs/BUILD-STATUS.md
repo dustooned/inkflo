@@ -5,6 +5,21 @@ Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-
 Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-check is at
 `/selfcheck.html`. Checks: `npm test` (291 tests), `npx tsc --noEmit`, `npx vite build`.
 
+## Tablet workspace polish, 2026-12-02
+
+- Simple/Focus keeps Layers outside the scrolling context bar, names the pinned layer or selected
+  image, and reports its visibility/lock/clipping state. The layer surface has a Done button and
+  selected images expose Replace Image through the same preview/history path.
+- Handedness mirrors tools, Layers, brush controls, inspector and state strip; tool flyouts open
+  inward. Studio remains docked. The Studio Display menu now closes on a layout switch.
+- The expanded CSP and seven-area drawing-quality reports are included with dated integration
+  notes so historical findings are distinguishable from shipped stroke and image fixes.
+- Validation and physical-device limits: [tablet workspace pass](research/tablet-workspace-polish.md).
+  Browser continuity checks retain artwork, line selection, layer, brush values, view and undo.
+  All 675 unit tests pass (one skipped), with typecheck/build and 12 focused browser cases across
+  tablet workspace, classroom, rail, state-strip and Replace Image suites.
+  Physical pen/palm behavior and device performance remain unmeasured.
+
 ## Stroke input preservation, 2026-12-02
 
 - Newly committed raster/vector strokes retain final-sample tilt X/Y and elapsed time, plus the

@@ -489,6 +489,17 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       },
       refresh: () => { ctx.chrome(); ctx.request(); },
     }));
+    if (!picker.classList.contains('layer-dock')) picker.querySelector('.layer-picker-head')?.append(
+      h('button', { class: 'btn', type: 'button', 'aria-label': 'Close layers', onclick: () => {
+        const anchor = pickerAnchor;
+        dismissPicker?.();
+        anchor?.focus();
+      } }, 'Done'));
+    const image = active();
+    if (mode.tool === 'image' && image?.layer.image) picker.prepend(h('div', { class: 'sec image-layer-actions' },
+      h('strong', {}, image.layer.name),
+      h('button', { class: 'btn', type: 'button', disabled: image.layer.locked || image.group.locked,
+        onclick: () => { dismissPicker?.(); images.replace(); } }, 'Replace image')));
     picker.scrollTop = scroll;
     if (hadFocus || focus) {
       const controls = [...picker.querySelectorAll<HTMLElement>('button:not([disabled]), select, input')];
@@ -497,7 +508,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     }
   }
 
-  function layerButton(side: 'below' | 'left'): HTMLButtonElement {
+  function layerButton(side: 'below' | 'left' | 'above'): HTMLButtonElement {
     const button = h('button', { class: 'btn layer-trigger', type: 'button', 'aria-label': 'Layers', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
     button.addEventListener('click', () => {
       if (pickerAnchor === button) {
@@ -523,12 +534,17 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
 
   const contextLayers = layerButton('below');
   const inspectorLayers = layerButton('left');
+  const canvasLayers = layerButton('above');
+  const compactControls = h('div', { class: 'canvas-controls', role: 'group', 'aria-label': 'Drawing layers' }, canvasLayers);
   function updateLayerButton(button: HTMLButtonElement): void {
-    const pinned = target === 'layer' ? active()?.layer.name : null;
-    const hint = target === 'auto' ? 'Panel under pen' : pinned ?? 'Choose a layer';
+    const chosen = target === 'layer' || mode.tool === 'image' ? active() : null;
+    const hint = chosen ? [chosen.layer.name, !chosen.layer.visible || !chosen.group.visible ? 'Hidden' : '',
+      chosen.layer.locked || chosen.group.locked ? 'Locked' : '', chosen.layer.lockAlpha ? 'Alpha locked' : '',
+      chosen.layer.clipBelow ? 'Clipped' : ''].filter(Boolean).join(' · ') : target === 'auto' ? 'Panel under pen' : 'Choose a layer';
     button.title = 'Layers · ' + hint;
+    button.setAttribute('aria-description', hint);
     button.replaceChildren(h('span', {}, 'Layers'),
-      h('small', {}, target === 'auto' ? 'Panel under pen' : pinned ?? 'Choose layer'),
+      h('small', {}, hint),
       h('span', { class: 'layer-chevron', 'aria-hidden': 'true' }, '▾'));
   }
 
@@ -1919,6 +1935,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     id: 'draw',
     actions: [{ label: 'Adjustments', glyph: '◒', run: adjustLayer }],
     sidebar: controls,
+    compactControls,
     get resetOptions() {
       if (mode.tool !== 'fill') return undefined;
       return () => {
@@ -2132,6 +2149,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         bar.append(h('span', { class: 'hint' }, FILL_HINT[fv]));
       }
       updateLayerButton(contextLayers);
+      updateLayerButton(canvasLayers);
       const actions = h('button', { class: 'btn draw-actions', type: 'button', 'aria-haspopup': 'dialog' }, 'Actions ▾');
       actions.addEventListener('click', () => popover(actions, h('div', {},
         h('button', { class: 'item', type: 'button', onclick: () => { closePopover(); images.open(); } }, h('span', {}, '▧'), 'Place image'),

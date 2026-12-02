@@ -4,6 +4,11 @@
 uses current Inkflo source, controlled executions of its pure functions, existing tests, and
 official CSP documentation. It does **not** report a live CSP comparison or tablet playtest.
 
+**December 2 integration note:** this is a historical probe report. PR #13 now keeps strokes with
+captured tilt/timing intact during simplification. The explicit-width probe below still describes
+the legacy path without captured input; it must not be read as proof that new captured strokes lose
+their width. See the [audit update](drawing-quality-audit.md#integration-update-2026-12-02).
+
 ## Conclusions
 
 Inkflo already has useful fill and vector primitives. Similar control names do not establish

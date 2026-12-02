@@ -373,7 +373,7 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
   }
 
   return {
-    open, options, clipboard, placeAsset,
+    open, replace, options, clipboard, placeAsset,
     /** Is there a visible placed image under `p`? */
     hits(p: Pt): boolean {
       const panels = ctx.panels();

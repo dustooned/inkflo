@@ -4,6 +4,20 @@
 source inspection, controlled current-code executions, vendor documentation and existing tests.
 No product code, drawing preset, UI or file-format implementation changed.
 
+## Integration update, 2026-12-02
+
+The findings below describe the December 1 baseline, not a fresh defect list for the deployed app.
+[PR #13](https://github.com/dustooned/inkflo/pull/13) now retains captured stroke tilt and timing,
+and prevents geometry-only simplification of those captured-input strokes (Q2 and that part of Q4).
+Legacy strokes without captured input still need the separate width-fidelity work described in Q4.
+[PR #14](https://github.com/dustooned/inkflo/pull/14) shipped Replace Image, with preview and one
+undo step for pixels and metadata. Neither change establishes brush parity with CSP or fixes the
+other findings by implication. Import, lettering, cadence and release-sampling findings need their
+own current-code regression checks before implementation.
+
+The first tablet UI integration is documented in [Tablet workspace polish](tablet-workspace-polish.md).
+It covers persistent Layers access, handed layout and mode continuity. Physical-device checks remain open.
+
 ## What “close to professional quality” must mean
 
 Artwork must retain its shape, weight, color and text across drawing, editing, rebuild, undo,

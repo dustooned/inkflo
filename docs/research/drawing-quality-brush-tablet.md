@@ -3,6 +3,11 @@
 2026-12-01. Research only. Source snapshot: current `beta` checkout following `bb024dd`;
 no drawing-engine or UI changes were made. This complements [the tablet UX study](csp-tablet-ux.md).
 
+**December 2 integration note:** this is a historical probe report. Captured tilt/timing persistence
+and conservative protection of captured-input strokes during simplification shipped in PR #13.
+See the [audit update](drawing-quality-audit.md#integration-update-2026-12-02) for implemented work
+and remaining limits. The cadence, release endpoint and physical-device questions below remain separate.
+
 ## Findings that change the implementation order
 
 **1. Preserve the captured stroke before tuning its feel.** The live Draw sampler captures
