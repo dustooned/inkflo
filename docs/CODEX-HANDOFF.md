@@ -1,5 +1,10 @@
 # Codex handoff — Clip Studio pass, build queue, and backlog
 
+**Tablet UX correction, 2026-12-01:** read [the follow-up study](research/csp-tablet-ux.md)
+before acting on CSP-G1–G4 or UI1–UI4. Android workspace inventories do not define Simple Mode.
+Inkflo already has compact chrome and visible undo/redo. Preserve editing state on presentation
+switches; the old reset/confirmation recommendation conflated different CSP preferences.
+
 2026-11-29 · this is the single entry point for the work that came out of the Clip Studio Paint
 reverse-engineering pass. Read it top to bottom before touching code. It points at the detailed
 documents; it does not replace them.
@@ -176,8 +181,9 @@ Not now: Moho/FilmCraft motion (only when the Motion desk is next), the Procreat
 - **23 `:hover` rules vs 10 `:focus-visible`** — audit hover-only states for touch parity and focus.
 - **Reduced motion is thin** — 2 blocks for 5 transition timings; the new chip and scrubber must use
   the same rule.
-- **Focus chrome** (`CSP-G1`–`G3`): a 22-item state strip, Comic/Illustration workspace presets, and
-  an honest mode-switch confirmation. Not written yet; ask before starting.
+- **Simple/Focus follow-up** (`CSP-G1`–`G3`): audit the existing chrome and test state continuity;
+  see the 2026-12-01 tablet study. Workspace presets remain optional. No 22-button target or
+  reset confirmation is justified by the static workspace inventory.
 - **Capability gaps still open** (not polish): alpha lock (`D2`), clip-to-below (`D3`), Color Balance
   (`C4`), QuickMenu (`G13`).
 
