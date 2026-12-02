@@ -1,5 +1,12 @@
 # Clip Studio Paint: the inking and tool surface, from its own tool database
 
+**Quality qualification, 2026-12-01:** this inventory establishes parameters, not runtime parity
+or implementation cost. The [drawing-quality audit](drawing-quality-audit.md) reproduces gaps in
+stroke replay, vector width preservation, fill semantics, text and interchange. Use its repair
+order and per-topic contracts before acting on the older parity and small-effort judgments below.
+In particular, narrow-area fill is not established as a small barrier-map change, and current
+fill references are layer flags with explicit placed-image exclusions, not simply a layer type.
+
 2026-11-29 · REA pass on **CSP 5.0.4**. The tool database is a SQLite file the app ships and the
 artist's install extends, so the sub-tool catalogue and every parameter default can be read exactly
 rather than guessed from the manual.
