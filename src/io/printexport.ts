@@ -1,5 +1,5 @@
 import type { Studio } from '../app/studio';
-import { sheetOf, type Book, type LayerType, type Page } from '../doc/model';
+import { clipBaseOf, sheetOf, type Book, type LayerType, type Page } from '../doc/model';
 import { bookFileStem, pageFileStem, publicationLabel } from './publication';
 import type { PageArt } from '../draw/residency';
 import { writeZip, type ZipFile } from '../engine/io/zip';
@@ -432,12 +432,24 @@ export async function exportLayerFiles(studio: Studio, range?: PageRange, progre
           if (!c || !c.width) continue;
           progress(`Page ${n}: ${layer.name}…`);
           await yieldToUi();
-          const placed = layer.image || layer.asTone ? makeCanvas(art.width, art.height) : c;
+          const base = layer.clipBelow ? clipBaseOf(group.layers, group.layers.indexOf(layer)) : null;
+          const baseArt = base ? art.planes[base.id] : null;
+          // a clipped layer is kept to where the layer below has paint, so the file stacks as the page looks
+          const placed = layer.image || layer.asTone || base ? makeCanvas(art.width, art.height) : c;
           // a layer shown as tone exports as its dots, crisp at the book's resolution
           if (layer.asTone) {
             const pg = placed.getContext('2d')!;
             if (!drawLayerAsTone(pg, layer, c, String(art.revs[layer.id] ?? 0), art.width, art.height, book.dpi, layer.image, undefined, drawLayerBitmap)) drawLayerBitmap(pg, c, art.width, art.height, book.dpi, layer.image);
           } else if (layer.image) drawLayerBitmap(placed.getContext('2d')!, c, art.width, art.height, book.dpi, layer.image);
+          else if (base) placed.getContext('2d')!.drawImage(c, 0, 0);
+          if (base) {
+            const pg = placed.getContext('2d')!;
+            if (baseArt?.width) {
+              pg.globalCompositeOperation = 'destination-in';
+              drawLayerBitmap(pg, baseArt, art.width, art.height, book.dpi, base.image);
+              pg.globalCompositeOperation = 'source-over';
+            } else pg.clearRect(0, 0, placed.width, placed.height);
+          }
           files.push({ name: `${dir}/${gdir}/${String(li + 1).padStart(2, '0')}-${safe(layer.name)}.png`, data: await encodePng(placed) });
         }
       }

@@ -8,6 +8,7 @@ import { renderVectorLayer } from '../render/vector';
 import { adjustPixels } from './adjustment';
 import { cloneSegment } from './clone';
 import { paintGradient } from './gradientfill';
+import { keepTransparent } from './alphalock';
 import { gutterMask } from '../geom/gutters';
 import { meshFromFlat } from '../geom/meshwarp';
 import { FillKit, FILL_THRESHOLD, hexRgb, type Refer } from './fillkit';
@@ -70,7 +71,7 @@ export function toRecord(stroke: Stroke, pass: LinePass, dpi: number, id = 'repl
   if (stroke.flat?.[0]) style.brush.taperStart = 0;
   if (stroke.flat?.[1]) style.brush.taperEnd = 0;
   const symmetry = stroke.symmetry;
-  return { id, ...style, seed: stroke.seed, points, ...(symmetry ? { sym: { mode: symmetry.mode, cx: symmetry.cx * dpi, cy: symmetry.cy * dpi } } : {}) };
+  return { id, ...style, seed: stroke.seed, points, ...(stroke.lock && !stroke.erase ? { lockAlpha: true } : {}), ...(symmetry ? { sym: { mode: symmetry.mode, cx: symmetry.cx * dpi, cy: symmetry.cy * dpi } } : {}) };
 }
 
 /** The pixel mask (1 = inside) of a panel at `dpi`, for clipping strokes and fills. */
@@ -164,6 +165,7 @@ export function paintFill(kit: FillKit, colour: HTMLCanvasElement, fill: Fill): 
       after.data[i + 3] = clear ? 0 : 255;
     }
   }
+  if (fill.lock) keepTransparent(before, after);
   g.putImageData(after, rect.x, rect.y);
   return { rect, before, after };
 }

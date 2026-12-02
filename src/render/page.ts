@@ -1,7 +1,7 @@
 import { cutoutPath } from '../geom/collage';
 import { drawTypeFrames } from './typeset';
 import { drawMarks } from './marks';
-import { DEFAULT_SHEET, tonesOf, type Layer, type LayerGroup, type LayerType, type LetterSheet, type Page, type PlacedImage } from '../doc/model';
+import { clipBaseOf, DEFAULT_SHEET, tonesOf, type Layer, type LayerGroup, type LayerType, type LetterSheet, type Page, type PlacedImage } from '../doc/model';
 import type { PageArt } from '../draw/residency';
 import { area, cornerOverrides, derivePanels, gutterPaths, layoutOf, panelStack, type Panel } from '../geom/carve';
 import { panelForGroup } from '../geom/groups';
@@ -346,6 +346,13 @@ function makeCanvasLike(w: number, h: number): HTMLCanvasElement {
  * `alpha`: the exports use this so a layer looks the same in every file (rule 5).
  */
 export function paintLayerLook(g: CanvasRenderingContext2D, l: Layer, group: LayerGroup, art: PageArt, W: number, H: number, scale: number, alpha: number): void {
+  // clip to layer below: the layer is kept to where its base has paint, so every file agrees
+  const base = l.clipBelow ? clipBaseOf(group.layers, group.layers.indexOf(l)) : null;
+  if (base) {
+    if (!base.visible || !base.prints) return;
+    const { clipBelow: _clip, ...plain } = l;
+    if (drawClipped(g, W, H, alpha, (c) => paintLayerLook(c, plain, group, art, W, H, scale, 1), (c) => paintLayerLook(c, base, group, art, W, H, scale, 1))) return;
+  }
   g.globalAlpha = alpha;
   if (l.screenTone) drawToneLayer(g, l, group, art, { scale }, W, H);
   else {
@@ -405,6 +412,48 @@ function drawToneLayer(g: CanvasRenderingContext2D, l: Layer, group: LayerGroup,
   paint.width = 0;
 }
 
+/** One layer's own pixels, tone and looks onto `g` at whatever `g.globalAlpha` is. */
+function drawLayerBody(g: CanvasRenderingContext2D, l: Layer, group: LayerGroup, art: PageArt | null, opts: RenderOptions, W: number, H: number, area?: ToneArea): void {
+  if (l.screenTone) { drawToneLayer(g, l, group, art, opts, W, H, area); return; }
+  tonesOf(l).forEach((t, n) => drawScreenTone(g, t, W, H, opts.scale, area, n ? `${l.id}:${n}` : l.id));
+  const live = opts.live?.[l.id];
+  const c = live ?? (art && !art.parked ? art.planes[l.id] : null);
+  if (!c || !c.width) return;
+  const image = opts.placement?.id === l.id ? opts.placement.image : l.image;
+  // an outlined layer is drawn whole into its own canvas first (skipped mid-stroke for speed)
+  if (l.outline && l.outline.width > 0 && !live) {
+    const done = outlinedLayer(c, W, H, opts.scale, image, l.outline, String(art?.revs[l.id] ?? 0));
+    if (done) { g.drawImage(done, 0, 0, W, H); return; }
+  }
+  // Show as tone: the layer's greys as halftone dots (the live stroke shows as painted)
+  if (l.asTone && !live && drawLayerAsTone(g, l, c, String(art?.revs[l.id] ?? 0), W, H, opts.scale, image, area, drawLayerBitmap)) return;
+  drawLayerBitmap(g, c, W, H, opts.scale, image);
+}
+
+/**
+ * Clip to layer below: draw the layer and its base on scratch canvases and keep the layer only
+ * where the base has paint. Returns false when the page is too big for scratch canvases, so the
+ * caller draws the layer plainly.
+ */
+function drawClipped(g: CanvasRenderingContext2D, W: number, H: number, alpha: number, paintLayer: (c: CanvasRenderingContext2D) => void, paintBase: (c: CanvasRenderingContext2D) => void): boolean {
+  const w = Math.ceil(W), h = Math.ceil(H);
+  if (w < 1 || h < 1 || w * h > 40_000_000) return false;
+  const scratch = makeCanvasLike(w, h);
+  const sg = scratch.getContext('2d')!;
+  paintLayer(sg);
+  const base = makeCanvasLike(w, h);
+  paintBase(base.getContext('2d')!);
+  sg.globalCompositeOperation = 'destination-in';
+  sg.drawImage(base, 0, 0);
+  g.save();
+  g.globalAlpha = alpha;
+  g.drawImage(scratch, 0, 0, W, H);
+  g.restore();
+  scratch.width = 0;
+  base.width = 0;
+  return true;
+}
+
 /** Draw a group's layers bottom to top (`which` picks masked or over-frame layers). */
 function drawLayers(g: CanvasRenderingContext2D, group: LayerGroup, art: PageArt | null, opts: RenderOptions, W: number, H: number, which: 'all' | 'framed' | 'over', area?: ToneArea): void {
   for (let i = group.layers.length - 1; i >= 0; i--) {
@@ -412,21 +461,13 @@ function drawLayers(g: CanvasRenderingContext2D, group: LayerGroup, art: PageArt
     if (which === 'framed' && l.overFrame) continue;
     if (which === 'over' && !l.overFrame) continue;
     if (!shows(l, group, opts)) continue;
-    g.globalAlpha = l.opacity * group.opacity;
-    if (l.screenTone) { drawToneLayer(g, l, group, art, opts, W, H, area); continue; }
-    tonesOf(l).forEach((t, n) => drawScreenTone(g, t, W, H, opts.scale, area, n ? `${l.id}:${n}` : l.id));
-    const live = opts.live?.[l.id];
-    const c = live ?? (art && !art.parked ? art.planes[l.id] : null);
-    if (!c || !c.width) continue;
-    const image = opts.placement?.id === l.id ? opts.placement.image : l.image;
-    // an outlined layer is drawn whole into its own canvas first (skipped mid-stroke for speed)
-    if (l.outline && l.outline.width > 0 && !live) {
-      const done = outlinedLayer(c, W, H, opts.scale, image, l.outline, String(art?.revs[l.id] ?? 0));
-      if (done) { g.drawImage(done, 0, 0, W, H); continue; }
-    }
-    // Show as tone: the layer's greys as halftone dots (the live stroke shows as painted)
-    if (l.asTone && !live && drawLayerAsTone(g, l, c, String(art?.revs[l.id] ?? 0), W, H, opts.scale, image, area, drawLayerBitmap)) continue;
-    drawLayerBitmap(g, c, W, H, opts.scale, image);
+    const alpha = l.opacity * group.opacity;
+    const base = l.clipBelow ? clipBaseOf(group.layers, i) : null;
+    // a clipped layer follows its base: when the base is hidden, so is the layer
+    if (base && !shows(base, group, opts)) continue;
+    if (base && drawClipped(g, W, H, alpha, (c) => drawLayerBody(c, l, group, art, opts, W, H, area), (c) => drawLayerBody(c, base, group, art, opts, W, H, area))) continue;
+    g.globalAlpha = alpha;
+    drawLayerBody(g, l, group, art, opts, W, H, area);
   }
   g.globalAlpha = 1;
 }

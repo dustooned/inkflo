@@ -163,6 +163,8 @@ export interface Stroke {
   seed: number;
   /** An eraser stroke on this layer (additive). */
   erase?: boolean;
+  /** Drawn with the layer's transparent pixels locked: it only changed pixels that already had paint. */
+  lock?: true;
   /** Tool opacity multiplier, independent of the brush preset. */
   opacity?: number;
   /** Optional brush colour. Older strokes use the ink or pencil default. */
@@ -221,6 +223,8 @@ export interface Fill {
   lasso?: Pt[];
   /** Leftover brush: unfilled specks under this path take the colour around them. */
   leftover?: { path: Pt[]; r: number };
+  /** Laid with the layer's transparent pixels locked: only pixels that already had paint changed. */
+  lock?: true;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -386,6 +390,10 @@ export interface Layer {
   blend?: 'multiply';
   /** A tone layer shows only where the group's colour layers have paint (CSP's clip to the layer below). */
   clipToFill?: true;
+  /** Lock transparent pixels: new strokes and fills only change what is already painted here. */
+  lockAlpha?: true;
+  /** Clip to the layer below: this layer shows only where the layer under it has paint. */
+  clipBelow?: true;
   image?: PlacedImage;
   /**
    * An outline around everything on the layer (a border effect): white to lift art off a busy
@@ -425,6 +433,15 @@ export const TYPE_DEFAULTS: Record<LayerType, { name: string; prints: boolean; f
   tone: { name: 'Tone', prints: true, fillRef: false },
   reference: { name: 'Reference', prints: false, fillRef: true },
 };
+
+/**
+ * The layer a clipped layer sits on: the nearest layer below it that is not itself clipped, so a
+ * run of clipped layers all follow the same base. `layers` is top first. Null when nothing is below.
+ */
+export function clipBaseOf(layers: readonly Layer[], index: number): Layer | null {
+  for (let j = index + 1; j < layers.length; j++) if (!layers[j]!.clipBelow) return layers[j]!;
+  return null;
+}
 
 /** Where a new layer of a type goes in a group's stack (higher = nearer the top). */
 export const TYPE_RANK: Record<LayerType, number> = { pencil: 5, reference: 4, ink: 3, tone: 2, colour: 1 };

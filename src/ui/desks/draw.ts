@@ -669,7 +669,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     const toneGrey = mode.tool === 'tonebrush' ? '#' + Math.round(255 * (1 - toneDensity())).toString(16).padStart(2, '0').repeat(3) : undefined;
     const color = toneGrey ?? (!erase && pass === 'ink' && ink.color !== PASS_STYLE.ink.color ? ink.color : undefined);
     const seed = (Date.now() % 1_000_000) * 100 + (seedCounter++ % 100);
-    const record: StrokeRecord = { id: `s${seed}`, ...strokeStyle(brushId, w, pass, dpi, erase, opacity, color), seed, points: [] };
+    const lock = !erase && !vector && !!layer.lockAlpha;
+    const record: StrokeRecord = { id: `s${seed}`, ...strokeStyle(brushId, w, pass, dpi, erase, opacity, color), seed, points: [], ...(lock ? { lockAlpha: true } : {}) };
     const sym = ink.symmetry;
     const symmetry = !vector && sym && sym !== 'off' ? { mode: sym, cx: page.widthIn / 2, cy: page.heightIn / 2 } : undefined;
     if (symmetry) record.sym = { mode: symmetry.mode, cx: symmetry.cx * dpi, cy: symmetry.cy * dpi };
@@ -679,7 +680,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       engine.bind(canvas);
       engine.begin(record, null);
     }
-    const stroke: Stroke = { pts: [], pressure: [], w, brushId, seed, ...(color ? { color } : {}), ...(opacity < 1 ? { opacity } : {}), ...(erase ? { erase: true } : {}), ...(!erase && pass !== passForType(layer.type) ? { pass } : {}) };
+    const stroke: Stroke = { pts: [], pressure: [], w, brushId, seed, ...(color ? { color } : {}), ...(opacity < 1 ? { opacity } : {}), ...(erase ? { erase: true } : {}), ...(lock ? { lock: true as const } : {}), ...(!erase && pass !== passForType(layer.type) ? { pass } : {}) };
     if (symmetry) stroke.symmetry = symmetry;
     t0 = e.timeStamp;
     const b = record.brush;
@@ -892,14 +893,25 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   });
 
   /** Paint fills on a colour layer and record them as one undo step. */
+  /** True when the last commitFills painted nothing only because the layer's transparent pixels are locked. */
+  let lockedOut = false;
+  const nothingToFill = (why: string): string => (lockedOut ? 'Nothing to fill: this layer’s transparent pixels are locked.' : why);
+
   function commitFills(layerId: string, fills: Fill[], created: boolean, label: string): number {
+    // a layer with transparent pixels locked only recolours what is already painted
+    lockedOut = false;
+    if (findLayer(page, layerId)?.layer.lockAlpha) fills = fills.map((f) => ({ ...f, lock: true as const }));
     const kit = kitFor(layerId);
     const colour = planeCanvas(art, layerId, browserPlaneOps);
     const done: { fill: Fill; paint: FillPaint }[] = [];
     for (const f of fills) {
       const paint = paintFill(kit, colour, f);
-      if (paint) done.push({ fill: f, paint });
+      if (!paint) continue;
+      // locked and nothing under the fill had paint: the pixels did not change, so it is not a step
+      if (f.lock && paint.before.data.every((v, i) => v === paint.after.data[i])) { lockedOut = true; continue; }
+      done.push({ fill: f, paint });
     }
+    if (done.length) lockedOut = false;
     if (!done.length) {
       if (created) studio.undo();
       return 0;
@@ -1036,7 +1048,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       preview = null;
       state.threshold = pr.threshold;
       const n = commitFills(pr.layerId, [{ ...baseFill(pr.at) }], pr.created, 'Fill');
-      if (!n) toast('Nothing to fill there (on a line, or already that colour).');
+      if (!n) toast(nothingToFill('Nothing to fill there (on a line, or already that colour).'));
       ctx.request();
       return;
     }
@@ -1068,14 +1080,14 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         fills.push(f);
       }
       const n = commitFills(t.layerId, fills, t.created, 'Drag fill');
-      toast(n ? `Filled ${n} area${n === 1 ? '' : 's'}.` : 'Nothing to fill along that path.');
+      toast(n ? `Filled ${n} area${n === 1 ? '' : 's'}.` : nothingToFill('Nothing to fill along that path.'));
     } else if (v === 'lasso') {
       if (path.length < 3) return;
       const n = commitFills(t.layerId, [{ ...baseFill(path[0]!), lasso: path }], t.created, 'Enclose and fill');
-      if (!n) toast('No closed areas inside that loop.');
+      if (!n) toast(nothingToFill('No closed areas inside that loop.'));
     } else if (v === 'leftover') {
       const n = commitFills(t.layerId, [{ ...baseFill(path[0]!), leftover: { path, r: state.leftR } }], t.created, 'Fill leftovers');
-      if (!n) toast('No unfilled specks there.');
+      if (!n) toast(nothingToFill('No unfilled specks there.'));
     }
     ctx.request();
   }
@@ -1110,7 +1122,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       },
     };
     const n = commitFills(t.layerId, [fill], t.created, 'Gradient');
-    if (!n) toast(grad.area === 'colour' ? 'Start the drag on a flat colour (or choose Inside lines).' : 'Nothing to fill there: start inside an area.');
+    if (!n) toast(nothingToFill(grad.area === 'colour' ? 'Start the drag on a flat colour (or choose Inside lines).' : 'Nothing to fill there: start inside an area.'));
     if (grad.area === 'lasso') gradLasso = null;
   }
 
@@ -1158,7 +1170,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     }
     const colours = flatColours(seeds.length, panel.index);
     const n = commitFills(t.layerId, seeds.map((sd, i) => ({ ...baseFill(sd.at), color: colours[i]! })), t.created, 'Auto flats');
-    toast(`Flatted ${n} areas. Recolour any with the bucket; undo to take them all back.`, 2600);
+    toast(n ? `Flatted ${n} areas. Recolour any with the bucket; undo to take them all back.` : nothingToFill('No closed areas found in this panel.'), 2600);
     ctx.request();
   }
 

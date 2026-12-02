@@ -663,7 +663,8 @@ export class RasterEngine {
     }
     target.save();
     target.globalAlpha = rec.brush.opacity;
-    target.globalCompositeOperation = rec.tool === 'eraser' ? 'destination-out' : 'source-over';
+    // source-atop paints only where the target already has paint: transparent pixels stay locked
+    target.globalCompositeOperation = rec.tool === 'eraser' ? 'destination-out' : rec.lockAlpha ? 'source-atop' : 'source-over';
     target.drawImage(img, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
     target.restore();
   }
