@@ -1913,3 +1913,14 @@ pm run package:offline writes dist-offline/inkflo-offline.zip: the build plus a 
   area each have a one-line explanation; Preflight → **Checks before printing**.
 - Undo labels, menus, icons and the manual use the new names. Tool ids and saved books are unchanged.
 - Started in a forked chat and finished here after it hit its usage limit.
+
+## What is switched on, 2026-12-01
+
+Idea from 2Dope's "state you can see" step. In the Draw desk a small strip in the stage corner lists any setting that changes how the pen behaves and is not at its normal value; it is hidden while everything is normal.
+
+- `src/geom/onstates.ts` (+ test, 4): a pure list from what the desk knows. Today's chips: Drawing on a chosen layer, Symmetry, Ruler, Snapping to a guide (only when a guide is chosen), Transparent colour, Finger does not draw. It also names Transparent pixels locked and Clipped to layer below, which the Draw desk starts passing once that work is merged.
+- `src/ui/onstrip.ts`: the chips. A tap turns that one setting off, says so in the message bar, and rebuilds the chrome. A press on a chip does not start a stroke.
+- `src/ui/desk.ts`: `DeskMode.states?()` and `DeskCtx.refreshStates()` (for changes made inside an open menu); the strip is part of the auto-hide set. `src/ui/desks/draw.ts` maps each chip to the setting it turns off.
+- Placement: bottom left of the stage, beside the brush controls (Studio, Simple and Focus layouts, left or right handed).
+- **Verified:** `e2e/onstrip.e2e.mjs` (symmetry on, a stroke records it, a pinned layer, a tap turns each off and the real setting changes; strip clear of the brush controls in Studio and Simple). Screenshots at 1400 px.
+- **Not verified:** phone widths and 600 px tall windows by eye, touch, screen reader, Focus layout by eye. Other desks have no chips yet.

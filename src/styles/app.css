@@ -1152,7 +1152,7 @@ dialog.gesture-dialog { width: min(760px, calc(100vw - 32px)); }
 @media (prefers-reduced-motion: no-preference) {
   .card .sheet { transition: transform .18s; }
   .pagecard .acts { transition: opacity .15s; }
-  .screen.focus :is(.chrome-top, .ctx, .rail, .insp, .brush-controls, .chrome-status, .messagebar) { transition: opacity 160ms ease; }
+  .screen.focus :is(.chrome-top, .ctx, .rail, .insp, .brush-controls, .chrome-status, .messagebar, .onstrip) { transition: opacity 160ms ease; }
   .bin-tile { transition: transform .12s, box-shadow .12s; }
   .bin-tile.holding { transition-duration: .28s; }
   details > summary::before { transition: transform .15s; }
@@ -1246,3 +1246,15 @@ dialog.gesture-dialog { width: min(760px, calc(100vw - 32px)); }
   .script-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--tap); }
   .script-line > textarea { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* What is switched on (stage corner): one small chip per setting that is not normal. */
+.onstrip { position: absolute; z-index: 4; left: calc(var(--sidebar) + 22px); bottom: calc(var(--msg-tool) + 6px); display: flex; flex-wrap: wrap; gap: 4px; max-width: min(520px, calc(100% - var(--sidebar) - 120px)); pointer-events: none; }
+.onstrip[hidden] { display: none; }
+.onchip { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 8px 0 10px; border: var(--hairline) solid var(--line); border-radius: var(--r-4); background: var(--surface-float); color: var(--text); font-size: var(--type-2); box-shadow: var(--shadow); }
+.onchip b { color: var(--text-faint); font-weight: 600; }
+.onchip:hover b { color: var(--text); }
+@media (pointer: coarse) { .onchip { min-height: var(--tap); padding-inline: 12px; } }
+.screen:not([data-desk='draw']) .onstrip { left: 10px; }
+.screen:is(.focus, .simple) .onstrip { left: calc(var(--chrome-space) * 2 + var(--sidebar)); bottom: calc(var(--msg-tool) + var(--chrome-space)); }
+.screen:is(.focus, .simple)[data-handed="left"] .onstrip { left: var(--chrome-space); }
+.screen.focus.chrome-hidden .onstrip { opacity: 0; pointer-events: none; }

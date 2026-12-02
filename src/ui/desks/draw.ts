@@ -37,7 +37,8 @@ import type { StrokePoint, StrokeRecord } from '../../engine/core/stroke';
 import { mapPanelPoint, panelAt } from '../../geom/carve';
 import { invert, type Mat } from '../../engine/core/selxform';
 import { nearestGuide } from '../../geom/composition';
-import { prefs } from '../prefs';
+import { prefs, setPrefs } from '../prefs';
+import { onStates, type OnStateId } from '../../geom/onstates';
 import { groupAt, groupLabel, insertIndex, layerOfType, panelForGroup } from '../../geom/groups';
 import { outlinesOverlap } from '../../geom/selection';
 import { browserPlaneOps } from '../../io/canvasops';
@@ -1377,7 +1378,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         h('button', { class: 'btn', type: 'button', onclick: () => { closePopover(); openPerspective(ctx, ink.ruler); } }, 'Saved setups & construction…'),
         h('button', { class: 'btn', type: 'button', 'aria-pressed': String(perspectiveAdjust), onclick: () => { closePopover(); togglePerspectiveAdjust(); } }, 'Adjust perspective on page'),
         ...(page.perspective || page.perspectivePanels?.length ? [h('p', { class: 'note' }, 'Saved page/panel setups override this device ruler. Edit or clear them in Saved setups.')] : []),
-        seg<RulerKind>(RULERS, r.kind, (v) => { r.kind = v; ctx.hint(v === 'off' ? 'Drawing assist off' : 'Drawing assist · ' + RULERS.find((x) => x.id === v)!.label, { timeout: 2200 }); saveInk(); rebuildMenu(); ctx.request(); anchor.textContent = `📐 ${RULERS.find((x) => x.id === v)!.label}`; }, 'Ruler'),
+        seg<RulerKind>(RULERS, r.kind, (v) => { r.kind = v; ctx.hint(v === 'off' ? 'Drawing assist off' : 'Drawing assist · ' + RULERS.find((x) => x.id === v)!.label, { timeout: 2200 }); saveInk(); rebuildMenu(); ctx.refreshStates(); ctx.request(); anchor.textContent = `📐 ${RULERS.find((x) => x.id === v)!.label}`; }, 'Ruler'),
       ];
       if (r.kind === 'parallel') kids.push(slider('Angle', -90, 90, 1, r.angle, (v) => `${v}°`, (v) => { r.angle = v; ctx.request(); }, () => saveInk()));
       if (r.kind === 'perspective') {
@@ -2131,7 +2132,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
           const select = e.target as HTMLSelectElement;
           ink.symmetry = select.value as SymmetryMode;
           ctx.hint(ink.symmetry === 'off' ? 'Drawing assist off' : 'Drawing assist · ' + select.selectedOptions[0]!.textContent + ' symmetry', { timeout: 2200 });
-          saveInk(); ctx.request();
+          saveInk(); ctx.refreshStates(); ctx.request();
         } }, (['off', 'vertical', 'horizontal', 'quadrant', 'radial'] as const).map((value) => h('option', { value, selected: (ink.symmetry ?? 'off') === value }, value[0]!.toUpperCase() + value.slice(1)))))),
         h('button', { class: 'item', type: 'button', onclick: () => { closePopover(); void rebuild(); } }, h('span', {}, '↻'), 'Rebuild from strokes')), 'below', 'Draw actions'));
       bar.prepend(actions, contextLayers, h('button', { class: 'btn', type: 'button', onclick: () => openBookAssets(studio, images.open) }, 'Assets'));
@@ -2402,6 +2403,22 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     toolSelected(id) {
       // Transform takes the active layer's paint straight away, so the box is there to grab
       if (id === 'pixels' && target === 'layer' && !pixels.hasSelection()) pixels.selectLayer();
+    },
+    states() {
+      const p = prefs();
+      const turnOff: Partial<Record<OnStateId, () => void>> = {
+        layer: () => setTarget('auto'),
+        symmetry: () => { ink.symmetry = 'off'; saveInk(); },
+        ruler: () => { ink.ruler.kind = 'off'; saveInk(); },
+        snap: () => setPrefs({ snapGuide: false }),
+        transparent: () => { inkClear = false; },
+        finger: () => setPrefs({ fingerDrawing: true }),
+      };
+      return onStates({
+        pinnedLayer: target === 'layer' ? active()?.layer.name ?? null : null,
+        symmetry: ink.symmetry, ruler: ink.ruler.kind, guide: p.guide, snapGuide: p.snapGuide,
+        transparentColour: inkClear, finger: p.fingerDrawing,
+      }).flatMap((s) => { const run = turnOff[s.id]; return run ? [{ ...s, run }] : []; });
     },
     overlay(g, s) {
       if (shapeEditor.active()) { shapeEditor.overlay(g, s); return; }

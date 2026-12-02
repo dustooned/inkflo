@@ -23,6 +23,7 @@ import { closePopover, displayButton, displayMenu, popover } from './popover';
 import { clustersFor, type ChromeAction } from './chrome';
 import { autoHideChrome, chromeActions } from './chromeview';
 import { messageBar, type HintOptions } from './messagebar';
+import { onStrip, type StripItem } from './onstrip';
 import type { PinchGesture } from './transformbox';
 import { isZoomKey } from './browserzoom';
 import { cssVar, onPrefs, prefs, setPrefs, setToolPrefs, toolPrefs } from './prefs';
@@ -65,6 +66,8 @@ export interface DeskCtx {
   request(): void;
   /** Rebuild the rail, context bar and inspector. */
   chrome(): void;
+  /** Refresh just the stage-corner strip of what is switched on (for a change made inside an open menu). */
+  refreshStates(): void;
   openInspector(trigger?: HTMLElement): void;
   /** Page inches → CSS px on the stage, and back. */
   scale(): number;
@@ -105,6 +108,8 @@ export interface DeskMode {
   pinchTransform?(g: PinchGesture | null): boolean;
   /** The tool was just chosen (rail, key or menu). */
   toolSelected?(id: string): void;
+  /** What is switched on here that changes how the pen behaves (the stage-corner strip). Empty when all is normal. */
+  states?(): StripItem[];
   hover?(p: Pt | null): void;
   overlay?(g: CanvasRenderingContext2D, s: number): void;
   live?(): Partial<Record<Pass, HTMLCanvasElement>>;
@@ -186,6 +191,8 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   }
 
   const message = messageBar();
+  const strip = onStrip((text) => { message.hint(text, { timeout: 2200 }); chrome(); ctx.request(); });
+  stageEl.append(strip.el);
   let raf = 0;
   /** Where the pointer last was on the page: keyboard pastes land there. */
   let lastPointer: Pt | null = null;
@@ -212,6 +219,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       if (!raf) raf = requestAnimationFrame(draw);
     },
     chrome: () => chrome(),
+    refreshStates: () => strip.update(mode.states?.() ?? []),
     openInspector: (trigger) => { if (!screen.classList.contains('insp-open')) toggleInspector(trigger); },
     scale: () => geom().s,
     toPage: (e) => geom().toPage(local({ x: e.clientX, y: e.clientY })),
@@ -869,6 +877,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     insp.replaceChildren();
     mode.inspector(insp);
     if (mode.pane) mode.pane(paneHost);
+    strip.update(mode.states?.() ?? []);
   }
 
   // ---- header, focus corner, stage rail
@@ -1074,7 +1083,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   narrowInspector.addEventListener('click', () => toggleInspector(narrowInspector));
   root.replaceChildren(screen);
   if (mode.pane) stageEl.append(paneHost);
-  const idle = autoHideChrome(screen, [top, ctxBar, toolRail, insp, compactStatus, message.el, ...(mode.sidebar ? [mode.sidebar] : [])]);
+  const idle = autoHideChrome(screen, [top, ctxBar, toolRail, insp, compactStatus, message.el, strip.el, ...(mode.sidebar ? [mode.sidebar] : [])]);
 
   function applyLayout(): void {
     screen.classList.toggle('classroom', prefs().classroom);
@@ -1109,6 +1118,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     colors = readColors();
     applyLayout();
     renderRail();
+    strip.update(mode.states?.() ?? []);
     ctx.request();
   });
   // own edits refresh their panels themselves; undo/redo may change anything they show
