@@ -1,6 +1,6 @@
 import type { Layer as PsdLayer, Psd } from 'ag-psd';
 import type { Studio } from '../app/studio';
-import { pagePixels, PT, sheetOf, TYPE_DEFAULTS, type Book, type Layer, type LayerGroup, type Page } from '../doc/model';
+import { clipBaseOf, pagePixels, PT, sheetOf, TYPE_DEFAULTS, type Book, type Layer, type LayerGroup, type Page } from '../doc/model';
 import { bookFileStem, pageFileStem } from './publication';
 import type { PageArt } from '../draw/residency';
 import { writeZip, type ZipFile } from '../engine/io/zip';
@@ -78,6 +78,8 @@ export function pagePsd(book: Book, page: Page, art: PageArt | null, dpi: number
     hidden: !l.visible,
     opacity: l.opacity * grp.opacity,
     protected: l.locked || grp.locked ? { composite: true } : undefined,
+    // the pixels above stay whole; the app clips them to the layer below, as inkflo does
+    ...(l.clipBelow && clipBaseOf(grp.layers, grp.layers.indexOf(l)) ? { clipping: true } : {}),
   });
   const group = (grp: LayerGroup, over = false): PsdLayer | null => {
     const name = nameOf(grp);
@@ -105,7 +107,18 @@ export function pagePsd(book: Book, page: Page, art: PageArt | null, dpi: number
     }
     const layers = grp.kind === 'panel' ? grp.layers.filter((l) => l.overFrame === over) : grp.layers;
     if (over && !layers.length) return null;
-    const children = [...layers].reverse().map((l) => layer(grp, l)).filter(keep);
+    // A clipped layer is only written when the layer it clips to is, or the app would clip it to another.
+    const children: PsdLayer[] = [];
+    let baseKept = true;
+    for (const l of [...layers].reverse()) {
+      const built = layer(grp, l);
+      if (l.clipBelow && clipBaseOf(grp.layers, grp.layers.indexOf(l))) {
+        if (baseKept && keep(built)) children.push(built);
+        continue;
+      }
+      baseKept = keep(built);
+      if (baseKept) children.push(built);
+    }
     if (!children.length) return null;
     return {
       name: over ? name + ' · Over frame' : name,

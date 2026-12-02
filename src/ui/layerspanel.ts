@@ -1,6 +1,6 @@
 import type { Studio } from '../app/studio';
 import { bakeLayerTone, openLayerTone } from './layertone';
-import { LAYER_TYPES, newLayer, tonesOf, TYPE_DEFAULTS, type Layer, type LayerGroup, type LayerType, type Page } from '../doc/model';
+import { clipBaseOf, LAYER_TYPES, newLayer, tonesOf, TYPE_DEFAULTS, type Layer, type LayerGroup, type LayerType, type Page } from '../doc/model';
 import type { PageArt } from '../draw/residency';
 import { drawLayerBitmap } from '../render/page';
 import { drawScreenTone } from '../render/tone';
@@ -116,8 +116,8 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
     const i = g.layers.findIndex((x) => x.id === l.id);
     const opacity = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: l.opacity, 'aria-label': 'Opacity' });
     opacity.addEventListener('change', () => edit('Layer opacity', withLayer(l.id, (x) => (x.opacity = Number(opacity.value)))));
-    const check = (label: string, value: boolean, set: (x: Layer, v: boolean) => void, note?: string) => {
-      const box = h('input', { type: 'checkbox', checked: value });
+    const check = (label: string, value: boolean, set: (x: Layer, v: boolean) => void, note?: string, disabled = false) => {
+      const box = h('input', { type: 'checkbox', checked: value, disabled });
       box.addEventListener('change', () => edit(label, withLayer(l.id, (x) => set(x, box.checked))));
       return h('div', { class: 'row' }, h('label', { title: note ?? '' }, box, label));
     };
@@ -127,6 +127,8 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
       check('Prints', l.prints, (x, v) => (x.prints = v), 'In print and exports'),
       l.image || l.screenTone ? null : check('Fill reference', l.fillRef, (x, v) => (x.fillRef = v), 'Colour fills stop at this layer’s lines'),
       g.kind === 'panel' ? check('Over frame', l.overFrame, (x, v) => (x.overFrame = v), 'Draw above the borders, unmasked (pop-out)') : null,
+      l.image || l.screenTone || l.vector ? null : check('Lock transparent pixels', !!l.lockAlpha, (x, v) => { if (v) x.lockAlpha = true; else delete x.lockAlpha; }, 'Brush and bucket only change what is already painted on this layer. The eraser still works.'),
+      check('Clip to layer below', !!l.clipBelow, (x, v) => { if (v) x.clipBelow = true; else delete x.clipBelow; }, clipBaseOf(g.layers, i) ? 'Show this layer only where the layer under it has paint. Good for shading and highlights.' : 'Needs a layer below it that is not clipped.', !l.clipBelow && !clipBaseOf(g.layers, i)),
       l.screenTone ? null : outlineControls(l),
       l.screenTone || l.vector ? null : toneControls(l),
       h('div', { class: 'sep' }),
@@ -261,7 +263,7 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
       const on = o.target === 'layer' && o.active === l.id;
       const more = h('button', { class: 'lt', type: 'button', 'aria-label': `${l.name} options`, title: 'Options', onclick: () => o.onView({ kind: 'layer', id: l.id }) }, '⋯');
       const type = TYPE_DEFAULTS[l.type].name;
-      const status = [l.image ? 'Placed image' : l.screenTone ? (tonesOf(l).length > 1 ? `Screentone, ${tonesOf(l).length} areas` : 'Editable screentone') : l.vector ? 'Vector' : l.name !== type ? type : null, !l.prints ? 'No print' : null, l.overFrame ? 'Over frame' : null].filter(Boolean).join(' · ');
+      const status = [l.image ? 'Placed image' : l.screenTone ? (tonesOf(l).length > 1 ? `Screentone, ${tonesOf(l).length} areas` : 'Editable screentone') : l.vector ? 'Vector' : l.name !== type ? type : null, !l.prints ? 'No print' : null, l.lockAlpha ? 'Transparency locked' : null, l.clipBelow ? 'Clipped' : null, l.overFrame ? 'Over frame' : null].filter(Boolean).join(' · ');
       card.append(
         h('div', { class: `llayer${on ? ' on' : ''}${l.visible ? '' : ' off'}` },
           h('button', { class: 'lname layer-select', type: 'button', 'data-focus': 'layer-' + l.id, 'aria-pressed': String(on),

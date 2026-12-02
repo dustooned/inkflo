@@ -669,7 +669,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     const toneGrey = mode.tool === 'tonebrush' ? '#' + Math.round(255 * (1 - toneDensity())).toString(16).padStart(2, '0').repeat(3) : undefined;
     const color = toneGrey ?? (!erase && pass === 'ink' && ink.color !== PASS_STYLE.ink.color ? ink.color : undefined);
     const seed = (Date.now() % 1_000_000) * 100 + (seedCounter++ % 100);
-    const record: StrokeRecord = { id: `s${seed}`, ...strokeStyle(brushId, w, pass, dpi, erase, opacity, color), seed, points: [] };
+    const lock = !erase && !vector && !!layer.lockAlpha;
+    const record: StrokeRecord = { id: `s${seed}`, ...strokeStyle(brushId, w, pass, dpi, erase, opacity, color), seed, points: [], ...(lock ? { lockAlpha: true } : {}) };
     const sym = ink.symmetry;
     const symmetry = !vector && sym && sym !== 'off' ? { mode: sym, cx: page.widthIn / 2, cy: page.heightIn / 2 } : undefined;
     if (symmetry) record.sym = { mode: symmetry.mode, cx: symmetry.cx * dpi, cy: symmetry.cy * dpi };
@@ -679,7 +680,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       engine.bind(canvas);
       engine.begin(record, null);
     }
-    const stroke: Stroke = { pts: [], pressure: [], w, brushId, seed, ...(color ? { color } : {}), ...(opacity < 1 ? { opacity } : {}), ...(erase ? { erase: true } : {}), ...(!erase && pass !== passForType(layer.type) ? { pass } : {}) };
+    const stroke: Stroke = { pts: [], pressure: [], w, brushId, seed, ...(color ? { color } : {}), ...(opacity < 1 ? { opacity } : {}), ...(erase ? { erase: true } : {}), ...(lock ? { lock: true as const } : {}), ...(!erase && pass !== passForType(layer.type) ? { pass } : {}) };
     if (symmetry) stroke.symmetry = symmetry;
     t0 = e.timeStamp;
     const b = record.brush;
@@ -893,6 +894,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
 
   /** Paint fills on a colour layer and record them as one undo step. */
   function commitFills(layerId: string, fills: Fill[], created: boolean, label: string): number {
+    // a layer with transparent pixels locked only recolours what is already painted
+    if (findLayer(page, layerId)?.layer.lockAlpha) fills = fills.map((f) => ({ ...f, lock: true as const }));
     const kit = kitFor(layerId);
     const colour = planeCanvas(art, layerId, browserPlaneOps);
     const done: { fill: Fill; paint: FillPaint }[] = [];

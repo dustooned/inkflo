@@ -201,6 +201,7 @@ function stroke(v: unknown, path: string): Stroke {
   const s: Stroke = { pts: pts(o.pts, `${path}.pts`), w: pos(o.w, `${path}.w`), brushId: str(o.brushId, `${path}.brushId`), seed: num(o.seed, `${path}.seed`) };
   if (!s.pts.length) fail(`${path}.pts`, 'needs at least one point');
   if (o.erase === true) s.erase = true;
+  if (o.lock === true) s.lock = true;
   if (o.styledVector === true) s.styledVector = true;
   if (o.symmetry !== undefined) {
     const sym = obj(o.symmetry, `${path}.symmetry`);
@@ -329,6 +330,8 @@ function layer(v: unknown, path: string): Layer {
     ...(o.vector === true ? { vector: true } : {}),
     ...(o.blend === 'multiply' ? { blend: 'multiply' as const } : {}),
     ...(o.clipToFill === true ? { clipToFill: true as const } : {}),
+    ...(o.lockAlpha === true ? { lockAlpha: true as const } : {}),
+    ...(o.clipBelow === true ? { clipBelow: true as const } : {}),
     ...(o.screenTone !== undefined ? { screenTone: screenTone(o.screenTone, `${path}.screenTone`) } : {}),
     ...(o.screenTone !== undefined && o.moreTones !== undefined && arr(o.moreTones, `${path}.moreTones`).length ? { moreTones: arr(o.moreTones, `${path}.moreTones`).slice(0, MAX_TONES_PER_LAYER - 1).map((x, i) => screenTone(x, `${path}.moreTones[${i}]`)) } : {}),
     ...(o.asTone !== undefined ? { asTone: toneScreen(o.asTone, `${path}.asTone`) } : {}),
@@ -543,6 +546,7 @@ function fill(v: unknown, path: string): Fill {
   }
   if (o.refer !== undefined) f.refer = oneOf(o.refer, ['all'] as const, `${path}.refer`);
   if (o.exact === true) f.exact = true;
+  if (o.lock === true) f.lock = true;
   if (o.lasso !== undefined) {
     const l = pts(o.lasso, `${path}.lasso`);
     if (l.length < 3) fail(`${path}.lasso`, 'needs at least 3 points');

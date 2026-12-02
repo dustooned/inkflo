@@ -1,5 +1,6 @@
 import type { Fill, FillGradient } from '../doc/model';
 import { polygonMask, type FillResult } from '../engine/fill/fill';
+import { keepTransparent } from './alphalock';
 import { hexRgb, type FillKit } from './fillkit';
 import type { FillPaint } from './replay';
 
@@ -129,6 +130,7 @@ export function paintGradient(kit: FillKit, colour: HTMLCanvasElement, fill: Fil
   const before = g.getImageData(rect.x, rect.y, rect.w, rect.h);
   const after = new ImageData(new Uint8ClampedArray(before.data), rect.w, rect.h);
   blendGradient(after.data, rect, res.mask, colour.width, kit.dpi, fill.gradient!);
+  if (fill.lock) keepTransparent(before, after);
   g.putImageData(after, rect.x, rect.y);
   return { rect, before, after };
 }

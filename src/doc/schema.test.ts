@@ -348,6 +348,32 @@ describe('panel intent and turn', () => {
   });
 });
 
+describe('lock transparent pixels and clip to layer below', () => {
+  it('round-trips both layer switches and the marks on strokes and fills', () => {
+    const f = file();
+    const layer = newLayer('colour');
+    layer.lockAlpha = true;
+    layer.clipBelow = true;
+    layer.strokes.push({ pts: [{ x: 1, y: 1 }, { x: 2, y: 1 }], w: 0.02, brushId: 'x', seed: 4, lock: true });
+    layer.fills.push({ at: { x: 1, y: 1 }, color: '#ff0000', gap: 0.01, lock: true });
+    f.book.pages[0]!.groups[0]!.layers.push(layer);
+    expect(parseBookFile(stringifyBookFile(f))).toEqual(f);
+  });
+
+  it('drops them when they are not true, so older files stay as they were', () => {
+    const f = file();
+    const layer = newLayer('colour');
+    f.book.pages[0]!.groups[0]!.layers.push(layer);
+    const raw = JSON.parse(stringifyBookFile(f));
+    const last = raw.book.pages[0].groups[0].layers.at(-1);
+    last.lockAlpha = 'yes';
+    last.clipBelow = false;
+    const back = parseBookFile(JSON.stringify(raw)).book.pages[0]!.groups[0]!.layers.at(-1)!;
+    expect(back.lockAlpha).toBeUndefined();
+    expect(back.clipBelow).toBeUndefined();
+  });
+});
+
 describe('tone layer blend and clip', () => {
   it('round-trips multiply and clip to fills, and ignores other blends', () => {
     const f = file();

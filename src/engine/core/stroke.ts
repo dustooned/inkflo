@@ -41,6 +41,8 @@ export interface StrokeRecord {
   points: StrokePoint[];
   /** Drawing Guide symmetry while it was drawn (raster brushes mirror their dabs). */
   sym?: { mode: SymmetryMode; cx: number; cy: number };
+  /** Lock transparent pixels: a brush stroke only changes pixels that already have paint. */
+  lockAlpha?: boolean;
 }
 
 /** 0 upright .. 1 flat. */
