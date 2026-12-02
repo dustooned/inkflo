@@ -1904,6 +1904,21 @@ pm run package:offline writes dist-offline/inkflo-offline.zip: the build plus a 
 - **Verified:** `e2e/rail.e2e.mjs` at 1300, 900, 768 and 620 px; screenshots of Draw and Layout at 900 and 620.
 - **Not changed:** Focus and Simple layouts (icon clusters). **Not checked:** a real tablet.
 
+## Lock transparent pixels and clip to layer below, 2026-12-01
+
+- Two switches in a layer's **⋯** menu. **Lock transparent pixels**: brush and bucket (also gradients, lasso and
+  drag fills) only change pixels that already have paint; the eraser is unaffected; hidden on vector, image and tone layers.
+  **Clip to layer below**: the layer shows only where the nearest unclipped layer under it has paint; a hidden base hides
+  the clipped layer; the bottom layer has nothing to clip to so its switch is off.
+- Data: `Layer.lockAlpha`, `Layer.clipBelow`, and `lock` on each stroke and fill drawn while locked, so a rebuild from
+  strokes matches what was drawn (`draw/alphalock.ts`, `RasterEngine` source-atop, `renderer drawClipped`).
+- Every output agrees: page, print and web render with the clip; per-layer PNGs bake it in; PSD writes the app's own
+  clipping flag and leaves out a clipped layer whose base is empty; the 2Dope panel artwork bakes it per layer.
+- A fill that changes nothing on a locked layer leaves no undo step and says why. A stroke that changes nothing is not kept.
+- Tests: `draw/alphalock.test.ts`, schema round-trips, `e2e/layerlock.e2e.mjs` (pixels, reload replay, bucket, clip on screen).
+- **Not verified:** a real pen/tablet; a PSD opened in Photoshop or Clip Studio; pages above 40 million pixels (clipping
+  falls back to plain drawing there); layer thumbnails do not show the clip.
+
 ## Plainer names in Layout, Caption and Print, 2026-11-30
 
 - **Layout:** Uncut → **Remove cut**; Code → **Edit as text**; "Open layout bins" → **Browse grids and saved layouts**;

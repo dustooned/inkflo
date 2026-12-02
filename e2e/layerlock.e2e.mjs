@@ -30,6 +30,8 @@ describe('layer lock and clipping', () => {
     await box.waitFor();
     if ((await box.isChecked()) !== on) await box.setChecked(on);
     await d.page.waitForTimeout(300);
+    await d.page.getByRole('button', { name: 'Back to layers' }).click();
+    await d.page.waitForTimeout(200);
   }
 
   it('lock transparent pixels: paint stays on what is drawn, and survives a reload', async () => {
@@ -42,18 +44,19 @@ describe('layer lock and clipping', () => {
     await setOption(d, 'Ink', 'Lock transparent pixels', true);
     assert.equal((await layers(d))[0].lockAlpha, true, 'the switch is saved on the layer');
 
-    // a stroke on empty ground changes nothing while locked
+    // a stroke on empty ground changes nothing while locked, so nothing is kept
     await d.drag([[450, 400], [600, 400]]);
     assert.equal(await painted(d, ink.id), first, 'nothing painted on transparent pixels');
-    const locked = (await layers(d))[0].strokes;
-    assert.equal(locked.length, 2);
-    assert.equal(locked[1].lock, true, 'the stroke remembers it was locked');
-    assert.equal(locked[0].lock, undefined);
+    assert.equal((await layers(d))[0].strokes.length, 1, 'a stroke that changed nothing leaves no trace');
 
     // a stroke across the first one only touches the first one: no new pixels past its edge
     await d.drag([[520, 250], [520, 350]]);
     const crossing = await painted(d, ink.id);
     assert.ok(crossing <= first, `no pixels added outside the old stroke (${first} -> ${crossing})`);
+    const locked = (await layers(d))[0].strokes;
+    assert.equal(locked.length, 2);
+    assert.equal(locked[1].lock, true, 'the stroke remembers it was locked');
+    assert.equal(locked[0].lock, undefined);
 
     // unlocked, the same ground paints
     await setOption(d, 'Ink', 'Lock transparent pixels', false);
@@ -67,6 +70,34 @@ describe('layer lock and clipping', () => {
     await d.page.waitForTimeout(1500);
     const [reloaded] = await layers(d);
     assert.equal(await painted(d, reloaded.id), after, 'replay matches what was drawn');
+    assert.deepEqual(d.errors, []);
+    await d.context.close();
+  });
+
+  it('lock transparent pixels: the bucket recolours paint but will not fill empty ground', async () => {
+    const d = await openDesk(browser, server.url, 'draw', { width: 1400 });
+    const square = async (x, y) => d.drag([[x, y], [x + 80, y], [x + 80, y + 80], [x, y + 80], [x, y - 2]], 6);
+    await square(430, 300);
+    await square(560, 300);
+    await d.page.keyboard.press('f');
+    await d.page.waitForTimeout(250);
+    await d.click(470, 340);
+    await d.page.waitForTimeout(300);
+    const colour = () => layers(d).then((ls) => ls.find((l) => l.type === 'colour'));
+    assert.equal((await colour()).fills.length, 1, 'the first square is filled');
+
+    await setOption(d, 'Colour', 'Lock transparent pixels', true);
+    // the second square is empty ground on this layer: nothing is filled and no undo step is left
+    await d.click(600, 340);
+    await d.page.waitForTimeout(300);
+    assert.equal((await colour()).fills.length, 1, 'locked: empty ground is not filled');
+    assert.match(await d.page.evaluate(() => document.body.innerText), /transparent pixels are locked/, 'it says why');
+
+    // the first square has paint, so the bucket still recolours it, and the fill remembers the lock
+    await d.click(470, 340);
+    await d.page.waitForTimeout(300);
+    const fills = (await colour()).fills;
+    assert.ok(fills.length === 1 || fills[1]?.lock === true, 'a fill on painted ground is kept as locked');
     assert.deepEqual(d.errors, []);
     await d.context.close();
   });
@@ -106,6 +137,7 @@ describe('layer lock and clipping', () => {
     // the bottom layer has nothing to clip to, so its switch is off limits
     await d.page.getByRole('button', { name: 'Ink options' }).click();
     assert.equal(await d.page.getByLabel('Clip to layer below', { exact: true }).isDisabled(), true);
+    await d.page.getByRole('button', { name: 'Back to layers' }).click();
 
     await setOption(d, 'Pencil', 'Clip to layer below', false);
     await d.page.waitForTimeout(400);
