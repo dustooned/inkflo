@@ -25,6 +25,23 @@ Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-ch
   All 16 existing desk-motion, status-strip, layer-lock, selection and touch browser cases also pass.
   These use simulated pen input; physical stylus feel and palm behavior are separate checks.
 
+## Replace placed artwork, 2026-12-02
+
+- Select a placed image in Draw and choose **Replace image** in its inspector. Choose an exported
+  PNG (including transparency), JPEG or WebP and review the page preview before applying.
+- Same-ratio replacements retain layer identity, stack position, panel clipping, physical placement,
+  rotation, collage crop and credit. Different ratios offer Fit and Fill relative to the previous
+  image's area, retaining its centre and rotation. Fill can extend beyond that area; existing panel
+  clipping and collage crops still apply. Source pixels remain whole.
+- The existing decoder, resident layer canvases, revision tracking, autosave and book history handle
+  the replacement. One undo step restores both pixels and image metadata. Cancel and decode failures
+  leave the current artwork intact; locked layers and groups cannot be replaced.
+- Validation: `e2e/replace-image.e2e.mjs` passes both browser cases (transparent PNG placement,
+  page preview, positioning, rotation, crop, credit, caption/order, undo/redo, saved reload,
+  Fit/Fill, Cancel, Escape, empty selection and corrupt input). All 675 unit tests pass, one is
+  skipped. Typecheck and production build pass; Windows esbuild required a project-local temp folder.
+- Batch replacement, SVG and Affinity scripting remain separate follow-ups.
+
 ## Numeric increment controls and handoff check, 2026-11-29
 
 - Numeric fields in Perspective and Staging, the shared range sliders, and brush size/opacity now
