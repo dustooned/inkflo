@@ -1972,8 +1972,14 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       { id: 'mark', label: 'Artist mark', glyph: '✍', group: 'image', keep: 'rare' },
     ],
     tool: 'ink',
-    cursor: () => (perspectiveAdjust ? 'cross' : pickingColor ? 'cross' : mode.tool === 'select' ? 'default' : mode.tool === 'image' || shapeEditor.active() ? 'move' : ['fill', 'tone', 'lines', 'vedit', 'selection', 'pixels'].includes(mode.tool) ? 'cross' : 'brush'),
+    cursor() {
+      if (perspectiveAdjust || pickingColor || images.isCutting()) return 'cross';
+      if (mode.tool === 'select') return 'default';
+      if (mode.tool === 'image' || shapeEditor.active()) return 'move';
+      return ['fill', 'tone', 'lines', 'vedit', 'selection', 'pixels'].includes(mode.tool) ? 'cross' : 'brush';
+    },
     ctx(bar) {
+      if (mode.tool !== 'image') images.clearCut();
       if (vbrush && !widthEditing()) cancelVector();
       if (mode.tool !== 'pixels' && mode.tool !== 'select') pixels.clear();
       if (mode.tool !== 'selection' && mode.tool !== 'select') selection.clear();
@@ -2145,7 +2151,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         } }, (['off', 'vertical', 'horizontal', 'quadrant', 'radial'] as const).map((value) => h('option', { value, selected: (ink.symmetry ?? 'off') === value }, value[0]!.toUpperCase() + value.slice(1)))))),
         h('button', { class: 'item', type: 'button', onclick: () => { closePopover(); void rebuild(); } }, h('span', {}, '↻'), 'Rebuild from strokes')), 'below', 'Draw actions'));
       bar.prepend(actions, contextLayers, h('button', { class: 'btn', type: 'button', onclick: () => openBookAssets(studio, images.open) }, 'Assets'));
-      if (mode.tool === 'image') bar.append(h('span', { class: 'hint' }, 'Drag the image to move it. Drag its corner to resize.'));
+      if (mode.tool === 'image' && !images.isCutting()) bar.append(h('span', { class: 'hint' }, 'Drag the image to move it. Drag its corner to resize.'));
       if (mode.tool === 'selection') bar.append(
         compactSeg(seg([...MARQUEE_SHAPES], marqueeShape(variantOf(mode, 'selection')), (x) => { selection.resetMarquee(); ctx.setVariant('selection', x); }, 'Selection shape')),
         ...selection.controls(),
@@ -2171,7 +2177,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       updateLayerButton(inspectorLayers);
       if (mode.tool === 'image') {
         bins.refresh();
-        el.append(h('div', { class: 'sec' }, inspectorLayers), images.options(), bins.el);
+        el.append(images.options(), h('div', { class: 'sec' }, inspectorLayers), bins.el);
         return;
       }
       el.append(side.switcher());
@@ -2398,6 +2404,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       hover = p;
       if (p && using('selection')) selection.hover(p);
       if (p && using('pixels')) pixels.hover(p);
+      if (p && mode.tool === 'image') images.hover(p);
       if (p && mode.tool === 'tone') tone.hover(p);
       if (mode.tool === 'fill' && p) checkHover(p);
     },
@@ -2493,6 +2500,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       g.restore();
     },
     cancelInteraction() {
+      if (mode.tool === 'image' && images.cancelCut()) return true;
       if (!perspectiveAdjust) return false;
       perspectiveDrag = null; rulerDraft = null; perspectiveAdjust = false; ctx.chrome(); ctx.request(); return true;
     },
@@ -2505,6 +2513,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       }
       if (e.key === 'Enter' && mode.tool === 'selection' && selection.isMarquee()) { selection.closePolygon(); return true; }
       if (e.key === 'Enter' && mode.tool === 'pixels' && pixels.isMarquee()) { pixels.closePolygon(); return true; }
+      if (e.key === 'Enter' && mode.tool === 'image' && !(e.target instanceof Element && e.target.closest('button, a, [role="button"]')) && images.closePolygon()) return true;
       if (mode.tool === 'tone' && tone.isMarquee()) {
         if (e.key === 'Enter') { tone.closePolygon(); return true; }
         if (e.key === 'Escape') { tone.clear(); ctx.chrome(); ctx.request(); return true; }

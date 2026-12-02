@@ -3,7 +3,7 @@ import type { Studio } from '../app/studio';
 import { sheetOf } from '../doc/model';
 import { derivePanels } from '../geom/carve';
 import { preflightPage } from '../geom/preflight';
-import { checkCount, kindById, printOf, spineWidth } from '../geom/printkinds';
+import { checkCount, kindById, miniZineCells, printOf, spineWidth } from '../geom/printkinds';
 import { exportCbz, exportMotionComic, exportPageArtwork, exportPanelArtwork } from '../io/exports';
 import { exportCoverPdf, exportLayerFiles, exportPageFiles, exportPrintPdf, exportSpreadsPdf, planPrint, renderSeparation, SEPARATION_LABEL, tone, type FilesOptions, type Paper, type PrintMode, type Separation } from '../io/printexport';
 import { exportPsd, psdPlan, type PsdMode } from '../io/psd';
@@ -108,7 +108,9 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
 
   // ---- Print it
 
-  const pr = { mode: 'shop' as PrintMode, paper: 'letter' as Paper, marks: true, dpi: book.dpi };
+  const pr: { mode: PrintMode; paper: Paper; marks: boolean; dpi: number } = {
+    mode: printOf(book).kind === 'mini-zine' ? 'minizine' : 'shop', paper: 'letter', marks: true, dpi: book.dpi,
+  };
   const cover = { spine: null as number | null };
   function printTab(): HTMLElement {
     const spec = printOf(book!);
@@ -145,13 +147,24 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
           h('label', { class: 'field' }, 'Spine width (in)', spineIn),
           btn('Make the cover PDF', () => void run('Cover PDF', () => exportCoverPdf(studio, { spine: cover.spine ?? estimate, marks: pr.marks, dpi: pr.dpi }, (m) => (progress.textContent = m)), `${name}-cover.pdf`))));
     }
-    const order = h('div', { class: 'order', 'aria-label': 'Page order' },
-      plan.order.map((s) => h('span', { class: `chip${s === null ? ' blank' : ''}`, title: s === null ? 'Blank page, added' : `Page ${s + 1}` }, s === null ? 'blank' : String(s + 1))));
+    const miniZine = pr.mode === 'minizine';
+    const order = miniZine
+      ? h('div', { class: 'stack' },
+        h('ol', { class: 'mini-zine-sheet', 'aria-label': 'Mini-zine sheet, top row then bottom row' }, miniZineCells().map((cell) => {
+          const slot = plan.order[cell.slot];
+          const label = slot == null ? 'Blank' : cell.slot === 0 ? '1 · Front' : cell.slot === 7 ? '8 · Back' : String(slot + 1);
+          return h('li', { class: slot == null ? 'blank' : '' },
+            h('span', { class: 'mini-zine-page' }, label),
+            h('small', {}, cell.rotated ? 'Upside down' : 'Upright'));
+        })),
+        h('p', { class: 'note flush' }, 'Print the artwork sheet single-sided. Fold on the dashed lines and cut the solid center line. The PDF includes the folding steps.'))
+      : h('div', { class: 'order', 'aria-label': 'Page order' },
+        plan.order.map((s) => h('span', { class: `chip${s === null ? ' blank' : ''}`, title: s === null ? 'Blank page, added' : `Page ${s + 1}` }, s === null ? 'blank' : String(s + 1))));
     const file = `${name}-${pr.mode === 'shop' ? 'print' : pr.mode === 'pod' ? 'interior' : pr.mode}.pdf`;
     return h('div', { class: 'stack' },
       h('p', { class: 'note flush' }, `${kind ? kind.label : 'Custom'}: ${book!.pages[0]!.widthIn}″ × ${book!.pages[0]!.heightIn}″, ${spec.bleed}″ bleed. Change it in the Print desk.`),
       cards, settings,
-      h('div', {}, h('h4', { class: 'label' }, 'Page order'), order),
+      h('div', {}, h('h4', { class: 'label' }, miniZine ? 'Sheet layout' : 'Page order'), order),
       plan.message ? h('p', { class: 'warnline' }, plan.message) : null,
       heavy ? h('p', { class: 'warnline' }, heavy) : null,
       issues.length
@@ -165,7 +178,7 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
         : h('p', { class: 'note flush' }, 'Checks before printing: nothing to fix.'),
       coverBlock,
       h('div', { class: 'xd-end' },
-        btn('Make the PDF', () => void run('Print PDF', () => exportPrintPdf(studio, { ...pr }, (m) => (progress.textContent = m)), file), true)),
+        btn(miniZine ? 'Download mini-zine PDF' : 'Make the PDF', () => void run('Print PDF', () => exportPrintPdf(studio, { ...pr }, (m) => (progress.textContent = m)), file), true)),
     );
   }
 

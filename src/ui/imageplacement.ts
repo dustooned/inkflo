@@ -14,6 +14,14 @@ import { createMarquee } from './marquee';
 import type { DeskCtx } from './desk';
 import { h, toast } from './dom';
 
+const CUT_SHAPES = [
+  { id: 'freehand', label: 'Freehand', hint: 'Draw around the part to keep.' },
+  { id: 'polygon', label: 'Polygonal lasso', hint: 'Click or tap to add corners. Return to the first point or press Enter to close.' },
+  { id: 'rectangle', label: 'Rectangle', hint: 'Drag a rectangle around the part to keep.' },
+  { id: 'ellipse', label: 'Oval', hint: 'Drag an oval around the part to keep.' },
+] as const;
+type CutShape = typeof CUT_SHAPES[number]['id'];
+
 export function imagePlacement(ctx: DeskCtx, selected: () => string | null, select: (id: string) => void) {
   const { page, art, studio } = ctx;
   let drag: { id: string; start: Pt; before: PlacedImage; next: PlacedImage; resize: boolean; inverse: Mat | null } | null = null;
@@ -32,25 +40,30 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
   };
 
   // Collage: draw around the part of the selected image to keep.
-  let cutting = false;
-  let cutPoint: Pt | null = null;
+  let cut: { id: string; shape: CutShape; point?: Pt } | null = null;
+  let finishPreview: { id: string; image: PlacedImage } | undefined;
   const marquee = createMarquee(ctx, (poly) => {
-    cutting = false;
     const item = get();
-    if (!item) return;
+    if (!item || cut?.id !== item.layer.id || item.layer.locked || item.group.locked || !item.layer.visible || !item.group.visible) return;
     const inverse = inverseForGroup(item.group);
     const cutout = cleanCutout(poly.map((q) => toImageUnits(item.image, mapPanelPoint(q, inverse))));
     if (!cutout) { toast('Draw a larger outline around the part to keep.'); return; }
+    cut = null;
     commit(item.layer.id, { ...item.image, cutout }, 'Cut out piece');
-    ctx.hint('Piece cut out. Tear its edge or add a paper border in the inspector.', { timeout: 3500 });
+    ctx.hint('Piece cut out. Adjust its edges in the inspector.', { timeout: 3500 });
   });
-  const startCut = () => {
-    cutting = !cutting;
+  function clearCut(): boolean {
+    if (!cut) return false;
+    cut = null;
     marquee.clear();
-    if (cutting) ctx.hint('Draw around the part of the image to keep. Esc cancels.');
+    return true;
+  }
+  function cancelCut(): boolean {
+    if (!clearCut()) return false;
     ctx.chrome();
     ctx.request();
-  };
+    return true;
+  }
 
   function duplicatePiece(): void {
     const item = get();
@@ -76,7 +89,7 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
     select(copy.id);
   }
 
-  const commit = (id: string, image: PlacedImage, label = 'Position image') => {
+  const commit = (id: string, image: PlacedImage, label = 'Position image', refreshControls = true) => {
     const current = findLayer(page, id);
     if (!current?.layer.image || current.layer.locked || current.group.locked) return;
     if (JSON.stringify(current.layer.image) === JSON.stringify(image)) return;
@@ -84,7 +97,7 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
       const target = findLayer(p, id);
       if (target) target.layer.image = { ...image };
     });
-    ctx.chrome();
+    if (refreshControls) ctx.chrome();
     ctx.request();
   };
 
@@ -304,7 +317,9 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
   const contextGroup = () => { const id = selected(); return id ? findLayer(page, id)?.group ?? null : null; };
 
   function options(): HTMLElement {
+    finishPreview = undefined;
     const item = get();
+    if (cut && (cut.id !== item?.layer.id || item.layer.locked || item.group.locked || !item.layer.visible || !item.group.visible)) clearCut();
     if (!item) return h('div', { class: 'sec' }, h('h4', {}, 'Image placement'),
       h('p', { class: 'note' }, 'Select an imported image on the page or in Layers.'),
       h('button', { class: 'btn', type: 'button', onclick: () => open() }, 'Place an image'));
@@ -322,7 +337,11 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
     credit.addEventListener('change', () => commit(layer.id, { ...image, credit: credit.value.trim() || undefined }, 'Edit image credit'));
     const span = Math.max(page.widthIn, page.heightIn);
     return h('div', { class: 'sec image-inspector' }, h('h4', {}, layer.name),
-      h('button', { class: 'btn', type: 'button', disabled: locked, onclick: replace }, 'Replace image'),
+      h('div', { class: 'collage-actions' },
+        h('button', { class: 'btn', type: 'button', disabled: locked, onclick: duplicatePiece }, 'Duplicate piece'),
+        h('button', { class: 'btn', type: 'button', disabled: locked, onclick: replace }, 'Replace image')),
+      collageControls(layer.id, image, locked),
+      h('h4', {}, 'Position'),
       imageDpi(image) < ctx.book.dpi
         ? h('p', { class: 'warnline' }, image.pixelWidth + ' × ' + image.pixelHeight + ' px · ' + imageDpi(image) + ' dpi at placed size, below this book’s ' + ctx.book.dpi + ' dpi. It may print soft; place it smaller or use a larger source.')
         : h('p', { class: 'note' }, image.pixelWidth + ' × ' + image.pixelHeight + ' px · ' + imageDpi(image) + ' dpi at placed size'),
@@ -333,31 +352,68 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
         field('Centre Y (in)', image.y, -span * 4, span * 5, (y) => ({ y })),
         field('Width (in)', image.width, 0.01, span * 12, (width) => ({ width, height: image.height * width / image.width })),
         field('Rotation (°)', image.rotation, -360, 360, (rotation) => ({ rotation }))),
-      h('label', { class: 'field' }, 'Credit', credit),
-      collageControls(layer.id, image, locked));
+      h('label', { class: 'field' }, 'Credit', credit));
   }
 
   function collageControls(id: string, image: PlacedImage, locked: boolean): HTMLElement {
-    const range = (label: string, value: number, max: number, step: number, unit: string, apply: (v: number) => Partial<PlacedImage>, undoLabel: string) => {
+    const range = (label: string, value: number, max: number, step: number, unit: string, apply: (v: number, current: PlacedImage) => Partial<PlacedImage>) => {
       const input = h('input', { type: 'range', min: 0, max, step, value, disabled: locked, 'aria-label': label });
-      const out = h('b', {}, value.toFixed(step < 1 ? 2 : 0) + unit);
-      input.addEventListener('input', () => (out.textContent = input.valueAsNumber.toFixed(step < 1 ? 2 : 0) + unit));
-      input.addEventListener('change', () => commit(id, { ...image, ...apply(input.valueAsNumber) }, undoLabel));
+      const format = (v: number) => v.toFixed(step < 1 ? 2 : 0) + unit;
+      const out = h('b', {}, format(value));
+      let saved = value;
+      const update = (save: boolean) => {
+        const current = get();
+        if (current?.layer.id !== id || current.layer.locked || current.group.locked) return;
+        const next = { ...current.image, ...apply(input.valueAsNumber, current.image) };
+        out.textContent = format(input.valueAsNumber);
+        finishPreview = save ? undefined : { id, image: next };
+        if (save) {
+          saved = input.valueAsNumber;
+          commit(id, next, label, false);
+        }
+        ctx.request();
+      };
+      input.addEventListener('input', () => update(false));
+      input.addEventListener('change', () => update(true));
+      const discard = () => {
+        if (finishPreview?.id !== id) return;
+        finishPreview = undefined;
+        input.value = String(saved);
+        out.textContent = format(saved);
+        ctx.request();
+      };
+      input.addEventListener('blur', discard);
+      input.addEventListener('pointercancel', discard);
       return h('label', { class: 'mini collage-range' }, label, input, out);
     };
     const edge = image.edge ?? { width: 0, color: '#ffffff' };
     const colour = h('input', { type: 'color', value: edge.color, disabled: locked, 'aria-label': 'Paper edge colour' });
-    colour.addEventListener('change', () => commit(id, { ...image, edge: { width: edge.width || 0.04, color: colour.value } }, 'Paper edge colour'));
+    colour.addEventListener('change', () => {
+      const current = get();
+      if (current?.layer.id !== id) return;
+      commit(id, { ...current.image, edge: { width: current.image.edge?.width || 0.04, color: colour.value } }, 'Paper edge colour');
+    });
+    const active = cut?.id === id ? CUT_SHAPES.find((shape) => shape.id === cut?.shape) : undefined;
     return h('div', { class: 'collage' },
-      h('h4', {}, 'Collage'),
-      h('p', { class: 'note' }, 'Cut out part of the image, tear its edge, give it a paper border, and duplicate pieces to paste up a zine page. The original image stays whole.'),
-      h('div', { class: 'image-placement-actions' },
-        h('button', { class: 'btn', type: 'button', disabled: locked, 'aria-pressed': String(cutting), onclick: startCut }, cutting ? 'Drawing the cut…' : 'Cut out piece'),
-        h('button', { class: 'btn', type: 'button', disabled: locked || !image.cutout, onclick: () => { const { cutout: _c, torn: _t, ...rest } = image; commit(id, rest, 'Reset cut'); } }, 'Reset cut'),
-        h('button', { class: 'btn', type: 'button', disabled: locked, onclick: duplicatePiece }, 'Duplicate piece')),
-      image.cutout ? range('Torn edge', Math.round((image.torn ?? 0) * 100), 100, 1, '%', (v) => ({ torn: v / 100 }), 'Torn edge') : null,
+      h('h4', {}, 'Collage cutout'),
+      h('div', { class: 'collage-actions', role: 'group', 'aria-label': 'Cutout shape' },
+        CUT_SHAPES.map(({ id: shape, label }) => h('button', { class: 'btn', type: 'button', disabled: locked, 'aria-pressed': String(active?.id === shape), onclick: () => {
+          marquee.clear();
+          cut = { id, shape };
+          ctx.chrome(); ctx.request();
+        } }, label))),
+      active ? h('div', { class: 'collage-actions' }, h('p', { class: 'note flush', role: 'status' }, active.hint),
+        active.id === 'polygon' ? h('button', { class: 'btn primary', type: 'button', disabled: !marquee.canClosePolygon(), onclick: marquee.closePolygon }, 'Close polygon') : null,
+        h('button', { class: 'btn', type: 'button', onclick: cancelCut }, 'Cancel cut')) : null,
+      image.cutout ? range('Torn edge', Math.round((image.torn ?? 0) * 100), 100, 1, '%', (v) => ({ torn: v / 100 })) : null,
       image.cutout ? h('div', { class: 'collage-edge' },
-        range('Paper edge', edge.width, 0.2, 0.01, '″', (v) => (v > 0 ? { edge: { width: v, color: edge.color } } : { edge: undefined }), 'Paper edge'), colour) : null);
+        range('Paper edge', edge.width, 0.2, 0.01, ' in', (v, current) => (v > 0 ? { edge: { width: v, color: current.edge?.color ?? '#ffffff' } } : { edge: undefined })), colour) : null,
+      image.cutout && !active ? h('div', { class: 'collage-actions' }, h('button', { class: 'btn', type: 'button', disabled: locked, onclick: () => {
+        const current = get();
+        if (current?.layer.id !== id) return;
+        const { cutout: _cutout, torn: _torn, ...rest } = current.image;
+        commit(id, rest, 'Restore full image');
+      } }, 'Restore full image')) : null);
   }
 
   const handle = (image: PlacedImage) => imagePoint(image, image.width / 2, image.height / 2);
@@ -374,6 +430,15 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
 
   return {
     open, options, clipboard, placeAsset,
+    isCutting: () => cut !== null,
+    clearCut,
+    cancelCut,
+    closePolygon(): boolean {
+      if (cut?.shape !== 'polygon' || !marquee.canClosePolygon()) return false;
+      marquee.closePolygon();
+      return true;
+    },
+    hover(p: Pt) { if (cut?.shape === 'polygon') marquee.hover(p); },
     /** Is there a visible placed image under `p`? */
     hits(p: Pt): boolean {
       const panels = ctx.panels();
@@ -381,8 +446,13 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
         .some((g) => g.layers.some((l) => l.visible && l.image && hitsImage(l.image, mapPanelPoint(p, inverseForGroup(g)))));
     },
     start(p: Pt) {
-      if (cutting) { cutPoint = p; marquee.down(p, 'freehand'); return; }
       let item = get();
+      if (cut && item?.layer.id === cut.id && item.layer.visible && item.group.visible && !item.layer.locked && !item.group.locked) {
+        cut.point = p;
+        marquee.down(p, cut.shape);
+        return;
+      }
+      if (cut) cancelCut();
       let resize = false;
       if (item && item.layer.visible && item.group.visible) {
         const at = mapPanelPoint(handle(item.image), matrixForGroup(item.group) ?? null);
@@ -401,7 +471,10 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
       drag = { id: item.layer.id, start: mapPanelPoint(p, inverse), before: { ...item.image }, next: { ...item.image }, resize, inverse };
     },
     move(p: Pt) {
-      if (cutting) { cutPoint = p; marquee.move(p); ctx.request(); return; }
+      if (cut) {
+        if (cut.point) { cut.point = p; marquee.move(p); ctx.request(); }
+        return;
+      }
       if (!drag) return;
       p = mapPanelPoint(p, drag.inverse);
       const { before, start, resize } = drag;
@@ -417,17 +490,21 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
       }
     },
     end(cancel: boolean) {
-      if (cutting && marquee.active()) {
-        if (cancel) { cutting = false; marquee.clear(); ctx.chrome(); } else marquee.up(cutPoint!, false);
+      if (cut) {
+        if (cancel) cancelCut();
+        else if (cut.point) {
+          const point = cut.point;
+          delete cut.point;
+          marquee.up(point, false);
+        }
         return;
       }
-      if (cutting && cancel) { cutting = false; ctx.chrome(); return; }
       if (!drag) return;
       const { id, next } = drag;
       drag = null;
       if (!cancel) commit(id, next);
     },
-    preview: () => drag ? { id: drag.id, image: drag.next } : undefined,
+    preview: () => drag ? { id: drag.id, image: drag.next } : finishPreview?.id === selected() ? finishPreview : undefined,
     overlay(g: CanvasRenderingContext2D, s: number) {
       const item = get();
       if (!item || !item.layer.visible || !item.group.visible) return;
@@ -448,7 +525,7 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
       g.fillStyle = '#fff';
       g.fillRect(p.x * s - 5, p.y * s - 5, 10, 10);
       g.strokeRect(p.x * s - 5, p.y * s - 5, 10, 10);
-      if (cutting) {
+      if (cut?.id === item.layer.id) {
         g.strokeStyle = '#d24f2a';
         g.lineWidth = 2;
         g.setLineDash([6, 4]);
