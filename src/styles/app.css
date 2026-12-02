@@ -197,6 +197,8 @@ input, textarea, select { font: inherit; color: inherit; }
 .stagerail button small { font: 500 var(--fs-xs)/1 var(--mono); opacity: .8; }
 .stagerail button[aria-current="true"] { color: var(--text); }
 .stagerail button[aria-current="true"] b { color: var(--accent); }
+.stagerail.has-mark button[aria-current="true"]::after { content: none; }
+.stagerail .railmark { position: absolute; left: 0; bottom: 7px; height: 2px; background: var(--accent); border-radius: var(--r-1); pointer-events: none; }
 .stagerail button[aria-current="true"]::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 7px; height: 2px; background: var(--accent); border-radius: var(--r-1); }
 
 /* desk accents */
@@ -1154,6 +1156,17 @@ dialog.gesture-dialog { width: min(760px, calc(100vw - 32px)); }
   .pagecard .acts { transition: opacity .15s; }
   .screen.focus :is(.chrome-top, .ctx, .rail, .insp, .brush-controls, .chrome-status, .messagebar, .onstrip) { transition: opacity 160ms ease; }
   .bin-tile { transition: transform .12s, box-shadow .12s; }
+  /* Desk change: the rail's mark slides to the new desk, then the tool buttons fade in behind it. */
+  .stagerail .railmark.slide { transition: transform var(--t-pill) var(--ease-out); }
+  .screen.arrive .rail > :nth-child(-n+8) { animation: arrive-in var(--t-arrive) var(--ease-out) both; }
+  .screen.arrive .rail > :nth-child(2) { animation-delay: calc(1 * var(--stagger)); }
+  .screen.arrive .rail > :nth-child(3) { animation-delay: calc(2 * var(--stagger)); }
+  .screen.arrive .rail > :nth-child(4) { animation-delay: calc(3 * var(--stagger)); }
+  .screen.arrive .rail > :nth-child(5) { animation-delay: calc(4 * var(--stagger)); }
+  .screen.arrive .rail > :nth-child(6) { animation-delay: calc(5 * var(--stagger)); }
+  .screen.arrive .rail > :nth-child(7) { animation-delay: calc(6 * var(--stagger)); }
+  .screen.arrive .rail > :nth-child(8) { animation-delay: calc(7 * var(--stagger)); }
+  @keyframes arrive-in { from { opacity: 0; transform: translateY(6px); } }
   .bin-tile.holding { transition-duration: .28s; }
   details > summary::before { transition: transform .15s; }
 }

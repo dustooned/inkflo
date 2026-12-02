@@ -5,6 +5,7 @@ import { derivePanels, type Panel } from '../geom/carve';
 import { printOf } from '../geom/printkinds';
 import { syncGroups } from '../geom/groups';
 import { renderPage } from '../render/page';
+import { arrive, cameFrom, glideView, leaving, placeRailMark, recallView, rememberView, viewGroup, type Glide } from './deskmotion';
 import { anchorCanvasView, bearing, canvasGeometry, clampZoom, HOME_VIEW, MAX_ZOOM, midpoint, MIN_ZOOM, normalizeAngle } from './canvasview';
 import { drawBackdrop } from './backdrop';
 import { drawComposition } from './composition';
@@ -169,7 +170,10 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   if (page.state[stage] === 0) studio.markStage(page, stage, 1);
 
   // ---- view state
-  const view = { ...HOME_VIEW };
+  // each page keeps its view across desks (Layout, Draw and Caption share one); see deskmotion.ts
+  const view = recallView(page.id, stage);
+  const trail = cameFrom(book.id);
+  let glide: Glide | null = null;
   const stageEl = h('div', { class: 'stagearea' });
   const canvas = h('canvas', { class: 'view', role: 'img', 'aria-label': `Page ${studio.pageNumber(page)}` });
   stageEl.append(canvas);
@@ -1082,6 +1086,8 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   };
   narrowInspector.addEventListener('click', () => toggleInspector(narrowInspector));
   root.replaceChildren(screen);
+  const railOff = placeRailMark(rail, STAGES.indexOf(stage));
+  const arriveOff = trail && trail.stage !== stage ? arrive(screen) : () => {};
   if (mode.pane) stageEl.append(paneHost);
   const idle = autoHideChrome(screen, [top, ctxBar, toolRail, insp, compactStatus, message.el, strip.el, ...(mode.sidebar ? [mode.sidebar] : [])]);
 
@@ -1202,9 +1208,21 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   };
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKeyUp);
+  // Coming from a desk that framed the page differently: ease across, and let any input land it.
+  if (trail && trail.page === page.id && viewGroup(trail.stage) !== viewGroup(stage)) {
+    glide = glideView(view, trail.view, recallView(page.id, stage), () => ctx.request());
+    const land = () => glide?.cancel();
+    stageEl.addEventListener('pointerdown', land, true);
+    stageEl.addEventListener('wheel', land, true);
+  }
   ctx.request();
 
   return () => {
+    glide?.cancel();
+    leaving(book.id, page.id, stage, view);
+    rememberView(page.id, stage, view);
+    railOff();
+    arriveOff();
     idle.dispose();
     message.clearHint();
     ro.disconnect();

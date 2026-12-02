@@ -18,6 +18,12 @@
 :root {
   color-scheme: light;
   --tap: 44px;
+  /* Motion: one curve, no bounce. Only transform and opacity animate. Reduced motion zeroes the lot. */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --t-pill: 220ms;
+  --t-arrive: 160ms;
+  --t-stage: 180ms;
+  --stagger: 25ms;
   --bar: 44px;
   --bar-2: 88px;
   --gap: 8px;

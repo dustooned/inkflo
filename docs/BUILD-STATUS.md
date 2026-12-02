@@ -1939,3 +1939,16 @@ Idea from 2Dope's "state you can see" step. In the Draw desk a small strip in th
 - Placement: bottom left of the stage, beside the brush controls (Studio, Simple and Focus layouts, left or right handed).
 - **Verified:** `e2e/onstrip.e2e.mjs` (symmetry on, a stroke records it, a pinned layer, a tap turns each off and the real setting changes; the lock and clip chips appear on a pinned layer, a tap removes just that flag, and undo brings it back; strip clear of the brush controls in Studio and Simple). Screenshots at 1400 px.
 - **Not verified:** phone widths and 600 px tall windows by eye, touch, screen reader, Focus layout by eye. Other desks have no chips yet.
+
+## Desk change motion, 2026-12-01
+
+From 2Dope's "Mode switch motion" and "each view comes back" steps. Changing desk used to be a page swap; now it moves a little and remembers where you were.
+
+- `src/ui/deskmotion.ts` (+ test, 5): the shared pieces, kept in memory only because a desk change rebuilds the whole screen. Ease-out curve, tokens in `tokens.css` (`--ease-out`, `--t-pill`, `--t-arrive`, `--t-stage`, `--stagger`). Only transform and opacity animate; the canvas is never scaled.
+- **Rail mark:** the line under the current desk on the bottom rail starts where the last desk's was and slides across (220 ms). A resize re-places it without sliding.
+- **Tools arrive:** after a desk change the first eight tool buttons fade in and rise 6 px, 25 ms apart. A press, wheel or key ends it at once; it ends itself after 420 ms. Opening a desk from Home does not animate.
+- **Each page keeps its view:** Layout, Draw and Caption share one zoom/pan/rotation per page, so zooming into a corner in Draw is still there in Caption. Script and Print keep their own. In memory only; a reload starts fresh.
+- **View glide:** between desks that frame the page differently (for example Draw to Print) the view eases across in 180 ms. Any press or wheel lands it.
+- Reduced motion: every step is instant, same end state. All motion CSS sits in the shared no-preference block.
+- **Verified:** `e2e/deskmotion.e2e.mjs` (3 tests: mark under the current desk, arrival ends on a press and by itself, zoom kept across Layout/Draw/Caption and separate for Print); sampled a Draw to Print switch: zoom 332% eased to 100% in about 250 ms and the mark slid across with no errors.
+- **Not verified:** the feel and the durations on a real tablet with a Pencil (2Dope's notes say they need tuning there), Safari, phone widths by eye, screen reader. No "leave" animation and no switch notice yet (2Dope has a notice with Undo).
