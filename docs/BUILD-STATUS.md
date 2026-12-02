@@ -5,6 +5,26 @@ Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-
 Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-check is at
 `/selfcheck.html`. Checks: `npm test` (291 tests), `npx tsc --noEmit`, `npx vite build`.
 
+## Stroke input preservation, 2026-12-02
+
+- Newly committed raster/vector strokes retain final-sample tilt X/Y and elapsed time, plus the
+  drawing DPI. Replay scales time with output DPI to retain speed-dependent brush behavior.
+  Point insertion, deletion, width resampling, vector cuts, generated lines and QuickShape
+  replacement keep the sample data aligned with geometry. QuickShape records its generated
+  samples after replacing the freehand path.
+- New input fields are optional and validated. Older books keep upright tilt and the existing
+  synthetic timing; input that was never stored cannot be recovered. Older app versions will
+  discard these new optional fields if they open and resave a book.
+- Simplification leaves captured-input strokes intact: even collinear samples may carry tilt
+  peaks or alter speed-dependent rendering. Legacy lines can still simplify. The controls explain
+  this policy and skip creating undo edits when nothing changes. This keeps more vector points;
+  physical-tablet performance remains unmeasured.
+- Validation: 675 unit tests pass (one skipped), typecheck and production build pass. Two new
+  browser cases verify vector tilt/timing preservation through landing and Simplify lines, and
+  identical tilted-pencil pixels through undo/redo, saved reload and explicit Rebuild from strokes.
+  All 16 existing desk-motion, status-strip, layer-lock, selection and touch browser cases also pass.
+  These use simulated pen input; physical stylus feel and palm behavior are separate checks.
+
 ## Numeric increment controls and handoff check, 2026-11-29
 
 - Numeric fields in Perspective and Staging, the shared range sliders, and brush size/opacity now

@@ -25,6 +25,25 @@ function file(): BookFile {
 const ink = (f: BookFile) => f.book.pages[0]!.groups[1]!.layers[1]!;
 
 describe('book.json', () => {
+  it('round-trips captured stroke tilt and timing, while legacy strokes remain optional', () => {
+    const f = file();
+    Object.assign(ink(f).strokes[0]!, { tiltX: [0, 60, -45], tiltY: [-10, 20, 30], time: [0, 19, 103], timeDpi: 150 });
+    expect(ink(parseBookFile(stringifyBookFile(f))).strokes).toEqual(ink(f).strokes);
+    const legacy = file();
+    expect(ink(parseBookFile(stringifyBookFile(legacy))).strokes).toEqual(ink(legacy).strokes);
+  });
+
+  it('rejects malformed, misaligned or decreasing captured input channels', () => {
+    for (const input of [
+      { tiltX: [0] }, { tiltY: [0, 91, 0] }, { time: [0, 20] },
+      { time: [0, 20, 10] }, { time: [-1, 10, 20] },
+      { time: [0, 10, 20], timeDpi: 0 }, { timeDpi: 300 },
+    ]) {
+      const f = file(); Object.assign(ink(f).strokes[0]!, input);
+      expect(() => parseBookFile(stringifyBookFile(f))).toThrow(SchemaError);
+    }
+  });
+
   it('round-trips independent page, panel and named perspective setups and staging', () => {
     const f = file(), p = f.book.pages[0]!;
     const setup = { ruler: structuredClone(DEFAULT_RULER) };

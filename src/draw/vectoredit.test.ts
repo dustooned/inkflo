@@ -4,6 +4,9 @@ import { toRecord } from './replay';
 import type { Stroke } from '../doc/model';
 import { newBook, newLayer, newPage } from '../doc/model';
 import { FORMAT, parseBookFile, SCHEMA, stringifyBookFile } from '../doc/schema';
+import { brushFor, setBookBrushes } from './brushes';
+import { dabsForStroke } from '../engine/brush/dabs';
+import { strokeLength } from '../engine/core/stroke';
 
 const line = (y: number, x0 = 1, x1 = 3, n = 21, seed = 1): Stroke => ({
   pts: Array.from({ length: n }, (_, i) => ({ x: x0 + ((x1 - x0) * i) / (n - 1), y })),
@@ -16,6 +19,52 @@ let seed = 100;
 const next = () => seed++;
 
 describe('vector line editing', () => {
+  it('keeps captured input aligned through insertion, removal, simplification, width edits and cuts', () => {
+    const original = line(1, 1, 3, 3);
+    Object.assign(original, { tiltX: [0, 30, 60], tiltY: [10, 20, 30], time: [0, 40, 200], timeDpi: 150 });
+    const inserted = pointAt(original, .5).stroke;
+    expect(inserted.tiltX).toEqual([0, 15, 30, 60]);
+    expect(inserted.time).toEqual([0, 20, 40, 200]);
+    expect(removePoint(inserted, 1)).toEqual(original);
+    const thinned = simplify(original, .01);
+    expect(thinned.time).toEqual([0, 40, 200]);
+    expect(thinned.tiltX).toEqual([0, 30, 60]);
+    const width = brushWidth(original, [{ x: 1.5, y: .8 }, { x: 1.5, y: 1.2 }], .12, 2)!;
+    expect(width.pts.length).toBeGreaterThan(original.pts.length);
+    const cuts = eraseStrokes([original], [{ x: 2, y: .5 }, { x: 2, y: 1.5 }], .03, 'intersection', 'ink', 300, next)!;
+    for (const s of [inserted, thinned, width, ...cuts]) {
+      expect(s.tiltX).toHaveLength(s.pts.length);
+      expect(s.tiltY).toHaveLength(s.pts.length);
+      expect(s.time).toHaveLength(s.pts.length);
+      expect(s.time!.every((t, i, a) => !i || t >= a[i - 1]!)).toBe(true);
+      const records = toRecord(s, 'ink', 150).points;
+      for (let i = 0; i < s.pts.length; i++) {
+        // Tilt interpolation follows the original straight-line position, including cut endpoints.
+        expect(records[i]!.tiltX).toBeCloseTo((s.pts[i]!.x - 1) * 30, 5);
+      }
+    }
+  });
+
+  it('preserves rendered tilt peaks and uneven speed through automatic and explicit simplification', () => {
+    const speedBrush = brushFor('g-pen', 'ink');
+    speedBrush.sizeDyn = { control: 'speed', min: .1, curve: 1, jitter: 0, invert: false };
+    setBookBrushes({ 'speed-simplify': speedBrush });
+    try {
+      for (const extra of [
+        { brushId: 'pencil-hb', tiltX: [0, 60, 0], tiltY: [0, 0, 0] },
+        { brushId: 'speed-simplify', time: [0, 10, 1000], timeDpi: 300 },
+      ]) {
+        const s = { ...line(1, 1, 2, 3), ...extra };
+        const paint = (s: Stroke) => { const r = toRecord(s, 'ink', 300); return dabsForStroke(r.brush, r.seed, r.points, strokeLength(r.points)); };
+        for (const epsilon of [.002, .006, .1]) {
+          const next = simplify(s, epsilon);
+          expect(next.pts).toHaveLength(3);
+          expect(paint(next)).toEqual(paint(s));
+        }
+      }
+    } finally { setBookBrushes(undefined); }
+  });
+
   it('hits the topmost line within reach, counting its width', () => {
     const a = line(1);
     const b = line(1.02, 1, 3, 21, 2);
