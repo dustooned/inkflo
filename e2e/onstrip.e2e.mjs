@@ -50,6 +50,36 @@ describe('what is switched on', () => {
     await d.context.close();
   });
 
+  it('names a locked or clipped layer once drawing is pinned to it, and a tap undoes it', async () => {
+    const d = await openDesk(browser, server.url, 'draw', { width: 1400 });
+    await d.drag([[450, 300], [560, 300]]);
+    await d.page.keyboard.press('p');
+    await d.page.waitForTimeout(250);
+    await d.drag([[450, 340], [600, 340]]);
+    const inspector = d.page.getByRole('complementary', { name: 'Inspector' });
+    // pin to the pencil layer (the top one) and switch both flags on from its options
+    await inspector.locator('.layer-select').first().click();
+    await inspector.getByRole('button', { name: 'Pencil options' }).click();
+    await d.page.getByLabel('Lock transparent pixels', { exact: true }).setChecked(true);
+    await d.page.getByLabel('Clip to layer below', { exact: true }).setChecked(true);
+    await d.page.waitForTimeout(300);
+    assert.deepEqual((await chips(d)).filter((t) => !t.startsWith('Drawing on')).sort(), ['Clipped to layer below', 'Transparent pixels locked']);
+
+    await d.page.getByRole('button', { name: /Transparent pixels are locked/ }).click();
+    await d.page.waitForTimeout(250);
+    const flags = async () => { const [l] = (await d.pageData()).groups.find((g) => g.kind === 'panel').layers; return [l.lockAlpha, l.clipBelow]; };
+    assert.deepEqual(await flags(), [undefined, true], 'only the lock went off');
+    await d.page.getByRole('button', { name: /clipped to the layer below/ }).click();
+    await d.page.waitForTimeout(250);
+    assert.deepEqual(await flags(), [undefined, undefined]);
+    // each was one undo step, so the pen's history still works
+    await d.page.keyboard.press('Control+z');
+    await d.page.waitForTimeout(250);
+    assert.deepEqual(await flags(), [undefined, true], 'undo brings the clip back');
+    assert.deepEqual(d.errors, []);
+    await d.context.close();
+  });
+
   it('stays clear of the brush controls in the Studio and Simple layouts', async () => {
     const d = await openDesk(browser, server.url, 'draw', { width: 1400 });
     await d.page.evaluate(() => localStorage.setItem('inkflo.ink.v1', JSON.stringify({ symmetry: 'radial' })));
