@@ -1,7 +1,7 @@
 import type { Pt, Stroke } from '../doc/model';
 import { eraseVectors, type VectorErase } from '../engine/core/vectorcut';
 import type { StrokeRecord } from '../engine/core/stroke';
-import { toRecord, type LinePass } from './replay';
+import { toRecord, withStrokePoints, type LinePass } from './replay';
 
 /**
  * Editing vector ink (CSP's vector layer): pure functions on stored strokes, in page inches.
@@ -55,8 +55,10 @@ export function pointAt(s: Stroke, at: number): { stroke: Stroke; index: number 
   const lerp = (x: number, y: number) => x + (y - x) * t;
   const pts = [...s.pts.slice(0, i + 1), { x: lerp(a.x, b.x), y: lerp(a.y, b.y) }, ...s.pts.slice(i + 1)];
   const out: Stroke = { ...s, pts };
-  if (s.pressure) out.pressure = [...s.pressure.slice(0, i + 1), lerp(s.pressure[i]!, s.pressure[i + 1]!), ...s.pressure.slice(i + 1)];
-  if (s.pw) out.pw = [...s.pw.slice(0, i + 1), lerp(s.pw[i]!, s.pw[i + 1]!), ...s.pw.slice(i + 1)];
+  for (const key of ['pressure', 'pw', 'tiltX', 'tiltY', 'time'] as const) {
+    const values = s[key];
+    if (values) out[key] = [...values.slice(0, i + 1), lerp(values[i]!, values[i + 1]!), ...values.slice(i + 1)];
+  }
   return { stroke: out, index: i + 1 };
 }
 
@@ -100,12 +102,14 @@ export function brushWidth(s: Stroke, path: readonly Pt[], radius: number, facto
   }
 
   const pts: Pt[] = [], pw: number[] = [], pressure: number[] = [];
+  const indices: number[] = [];
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
   let changed = false, room = Math.max(0, 4096 - s.pts.length);
   for (const [i, a] of s.pts.entries()) {
     const base = s.pw?.[i] ?? 1;
     const width = widthAt(a, base);
     pts.push(a);
+    indices.push(i);
     pw.push(width);
     if (s.pressure) pressure.push(s.pressure[i]!);
     changed ||= width !== base;
@@ -140,13 +144,23 @@ export function brushWidth(s: Stroke, path: readonly Pt[], radius: number, facto
     if (!sampleChanged) continue;
     for (const sample of samples) {
       pts.push(sample.point);
+      indices.push(i + sample.t);
       pw.push(sample.width);
       if (s.pressure) pressure.push(lerp(s.pressure[i]!, s.pressure[i + 1]!, sample.t));
     }
     room -= samples.length;
     changed = true;
   }
-  return changed ? { ...s, pts, pw, ...(s.pressure ? { pressure } : {}) } : null;
+  if (!changed) return null;
+  const out: Stroke = { ...s, pts, pw, ...(s.pressure ? { pressure } : {}) };
+  for (const key of ['tiltX', 'tiltY', 'time'] as const) {
+    const values = s[key];
+    if (values) out[key] = indices.map((at) => {
+      const i = Math.floor(at);
+      return lerp(values[i]!, values[Math.min(i + 1, values.length - 1)]!, at - i);
+    });
+  }
+  return out;
 }
 
 export function removePoint(s: Stroke, index: number): Stroke {
@@ -214,8 +228,9 @@ export function smooth(s: Stroke, passes = 3, k = 0.5): Stroke {
 
 function pick(s: Stroke, idx: number[]): Stroke {
   const out: Stroke = { ...s, pts: idx.map((i) => s.pts[i]!) };
-  if (s.pressure) out.pressure = idx.map((i) => s.pressure![i]!);
-  if (s.pw) out.pw = idx.map((i) => s.pw![i]!);
+  for (const key of ['pressure', 'pw', 'tiltX', 'tiltY', 'time'] as const) {
+    if (s[key]) out[key] = idx.map((i) => s[key]![i]!);
+  }
   return out;
 }
 
@@ -233,12 +248,7 @@ export function eraseStrokes(strokes: readonly Stroke[], path: readonly Pt[], ra
     const src = strokes[Number(base)]!;
     if (piece === undefined) return src;
     // a piece of a cut line: its points, and flat ends where it was cut
-    const s: Stroke = {
-      ...src,
-      seed: newSeed(),
-      pts: r.points.map((p) => ({ x: p.x / dpi, y: p.y / dpi })),
-      pressure: r.points.map((p) => Math.max(0, Math.min(1, p.pressure))),
-    };
+    const s = withStrokePoints({ ...src, seed: newSeed() }, r.points, dpi);
     if (src.pw || r.points.some((p) => p.w !== undefined && p.w !== 1)) s.pw = r.points.map((p) => p.w ?? 1);
     else delete s.pw;
     const original = recs[Number(base)]!;

@@ -16,6 +16,32 @@ let seed = 100;
 const next = () => seed++;
 
 describe('vector line editing', () => {
+  it('keeps captured input aligned through insertion, removal, simplification, width edits and cuts', () => {
+    const original = line(1, 1, 3, 3);
+    Object.assign(original, { tiltX: [0, 30, 60], tiltY: [10, 20, 30], time: [0, 40, 200], timeDpi: 150 });
+    const inserted = pointAt(original, .5).stroke;
+    expect(inserted.tiltX).toEqual([0, 15, 30, 60]);
+    expect(inserted.time).toEqual([0, 20, 40, 200]);
+    expect(removePoint(inserted, 1)).toEqual(original);
+    const thinned = simplify(original, .01);
+    expect(thinned.time).toEqual([0, 200]);
+    expect(thinned.tiltX).toEqual([0, 60]);
+    const width = brushWidth(original, [{ x: 1.5, y: .8 }, { x: 1.5, y: 1.2 }], .12, 2)!;
+    expect(width.pts.length).toBeGreaterThan(original.pts.length);
+    const cuts = eraseStrokes([original], [{ x: 2, y: .5 }, { x: 2, y: 1.5 }], .03, 'intersection', 'ink', 300, next)!;
+    for (const s of [inserted, thinned, width, ...cuts]) {
+      expect(s.tiltX).toHaveLength(s.pts.length);
+      expect(s.tiltY).toHaveLength(s.pts.length);
+      expect(s.time).toHaveLength(s.pts.length);
+      expect(s.time!.every((t, i, a) => !i || t >= a[i - 1]!)).toBe(true);
+      const records = toRecord(s, 'ink', 150).points;
+      for (let i = 0; i < s.pts.length; i++) {
+        // Tilt interpolation follows the original straight-line position, including cut endpoints.
+        expect(records[i]!.tiltX).toBeCloseTo((s.pts[i]!.x - 1) * 30, 5);
+      }
+    }
+  });
+
   it('hits the topmost line within reach, counting its width', () => {
     const a = line(1);
     const b = line(1.02, 1, 3, 21, 2);

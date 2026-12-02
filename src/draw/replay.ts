@@ -25,7 +25,7 @@ import { liquifySegment } from './liquify';
  * library bitmaps, 600 dpi print export (rule 5: one render path).
  */
 
-/** Synthetic sample spacing at `REF_DPI`, because the spec `Stroke` carries no time (speed taper is approximate). */
+/** Legacy synthetic sample spacing at REF_DPI for strokes without captured timing. */
 export const SAMPLE_MS = 8;
 
 /**
@@ -62,9 +62,9 @@ export function toRecord(stroke: Stroke, pass: LinePass, dpi: number, id = 'repl
     x: p.x * dpi,
     y: p.y * dpi,
     pressure: stroke.pressure?.[i] ?? 1,
-    tiltX: 0,
-    tiltY: 0,
-    t: i * SAMPLE_MS * k, // same speed in page units at every dpi
+    tiltX: stroke.tiltX?.[i] ?? 0,
+    tiltY: stroke.tiltY?.[i] ?? 0,
+    t: stroke.time ? stroke.time[i]! * dpi / (stroke.timeDpi ?? REF_DPI) : i * SAMPLE_MS * k,
     ...(stroke.pw ? { w: stroke.pw[i] ?? 1 } : {}),
   }));
   const style = strokeStyle(stroke.brushId, stroke.w, stroke.pass ?? pass, dpi, stroke.erase, stroke.opacity, stroke.color);
@@ -72,6 +72,17 @@ export function toRecord(stroke: Stroke, pass: LinePass, dpi: number, id = 'repl
   if (stroke.flat?.[1]) style.brush.taperEnd = 0;
   const symmetry = stroke.symmetry;
   return { id, ...style, seed: stroke.seed, points, ...(stroke.lock && !stroke.erase ? { lockAlpha: true } : {}), ...(symmetry ? { sym: { mode: symmetry.mode, cx: symmetry.cx * dpi, cy: symmetry.cy * dpi } } : {}) };
+}
+
+/** Store the final engine samples, including post-correction/shape samples, without losing input channels. */
+export function withStrokePoints(stroke: Stroke, points: readonly StrokePoint[], dpi: number): Stroke {
+  return { ...stroke,
+    pts: points.map((p) => ({ x: p.x / dpi, y: p.y / dpi })),
+    pressure: points.map((p) => Math.max(0, Math.min(1, p.pressure))),
+    tiltX: points.map((p) => p.tiltX), tiltY: points.map((p) => p.tiltY),
+    time: points.map((p) => p.t), timeDpi: dpi,
+    ...(stroke.pw || points.some((p) => p.w !== undefined) ? { pw: points.map((p) => p.w ?? 1) } : {}),
+  };
 }
 
 /** The pixel mask (1 = inside) of a panel at `dpi`, for clipping strokes and fills. */

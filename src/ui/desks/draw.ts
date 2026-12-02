@@ -25,7 +25,7 @@ import { openBookAssets } from '../bookassets';
 import { MARQUEE_SHAPES, marqueeShape } from '../marquee';
 import { closePopover, popover } from '../popover';
 import type { SymmetryMode } from '../../engine/core/adjust';
-import { layerKit, paintFill, passForType, rebuildPage, refAlpha, strokeStyle, wallLayers, type FillPaint, type LinePass } from '../../draw/replay';
+import { layerKit, paintFill, passForType, rebuildPage, refAlpha, strokeStyle, wallLayers, withStrokePoints, type FillPaint, type LinePass } from '../../draw/replay';
 import { FILL_THRESHOLD, FillKit, flatColours, openEnds } from '../../draw/fillkit';
 import type { Panel } from '../../geom/carve';
 import { planeCanvas, touchLayer } from '../../draw/residency';
@@ -810,10 +810,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     const pts = l.record.points;
     if (l.vector) {
       if (!pts.length) return;
-      const stroke = l.stroke;
+      const stroke = withStrokePoints(l.stroke, pts, dpi);
       if (l.record.brush.vectorStyle) stroke.styledVector = true;
-      stroke.pts = pts.map((q) => ({ x: q.x / dpi, y: q.y / dpi }));
-      stroke.pressure = pts.map((q) => Math.max(0, Math.min(1, q.pressure)));
       // thin out the points as the line lands (a ruler or shape is already exact)
       const eps = POINTS_EPS[ink.vectorPoints ?? 'light'];
       const landed = eps && !l.shape && stroke.pts.length > 2 ? simplify(stroke, eps) : stroke;
@@ -834,9 +832,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     }
     const commit = engine.commit(corrected || !!l.shape);
     if (!commit) return;
-    const stroke = l.stroke;
-    stroke.pts = pts.map((q) => ({ x: q.x / dpi, y: q.y / dpi }));
-    stroke.pressure = pts.map((q) => Math.max(0, Math.min(1, q.pressure)));
+    const stroke = withStrokePoints(l.stroke, pts, dpi);
     const canvas = art.planes[l.layerId]!;
     const id = l.layerId;
     keepResident();
@@ -1338,7 +1334,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       engine.begin(rec, null);
       const c = engine.commit(true);
       if (c) commits.push(c);
-      strokes.push(stroke);
+      strokes.push(withStrokePoints(stroke, rec.points, dpi));
     });
     const id = layer.id;
     keepResident();

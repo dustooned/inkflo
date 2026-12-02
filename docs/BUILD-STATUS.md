@@ -1,9 +1,9 @@
 # Build status
 
-Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-11-29.
+Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-12-01.
 
 Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-check is at
-`/selfcheck.html`. Checks: `npm test` (291 tests), `npx tsc --noEmit`, `npx vite build`.
+`/selfcheck.html`. Checks: `npm test` (674 passed, one skipped), `npx tsc --noEmit`, `npx vite build`.
 
 ## Replace placed artwork, 2026-12-01
 
@@ -21,6 +21,28 @@ Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-ch
   Fit/Fill, Cancel, Escape, empty selection and corrupt input). All 668 unit tests pass, one is
   skipped. Typecheck and production build pass; Windows esbuild required a project-local temp folder.
 - Batch replacement, SVG and Affinity scripting remain separate follow-ups.
+
+## Stroke input preservation, 2026-12-01
+
+- Newly committed drawing strokes store final engine-sample tilt X/Y and elapsed time alongside
+  pressure and positions. Captured timing records its drawing DPI; replay scales the elapsed time
+  with output DPI so speed-dependent brush dynamics retain their source behavior.
+- Stroke schema validation accepts these optional arrays, requires one finite value per point,
+  validates tilt ranges and nondecreasing time, and validates the timing DPI. Old books retain the
+  existing upright tilt and synthetic 8 ms timing at 300 dpi. Missing historical tilt/time cannot
+  be recovered; no schema migration invents pen input.
+- Raster/vector commit, generated lines and QuickShape replacement share the capture path.
+  Vector insertion, deletion, simplify, width resampling and eraser cuts keep channels aligned or
+  interpolate them at inserted/cut points. QuickShape stores its generated engine samples, rather
+  than claiming to preserve the original freehand gesture after replacing its geometry.
+- Checks: all 674 unit tests passed (one skipped), including captured-input schema round trips,
+  legacy fallback, pencil dab equivalence, speed dynamics and vector channel alignment. The new
+  browser case uses pen events with pressure, tilt and uneven timestamps, then verifies identical
+  pencil-layer PNG pixels and stroke data after undo/redo, saved reload and the normal explicit
+  Rebuild action. The three layer-lock browser cases and touch case also pass, as do typecheck
+  and production build. Physical stylus/palm/latency certification remains a separate check.
+- This repairs the captured-input storage/replay boundary from the drawing-quality audit. It does
+  not tune smoothing, change release-event sampling, or reconstruct input absent from old strokes.
 
 ## Numeric increment controls and handoff check, 2026-11-29
 

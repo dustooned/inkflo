@@ -1,5 +1,11 @@
 # Inkflo drawing-quality research and repair order
 
+**Implementation follow-up, 2026-12-01:** Q2's storage/replay boundary is repaired for newly
+captured strokes, with optional tilt/time arrays, source DPI and legacy fallback. A pen-event
+browser test verifies identical tilted-pencil pixels through undo/redo, reload and explicit
+rebuild. See [Build status](../BUILD-STATUS.md). Old strokes cannot recover input never saved;
+the other findings below remain research issues unless separately marked implemented.
+
 2026-12-01. Scope: all seven requested research areas. This is a research deliverable, with
 source inspection, controlled current-code executions, vendor documentation and existing tests.
 No product code, drawing preset, UI or file-format implementation changed.

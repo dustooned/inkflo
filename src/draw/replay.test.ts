@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { toRecord, SAMPLE_MS } from './replay';
-import { brushFor, knownBrush, PASS_STYLE } from './brushes';
+import { toRecord, withStrokePoints, SAMPLE_MS } from './replay';
+import { brushFor, knownBrush, PASS_STYLE, setBookBrushes } from './brushes';
 import { dabsForStroke } from '../engine/brush/dabs';
 import { strokeLength } from '../engine/core/stroke';
 import type { Stroke } from '../doc/model';
@@ -19,6 +19,41 @@ const dabs = (s: Stroke, dpi: number, pass: 'pencil' | 'ink' = 'ink') => {
 };
 
 describe('stroke replay', () => {
+  it('preserves captured tilt, timing and rendered pencil dabs through storage', () => {
+    for (const dpi of [150, 300, 600]) {
+      const source = toRecord({ ...stroke, brushId: 'pencil-hb' }, 'pencil', dpi);
+      source.points = source.points.map((p, i) => ({ ...p, tiltX: [10, 60, 45, -20][i]!, tiltY: [-15, 20, 35, 0][i]!, t: [0, 13, 71, 160][i]! }));
+      const saved = withStrokePoints({ ...stroke, brushId: 'pencil-hb' }, source.points, dpi);
+      const replayed = toRecord(saved, 'pencil', dpi);
+      expect(replayed.points).toEqual(source.points);
+      const render = (r: typeof source) => dabsForStroke(r.brush, r.seed, r.points, strokeLength(r.points));
+      expect(render(replayed)).toEqual(render(source));
+      expect(saved.time).toEqual([0, 13, 71, 160]);
+      expect(saved.timeDpi).toBe(dpi);
+      expect(toRecord(saved, 'pencil', dpi * 2).points.map((p) => p.t)).toEqual([0, 26, 142, 320]);
+    }
+  });
+
+  it('keeps legacy synthetic timing and upright tilt when channels are absent', () => {
+    expect(toRecord(stroke, 'ink', 150).points.map((p) => [p.t, p.tiltX, p.tiltY]))
+      .toEqual([[0, 0, 0], [4, 0, 0], [8, 0, 0], [12, 0, 0]]);
+  });
+
+  it('preserves speed-driven brush output rather than replacing event timing with evenly spaced samples', () => {
+    const brush = brushFor('g-pen', 'ink');
+    brush.sizeDyn = { control: 'speed', min: .1, curve: 1, jitter: 0, invert: false };
+    setBookBrushes({ 'speed-test': brush });
+    try {
+      const source = toRecord({ ...stroke, brushId: 'speed-test' }, 'ink', 150);
+      source.points = source.points.map((p, i) => ({ ...p, t: [0, 60, 230, 700][i]! }));
+      const saved = withStrokePoints({ ...stroke, brushId: 'speed-test' }, source.points, 150);
+      const paint = (r: typeof source) => dabsForStroke(r.brush, r.seed, r.points, strokeLength(r.points));
+      expect(paint(toRecord(saved, 'ink', 150))).toEqual(paint(source));
+      const { time: _t, timeDpi: _d, ...legacy } = saved;
+      expect(paint(toRecord(legacy, 'ink', 150))).not.toEqual(paint(source));
+    } finally { setBookBrushes(undefined); }
+  });
+
   it('keeps the stored opacity multiplier for brush and eraser strokes', () => {
     for (const erase of [true, false]) {
       const base = toRecord({ ...stroke, erase }, 'ink', 300);

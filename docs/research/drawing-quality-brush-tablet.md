@@ -1,5 +1,12 @@
 # Drawing quality: brush feel, tablet layers and gestures
 
+**Implementation follow-up, 2026-12-01:** new strokes now retain final-sample tilt/time with
+source DPI through storage, replay and point-changing edits. The tilted-pencil browser regression
+checks identical pixels after undo/redo, reload and explicit rebuild; unit coverage includes speed
+dynamics and old-data fallback. See [Build status](../BUILD-STATUS.md). Historical input that was
+never saved cannot be recovered. The remaining measurements below describe the research baseline;
+smoothing cadence, release sampling, calibration integration and physical-device checks remain open.
+
 2026-12-01. Research only. Source snapshot: current `beta` checkout following `bb024dd`;
 no drawing-engine or UI changes were made. This complements [the tablet UX study](csp-tablet-ux.md).
 
