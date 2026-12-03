@@ -1,5 +1,7 @@
 # Selection, transforms and layer workflow: Affinity / CSP integration study
 
+Implementation and its explicit limits: [first integration pass](selection-layer-integration.md).
+
 2026-12-02. Source baseline: Inkflo `578ab16` (the pending tablet/deletion pass). This report
 records research and integration contracts; it does not claim the proposed UI is already shipped.
 Vendor programs and native artwork were not executed or changed. No vendor assets or code are

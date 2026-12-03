@@ -5,6 +5,28 @@ Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-
 Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-check is at
 `/selfcheck.html`. Checks: `npm test` (291 tests), `npx tsc --noEmit`, `npx vite build`.
 
+## Selection and layer workflow integration, 2026-12-02
+
+- Select ▾ exposes existing painted-layer marquee/lasso/polygon/magnetic and colour-selection
+  engines; magic wand has tolerance/contiguous controls and an explicit transform phase. Core
+  Apply/Cancel and Close polygon controls have priority over secondary settings in overflow.
+- Pick layer samples visible art through the page renderer, with alpha, clipping and panel
+  transforms. An overlap chooser identifies exact layers (including duplicate names); canvas
+  selection outlines and pinned layer readouts connect the artwork to Layers.
+- Layer controls and right-click provide transform, duplicate, move-to-panel, delete and named
+  secondary actions. Users can choose/reorder up to eight validated built-in canvas commands in
+  device preferences. Narrow Studio rows retain readable names.
+- Move to panel previews Centre/Keep placement before one undoable pixel+metadata edit. Stable IDs,
+  original stroke channels, undo/redo, saved reload and rebuild are covered. Unsafe fill/clip/style
+  dependencies explain a refusal instead of silently altering editable artwork.
+- Fresh clean-room REA findings and implementation boundaries are in the
+  [fundamentals study](research/selection-layer-fundamentals.md) and
+  [integration pass](research/selection-layer-integration.md). Physical tablet feel and full parity
+  are not established by these Chromium/source checks.
+- Validation in an isolated worktree: all 20 focused browser cases pass across the new layer
+  workflow, existing selections, tablet layout, deletion and rail suites; 683 unit tests pass
+  with four optional sibling-2Dope checks skipped. Typecheck and production build pass.
+
 ## Tablet workspace polish, 2026-12-02
 
 - Layer rows expose a direct delete button; selected images expose Delete image in their inspector

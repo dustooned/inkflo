@@ -367,6 +367,10 @@ export function rasterSelection(ctx: DeskCtx, layersIn: (polygon: Pt[], from: Pt
       ctx.request();
     },
     hasSelection: () => !!current(),
+    startColourSelection(): void {
+      if (pending()) { toast('Apply or cancel the transform before choosing a colour selection.'); return; }
+      picking = true; marquee.clear(); ctx.chrome(); ctx.request();
+    },
     /** Add, Subtract or Colour select is on, so a press draws on the selection instead of grabbing the box. */
     wantsPress: () => picking || (selMode !== 'replace' && !!current()),
     /** Select everything that is not selected. */
@@ -469,6 +473,10 @@ export function rasterSelection(ctx: DeskCtx, layersIn: (polygon: Pt[], from: Pt
       const s = current();
       if (!s && selected) clear();
       return [...marquee.controls(),
+        ...(picking ? [h('span', { class: 'selection-status' }, 'Magic wand · tap a colour'),
+          slider('Wand tolerance', 0, 100, 1, Math.round(tolerance * 100), v => `${v}%`, v => { tolerance = v / 100; }),
+          h('button', { class: 'btn', type: 'button', 'aria-pressed': String(contiguous), onclick: () => { contiguous = !contiguous; ctx.chrome(); } }, 'Contiguous pixels'),
+          h('button', { class: 'btn', type: 'button', onclick: () => { picking = false; ctx.chrome(); } }, 'Transform selection')] : []),
         h('button', { class: 'btn primary', type: 'button', disabled: !s || !xf.moved(), onclick: apply }, 'Apply'),
         h('button', { class: 'btn', type: 'button', disabled: !s && !marquee.active(), onclick: () => { clear(); ctx.chrome(); ctx.request(); } }, 'Cancel'),
         h('button', { class: 'btn', type: 'button', title: 'Select everything painted on this layer', onclick: () => this.selectLayer() }, 'Whole layer'),
