@@ -2390,7 +2390,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     },
     down(p, e) {
       if (mode.tool === 'layerpick') {
-        const hit = canvasLayersAt(ctx, p, { pencil: state.showPencil }).find(item => !item.layer.locked && !item.group.locked);
+        const hit = canvasLayersAt(ctx, p, { pencil: state.showPencil }, { limit: 1, unlockedOnly: true })[0];
         if (hit) pinCanvasLayer(hit.layer.id); else ctx.hint('No unlocked artwork here. Right-click to inspect the layers underneath.', { timeout: 2500 });
         return;
       }

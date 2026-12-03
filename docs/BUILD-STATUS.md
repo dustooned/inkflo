@@ -24,7 +24,7 @@ Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-ch
   [integration pass](research/selection-layer-integration.md). Physical tablet feel and full parity
   are not established by these Chromium/source checks.
 - Validation in an isolated worktree: all 20 focused browser cases pass across the new layer
-  workflow, existing selections, tablet layout, deletion and rail suites; 683 unit tests pass
+  workflow, existing selections, tablet layout, deletion and rail suites; 685 unit tests pass
   with four optional sibling-2Dope checks skipped. Typecheck and production build pass.
 
 ## Tablet workspace polish, 2026-12-02

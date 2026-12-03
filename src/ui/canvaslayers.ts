@@ -21,7 +21,7 @@ export function canvasLayerBounds(ctx: DeskCtx, id: string, types?: RenderOption
 }
 
 /** Tap-only sampling through the page renderer: alpha, masks, panel transforms and clipping agree. */
-export function canvasLayersAt(ctx: DeskCtx, at: Pt, types?: RenderOptions['types']): CanvasLayer[] {
+export function canvasLayersAt(ctx: DeskCtx, at: Pt, types?: RenderOptions['types'], options: { limit?: number; unlockedOnly?: boolean } = {}): CanvasLayer[] {
   const scale = Math.min(Math.max(24, Math.min(96, ctx.scale())), Math.sqrt(1_000_000 / (ctx.page.widthIn * ctx.page.heightIn)));
   const canvas = makeCanvas(7, 7), g = canvas.getContext('2d', { willReadFrequently: true })!;
   const order: CanvasLayer[] = [];
@@ -34,10 +34,14 @@ export function canvasLayersAt(ctx: DeskCtx, at: Pt, types?: RenderOptions['type
   for (const item of order.reverse()) {
     if (seen.has(item.layer.id)) continue;
     seen.add(item.layer.id);
+    if (options.unlockedOnly && (item.layer.locked || item.group.locked)) continue;
     g.resetTransform(); g.clearRect(0, 0, 7, 7); position();
     renderPage(g, ctx.page, ctx.art, { ...opts, onlyLayers: new Set([item.layer.id]) });
     const data = g.getImageData(0, 0, 7, 7).data;
-    if (data.some((value, index) => index % 4 === 3 && value > 12)) hits.push(item);
+    if (data.some((value, index) => index % 4 === 3 && value > 12)) {
+      hits.push(item);
+      if (hits.length >= (options.limit ?? 13)) break;
+    }
   }
   canvas.width = canvas.height = 0;
   return hits;

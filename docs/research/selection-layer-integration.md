@@ -49,7 +49,7 @@ is retained for older pixel history. Late document changes or locks invalidate A
 
 Supported cases include ordinary untransformed ownership changes, centred plain paint, images and
 plain vectors, plus supported image/vector similarity rebasing. The planner refuses replayable
-fill/reference dependencies, clipping chains, changed tone phase, unsupported vector styles,
+fill/reference dependencies, clipping chains, sibling screentone-mask dependencies, changed tone phase, unsupported vector styles,
 sheared/reflected images and raster moves that cut pixels off-page. The reason is visible and Apply
 is disabled. Multi-layer/dependency transfer, a general bake-to-artwork fallback and arbitrary
 affine raster rebasing remain follow-ups; the app does not silently flatten editable artwork.
@@ -62,7 +62,8 @@ pixels; rename/visibility history; isolated transfer preview/Cancel; stable IDs;
 channels; atomic pixel/group undo/redo; saved reload; and identical pixels after Rebuild from strokes.
 It also checks a visible fill-transfer refusal, polygon and wand access, recorded colour-selection
 transform metadata, pending-transform protection, and quick-menu Save/reload/Cancel without a
-document edit. Eleven planner unit cases cover affine math, metadata, dependencies and guards.
+document edit. Thirteen planner unit cases cover affine math, metadata, dependencies and guards,
+including empty raster moves that must not acquire a replay operation.
 
 This does not establish Affinity/CSP parity. Physical stylus/palm behavior, native picking thresholds,
 multi-layer transfer, wand editing of imported PNG pixels without rasterization, and arbitrary user
