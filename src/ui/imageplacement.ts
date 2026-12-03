@@ -13,8 +13,9 @@ import { cleanCutout, toImageUnits } from '../geom/collage';
 import { createMarquee } from './marquee';
 import type { DeskCtx } from './desk';
 import { h, toast } from './dom';
+import { deleteLayer } from './deletelayer';
 
-export function imagePlacement(ctx: DeskCtx, selected: () => string | null, select: (id: string) => void) {
+export function imagePlacement(ctx: DeskCtx, selected: () => string | null, select: (id: string | null) => void) {
   const { page, art, studio } = ctx;
   let drag: { id: string; start: Pt; before: PlacedImage; next: PlacedImage; resize: boolean; inverse: Mat | null } | null = null;
 
@@ -30,6 +31,12 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
     const found = id ? findLayer(page, id) : null;
     return found?.layer.image ? { ...found, image: found.layer.image } : null;
   };
+  async function remove(): Promise<void> {
+    const item = get();
+    if (!item || drag || !(await deleteLayer(studio, page, item.layer.id))) return;
+    if (selected() === item.layer.id) select(null);
+    ctx.chrome(); ctx.request();
+  }
 
   // Collage: draw around the part of the selected image to keep.
   let cutting = false;
@@ -322,7 +329,9 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
     credit.addEventListener('change', () => commit(layer.id, { ...image, credit: credit.value.trim() || undefined }, 'Edit image credit'));
     const span = Math.max(page.widthIn, page.heightIn);
     return h('div', { class: 'sec image-inspector' }, h('h4', {}, layer.name),
-      h('button', { class: 'btn', type: 'button', disabled: locked, onclick: replace }, 'Replace image'),
+      h('div', { class: 'image-placement-actions' },
+        h('button', { class: 'btn', type: 'button', disabled: locked, onclick: replace }, 'Replace image'),
+        h('button', { class: 'btn danger', type: 'button', disabled: locked, onclick: () => { void remove(); } }, 'Delete image')),
       imageDpi(image) < ctx.book.dpi
         ? h('p', { class: 'warnline' }, image.pixelWidth + ' × ' + image.pixelHeight + ' px · ' + imageDpi(image) + ' dpi at placed size, below this book’s ' + ctx.book.dpi + ' dpi. It may print soft; place it smaller or use a larger source.')
         : h('p', { class: 'note' }, image.pixelWidth + ' × ' + image.pixelHeight + ' px · ' + imageDpi(image) + ' dpi at placed size'),
@@ -373,7 +382,7 @@ export function imagePlacement(ctx: DeskCtx, selected: () => string | null, sele
   }
 
   return {
-    open, replace, options, clipboard, placeAsset,
+    open, replace, remove, options, clipboard, placeAsset,
     /** Is there a visible placed image under `p`? */
     hits(p: Pt): boolean {
       const panels = ctx.panels();

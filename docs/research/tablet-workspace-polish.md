@@ -16,6 +16,12 @@ and group controls still use the existing book history. **Done** closes the surf
 focus to Layers. A selected placed image exposes **Replace image** there, using the existing
 preview and cancellation behavior.
 
+Layer rows have a direct delete button. Selected images also expose **Delete image** in Layers
+and their inspector. **Delete/Backspace** delete the selected layer or image after confirmation;
+text-field editing keeps those keys. Cancel changes nothing, and one undo restores pixels and
+metadata. Layer/group locks are checked both before and after confirmation. An active line or
+paint selection is not interpreted as permission to delete its entire layer.
+
 Display → Handedness mirrors the tool rail, Layers, brush sidebar, inspector and state strip in
 Simple/Focus. Brush controls stay opposite the tool rail. Tool menus open inward. Studio retains
 its docked layout. Switching layout closes Display and leaves the drawing desk mounted.
@@ -40,3 +46,7 @@ hand occlusion, Safari keyboard behavior and drawing latency require a physical 
 This pass changes access and layout; it does not claim CSP brush or tablet parity. Fill, legacy
 vector-width simplification, lettering and import fidelity retain the separate repair order in
 the [drawing-quality audit](drawing-quality-audit.md).
+
+`e2e/delete-layers.e2e.mjs` adds four browser regressions for deletion, including selected-layer
+shortcuts inside and outside Layers, a direct touch action in Simple, typing Backspace in image
+credit, cancellation, late lock changes, pixel restoration with undo/redo, and saved deletion.

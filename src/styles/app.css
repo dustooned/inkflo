@@ -249,8 +249,8 @@ dialog footer { padding: 12px 20px 16px; display: flex; gap: 8px; justify-conten
 .layer-trigger[aria-expanded="true"] { background: var(--pressed); color: var(--pressed-text); }
 .layer-trigger small { max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
 .canvas-controls { display: none; }
-.image-layer-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.image-layer-actions strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.image-layer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.image-layer-actions strong { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .layer-chevron { font-size: var(--fs-md); margin-inline-start: auto; }
 .layer-picker { width: min(412px, calc(100vw - 34px)); max-height: min(68dvh, 530px); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .layer-picker-head { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 5px 8px; }

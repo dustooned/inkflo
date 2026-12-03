@@ -7,6 +7,15 @@ Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-ch
 
 ## Tablet workspace polish, 2026-12-02
 
+- Layer rows expose a direct delete button; selected images expose Delete image in their inspector
+  and Simple/Focus Layers. Delete/Backspace work for selected layers and images, including while
+  focus is in the Layers panel. A confirmation names the target; Cancel leaves it intact and one
+  undo restores metadata and pixels. Keyboard deletion ignores text fields and protects active
+  object selections from accidentally deleting their whole layer.
+- Shared layer deletion respects layer/group locks, rechecks the target after confirmation, and
+  pins resident pixels for undo. Confirmation dialogs now have accessible names. Four deletion
+  browser regressions cover keyboard/touch actions, typing, cancellation, locks, undo/redo and
+  saved reload; all 12 focused deletion/image/tablet/lock cases pass, as do the build and 675 unit tests.
 - Simple/Focus keeps Layers outside the scrolling context bar, names the pinned layer or selected
   image, and reports its visibility/lock/clipping state. The layer surface has a Done button and
   selected images expose Replace Image through the same preview/history path.

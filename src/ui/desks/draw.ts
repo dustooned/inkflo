@@ -10,6 +10,7 @@ import { shapeStrokePoints } from '../../draw/shapeedit';
 import { brushPicker, brushStudio, warmBrush } from '../brushui';
 import { brushControl, clampToolValue } from '../brushcontrols';
 import { imagePlacement } from '../imageplacement';
+import { deleteLayer, isLayerDeleteKey } from '../deletelayer';
 import { vectorSelection } from '../vectorselection';
 import { rasterSelection } from '../rasterselection';
 import { quickShapeEditor } from '../quickshapeedit';
@@ -398,8 +399,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   }
 
   const tone = screentoneTool(ctx, (id) => { activeLayer.set(page.id, id); ctx.chrome(); }, () => active()?.layer.id ?? null, { bucket: (q) => bucketTone(q), fillArea: (q) => bucketFill(q), fillColourAt: (p) => fillColourAt(p), pageColourAt: (p) => colourAt(p) });
-  const selectImage = (id: string) => {
-    activeLayer.set(page.id, id);
+  const selectImage = (id: string | null) => {
+    if (id) activeLayer.set(page.id, id); else activeLayer.delete(page.id);
     contextGroupId = active()?.group.id ?? null;
     mode.tool = 'image';
     setTarget('auto');
@@ -499,7 +500,9 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     if (mode.tool === 'image' && image?.layer.image) picker.prepend(h('div', { class: 'sec image-layer-actions' },
       h('strong', {}, image.layer.name),
       h('button', { class: 'btn', type: 'button', disabled: image.layer.locked || image.group.locked,
-        onclick: () => { dismissPicker?.(); images.replace(); } }, 'Replace image')));
+        onclick: () => { dismissPicker?.(); images.replace(); } }, 'Replace image'),
+      h('button', { class: 'btn danger', type: 'button', disabled: image.layer.locked || image.group.locked,
+        onclick: () => { dismissPicker?.(); void images.remove(); } }, 'Delete image')));
     picker.scrollTop = scroll;
     if (hadFocus || focus) {
       const controls = [...picker.querySelectorAll<HTMLElement>('button:not([disabled]), select, input')];
@@ -2515,6 +2518,21 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       perspectiveDrag = null; rulerDraft = null; perspectiveAdjust = false; ctx.chrome(); ctx.request(); return true;
     },
     key(e) {
+      if (isLayerDeleteKey(e)) {
+        if (mode.tool === 'image') { void images.remove(); return true; }
+        // Object-selection tools own their selection; never delete an entire paint layer instead.
+        const objectSelected = (using('pixels') && pixels.hasSelection()) || (using('selection') && selection.hasSelection())
+          || (mode.tool === 'vedit' && !!vsel) || shapeEditor.active();
+        if (target === 'layer' && active() && !objectSelected) {
+          const id = active()!.layer.id;
+          void deleteLayer(studio, page, id).then(deleted => {
+            if (!deleted) return;
+            if (activeLayer.get(page.id) === id) { activeLayer.delete(page.id); setTarget('auto'); }
+            ctx.chrome(); ctx.request();
+          });
+          return true;
+        }
+      }
       const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number] | undefined>)[e.key];
       if (arrow && (using('pixels') || using('selection')) && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))) {
         const step = (e.shiftKey ? 10 : 1) / book.dpi;
