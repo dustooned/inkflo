@@ -23,8 +23,18 @@ import { letterBox } from '../render/caption';
 import { download, h, seg } from './dom';
 import { openModal } from './modal';
 import { bookFileStem, pageFileStem } from '../io/publication';
+import { exportPublishing, publishingPlan, type PublishingFormat } from '../io/publishingexport';
 
-type Tab = 'print' | 'files' | 'apps' | 'scroll' | 'web';
+type Tab = 'print' | 'files' | 'apps' | 'scroll' | 'web' | 'publishing';
+type ExportMode = 'easy' | 'advanced';
+type EasyExport = 'pdf' | 'image' | 'print' | 'drawing' | 'publishing' | 'scroll' | 'website' | 'cbz' | 'backup';
+const EASY_EXPORTS: [EasyExport, string][] = [
+  ['pdf', 'PDF — share the book'], ['image', 'Image — share one page'],
+  ['print', 'Print — booklet or print shop'], ['drawing', 'Layered PSD — keep drawing'],
+  ['publishing', 'Publishing ZIP — InDesign or Affinity'], ['scroll', 'Vertical comic — scrolling images'],
+  ['website', 'Website — a ready-to-host reader'], ['cbz', 'Comic archive — comic reader apps'],
+  ['backup', 'Inkflo book — editable backup'],
+];
 type FilesGroup = 'share' | 'production' | 'apps' | 'backup';
 const FILES_NOTE: Record<FilesGroup, string> = {
   share: 'For readers: a web image, a comic-reader file, or spreads to proof.',
@@ -45,19 +55,28 @@ export interface ExportOpen {
   page?: number;
 }
 
-/** The Export center: Print it (guided) and Export files (everything, by hand). */
+/** Easy exports share the same settings and exporters as the full Advanced controls. */
 export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpen = {}): void {
   const book = studio.book;
   if (!book) return;
   const name = bookFileStem(book);
   const progress = h('div', { class: 'progress', role: 'status', 'aria-live': 'polite' });
-  const buttons: HTMLButtonElement[] = [];
   let exporting = false;
+  const disabledBeforeExport = new Map<HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, boolean>();
   const busy = (on: boolean) => {
     exporting = on;
-    buttons.forEach((b) => (b.disabled = on));
+    if (on) {
+      body.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('button, input, select, textarea').forEach((control) => {
+        disabledBeforeExport.set(control, control.disabled); control.disabled = true;
+      });
+    } else {
+      disabledBeforeExport.forEach((disabled, control) => (control.disabled = disabled));
+      disabledBeforeExport.clear();
+    }
   };
   let tab: Tab = start;
+  let mode: ExportMode = (() => { try { return localStorage.getItem('inkflo:export-mode') === 'advanced' ? 'advanced' : 'easy'; } catch { return 'easy'; } })();
+  let easyExport: EasyExport = start === 'apps' ? 'drawing' : start === 'print' ? 'print' : start === 'scroll' ? 'scroll' : start === 'web' ? 'website' : start === 'publishing' ? 'publishing' : 'pdf';
   let filesGroup: FilesGroup = (() => { try { const g = localStorage.getItem('inkflo:export-group'); return g === 'production' || g === 'apps' || g === 'backup' ? g : 'share'; } catch { return 'share'; } })();
 
   const run = async (label: string, make: () => Promise<Blob>, file: string, note?: () => string) => {
@@ -79,7 +98,6 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
   };
   const btn = (label: string, onclick: () => void, primary = false) => {
     const b = h('button', { class: `btn${primary ? ' primary' : ''}`, type: 'button', disabled: exporting, onclick }, label);
-    buttons.push(b);
     return b;
   };
   const select = <T extends string | number>(label: string, options: [T, string][], value: T, set: (v: T) => void) => {
@@ -406,6 +424,44 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
   }
 
   const psd = { mode: 'art' as PsdMode, dpi: book.dpi, from: currentPage, to: currentPage };
+  const publishing = { from: 1, to: book.pages.length, dpi: book.dpi, format: 'package' as PublishingFormat };
+  function publishingTab(): HTMLElement {
+    const summary = h('p', { class: 'note', 'aria-live': 'polite' });
+    const warning = h('p', { class: 'warnline' });
+    const plan = () => publishingPlan(book!, publishing, publishing.dpi);
+    const refresh = () => {
+      const p = plan();
+      summary.textContent = `${p.pages.length} page${p.pages.length === 1 ? '' : 's'} in book order · ${p.trimLabel} · ${publishing.dpi} dpi. ${publishing.format === 'package' ? 'PDF + one layered PSD per page + lettering text and page sizes.' : 'One multipage PDF with a rendered image on each page.'}`;
+      warning.textContent = p.tooLarge ? 'Too large for browser export. Choose a lower resolution.' : '';
+      downloadBtn.disabled = exporting || p.tooLarge || !p.pages.length;
+      downloadBtn.textContent = publishing.format === 'package' ? 'Download publishing ZIP' : 'Download multipage PDF';
+    };
+    const pageInput = (label: string, key: 'from' | 'to') => {
+      const input = h('input', { type: 'number', min: 1, max: book!.pages.length, step: 1, value: publishing[key], 'aria-label': label });
+      input.addEventListener('change', () => {
+        publishing[key] = Math.max(1, Math.min(book!.pages.length, Math.round(input.valueAsNumber || 1)));
+        input.value = String(publishing[key]); refresh();
+      });
+      return h('label', { class: 'field' }, label, input);
+    };
+    const downloadBtn = btn('Download publishing ZIP', () => {
+      const options = { ...publishing };
+      const p = plan();
+      void run('Publishing export', () => exportPublishing(studio, options, options.dpi, options.format, (m) => (progress.textContent = m)), options.format === 'package' ? p.packageFile : p.pdfFile).then(refresh);
+    }, true);
+    refresh();
+    return h('div', { class: 'stack' },
+      h('h3', {}, 'Continue in InDesign or Affinity'),
+      h('p', { class: 'note' }, 'Export the whole book or a page range for assembling and finishing a publication in another app.'),
+      select<PublishingFormat>('Publishing format', [['package', 'PDF + layered PSDs (ZIP)'], ['pdf', 'Multipage PDF']], publishing.format, (v) => { publishing.format = v; refresh(); }),
+      h('div', { class: 'export-app-fields' }, pageInput('First page', 'from'), pageInput('Last page', 'to'),
+        select('Resolution', [...new Set([book!.dpi, 150, 300, 600])].sort((a, b) => a - b).map((n): [number, string] => [n, n + ' dpi']), publishing.dpi, (v) => { publishing.dpi = v; refresh(); })),
+      btn('All pages', () => { publishing.from = 1; publishing.to = book!.pages.length; render(); }),
+      summary, warning,
+      h('p', { class: 'note' }, 'The PDF preserves appearance as page images. The PSDs preserve separate artwork layers; lettering and vector art are pixels. The ZIP includes original lettering text to copy into new text frames. It is not a native InDesign or Affinity document.'),
+      h('p', { class: 'note' }, 'Pages keep their own trim sizes, without bleed, crop marks or extra binding blanks. InDesign: place the PDF pages or link the PSDs. Affinity: open the PDF, or open the PSDs individually to edit artwork layers. Keep an .inkflo backup for original lettering and script edits.'),
+      downloadBtn);
+  }
   function appsTab(): HTMLElement {
     const summary = h('section', { class: 'psd-summary', 'aria-label': 'What will be exported', 'aria-live': 'polite' });
     const plan = () => psdPlan(book!, { from: psd.from, to: psd.to }, psd.mode, psd.dpi, name);
@@ -699,16 +755,170 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
     );
   }
 
+  function advancedDestination(): void {
+    tab = easyExport === 'pdf' || easyExport === 'publishing' ? 'publishing'
+      : easyExport === 'drawing' ? 'apps' : easyExport === 'print' ? 'print'
+      : easyExport === 'scroll' ? 'scroll' : easyExport === 'website' ? 'web' : 'files';
+    if (easyExport === 'pdf' || easyExport === 'publishing') publishing.format = easyExport === 'pdf' ? 'pdf' : 'package';
+    if (tab === 'files') filesGroup = easyExport === 'backup' ? 'backup' : 'share';
+  }
+  function switchMode(next: ExportMode): void {
+    if (exporting || next === mode) return;
+    if (next === 'advanced') advancedDestination();
+    else {
+      easyExport = tab === 'publishing' ? publishing.format === 'pdf' ? 'pdf' : 'publishing'
+        : tab === 'apps' ? 'drawing' : tab === 'print' ? 'print' : tab === 'scroll' ? 'scroll'
+        : tab === 'web' ? 'website' : filesGroup === 'backup' ? 'backup'
+        : easyExport === 'cbz' ? 'cbz' : 'image';
+    }
+    mode = next;
+    try { localStorage.setItem('inkflo:export-mode', next); } catch { /* device storage may be unavailable */ }
+    render();
+    body.querySelector<HTMLButtonElement>('[aria-label="Export options"] button[aria-pressed="true"]')?.focus();
+  }
+
+  function easyTab(): HTMLElement {
+    const controls = h('div', { class: 'export-app-fields' });
+    const range = easyExport === 'pdf' || easyExport === 'publishing' ? publishing
+      : easyExport === 'drawing' ? psd : easyExport === 'scroll' ? scroll.range
+      : easyExport === 'website' ? site.range : null;
+    if (range) {
+      const scope = range.from === 1 && range.to === book!.pages.length ? 'all'
+        : range.from === currentPage && range.to === currentPage ? 'current' : 'custom';
+      controls.append(select('Pages', [['all', `All ${book!.pages.length} pages`], ['current', `Current page (${currentPage})`], ['custom', 'Custom range…']], scope, (v) => {
+        if (v === 'custom') { switchMode('advanced'); return; }
+        range.from = v === 'all' ? 1 : currentPage;
+        range.to = v === 'all' ? book!.pages.length : currentPage;
+        render();
+      }));
+    }
+    let description = '', filename = '', label = 'Download', blocked = false;
+    let review: HTMLElement | null = null;
+    let make: (() => Promise<Blob>) | null = null;
+    let pageIndex = Math.min(range?.from ?? currentPage, range?.to ?? currentPage) - 1;
+    const progressTo = (message: string) => (progress.textContent = message);
+    switch (easyExport) {
+      case 'pdf':
+      case 'publishing': {
+        const options = { ...publishing };
+        const p = publishingPlan(book!, options, options.dpi);
+        const format = easyExport === 'pdf' ? 'pdf' : 'package';
+        blocked = p.tooLarge || !p.pages.length;
+        filename = format === 'pdf' ? p.pdfFile : p.packageFile;
+        label = format === 'pdf' ? 'Download PDF' : 'Download publishing ZIP';
+        description = `${p.pages.length} page${p.pages.length === 1 ? '' : 's'} · ${options.dpi} dpi · original page sizes. ` + (format === 'pdf'
+          ? 'One PDF in reading order, ready to share. Pages are rendered images.'
+          : 'A multipage PDF, one layered PSD per page, and original lettering text. Artwork layers are editable; lettering and vector art are pixels.');
+        if (p.tooLarge) description += ' This size exceeds browser limits. Choose a lower resolution in Advanced.';
+        make = () => exportPublishing(studio, options, options.dpi, format, progressTo);
+        break;
+      }
+      case 'image': {
+        const input = h('input', { type: 'number', min: 1, max: book!.pages.length, value: web.page, 'aria-label': 'Page to export' });
+        input.addEventListener('change', () => { web.page = Math.max(1, Math.min(book!.pages.length, Math.round(input.valueAsNumber || currentPage))); render(); });
+        controls.append(h('label', { class: 'field' }, 'Page', input));
+        const options = { ...web }, page = book!.pages[options.page - 1]!;
+        const size = webSize(page, options.width);
+        pageIndex = options.page - 1;
+        blocked = size.tooLarge;
+        filename = pageFileStem(page, options.page, name) + '.' + formatInfo(options.format).ext;
+        label = 'Download image';
+        description = `Page ${options.page} · ${size.width} × ${size.height} px · ${formatInfo(options.format).short}. Finished artwork and lettering, ready to share.`;
+        if (blocked) description += ' Too large for the browser. Choose a smaller width in Advanced.';
+        make = () => exportWebImage(studio, page, options.width, options.format, options.quality);
+        break;
+      }
+      case 'drawing': {
+        controls.append(select<PsdMode>('Include', [['art', 'Existing artwork'], ['template', 'Blank drawing template']], psd.mode, (v) => { psd.mode = v; render(); }));
+        const options = { ...psd }, p = psdPlan(book!, options, options.mode, options.dpi, name);
+        blocked = p.tooLarge || !p.pages.length;
+        filename = p.file;
+        label = p.pages.length > 1 ? 'Download PSDs in ZIP' : 'Download layered PSD';
+        description = `${p.pagesLabel} · ${options.dpi} dpi. ${options.mode === 'template' ? 'Blank drawing layers inside each panel, with borders and lettering.' : 'Separate artwork layers for continuing in another drawing app.'} Lettering is pixels.`;
+        if (blocked) description += ' Choose a lower resolution in Advanced.';
+        make = () => exportPsd(studio, options, options.mode, options.dpi, progressTo);
+        break;
+      }
+      case 'print': {
+        controls.append(select<PrintMode>('Print for', PRINT_MODES.map((m) => [m.id, m.title]), pr.mode, (v) => { pr.mode = v; render(); }));
+        if (pr.mode === 'booklet' || pr.mode === 'minizine') controls.append(select<Paper>('Paper', [['letter', 'Letter'], ['a4', 'A4']], pr.paper, (v) => { pr.paper = v; render(); }));
+        const options = { ...pr }, plan = planPrint(book!, options.mode);
+        filename = `${name}-${options.mode === 'shop' ? 'print' : options.mode === 'pod' ? 'interior' : options.mode}.pdf`;
+        label = 'Download print PDF';
+        description = `${PRINT_MODES.find((m) => m.id === options.mode)!.body} ${options.dpi} dpi. ${plan.message}`;
+        make = () => exportPrintPdf(studio, options, progressTo);
+        const issues = book!.pages.reduce((count, page) => count + preflightPage(book!, page, derivePanels(page),
+          (letter) => letterBox(letter, sheetOf(book!), page.widthIn, page.heightIn)).filter((issue) => issue.level === 'warn' && !/No ink/.test(issue.text)).length, 0);
+        review = issues ? h('div', { class: 'stack' },
+          h('p', { class: 'warnline' }, `${issues} print check${issues === 1 ? '' : 's'} to review.`),
+          btn('Review print checks', () => switchMode('advanced'))) : h('p', { class: 'note' }, 'Print checks: nothing to fix.');
+        pageIndex = 0;
+        break;
+      }
+      case 'scroll':
+        description = `${Math.abs(scroll.range.to - scroll.range.from) + 1} pages · ${scroll.width} px wide. A ZIP of numbered images for vertical scrolling. Advanced has spacing, slice sizes and page-break artwork.`;
+        filename = `${name}-scroll.zip`;
+        label = 'Download scrolling comic';
+        break;
+      case 'website': {
+        controls.append(select('Reading style', [['pages', 'Turn pages'], ['scroll', 'Scroll down']], site.mode, (v) => { site.mode = v; render(); }));
+        const options = { ...site, range: { ...site.range } };
+        filename = `${name}-website.zip`;
+        label = 'Download website';
+        description = `${Math.abs(site.range.to - site.range.from) + 1} pages · ${site.width} px wide. A working reader in a ZIP, with hosting instructions. Downloading does not publish it online.`;
+        make = () => exportSite(studio, options, progressTo);
+        break;
+      }
+      case 'cbz':
+        filename = `${name}.cbz`;
+        label = 'Download comic archive';
+        description = `All ${book!.pages.length} pages at ${book!.dpi} dpi, with comic-reader metadata.`;
+        make = () => exportCbz(studio, progressTo);
+        pageIndex = 0;
+        break;
+      case 'backup':
+        filename = `${name}.inkflo`;
+        label = 'Download editable book';
+        description = 'Your complete book, with artwork, script and editable lettering. Keep this file safe, or open it in Inkflo on another device.';
+        make = () => studio.exportInkflo();
+        pageIndex = 0;
+        break;
+    }
+    const go = btn(label, () => {
+      if (easyExport === 'scroll') downloadScroll('zip');
+      else if (make) void run(label, make, filename);
+    }, true);
+    go.disabled = exporting || blocked;
+    const preview = h('div', { class: 'export-previews', 'aria-label': 'Export preview' });
+    if (easyExport !== 'backup') void thumb(pageIndex, 'all', { art: easyExport !== 'drawing' || psd.mode === 'art' }).then((canvas) => {
+      if (preview.isConnected) preview.replaceChildren(h('figure', {}, canvas, h('figcaption', {}, 'Page ' + (pageIndex + 1))));
+    }, () => {});
+    return h('div', { class: 'stack', 'data-export-view': 'easy' },
+      h('h3', {}, 'What would you like to export?'),
+      select<EasyExport>('Export as', EASY_EXPORTS, easyExport, (v) => { easyExport = v; progress.textContent = ''; render(); }),
+      controls.childElementCount ? controls : null,
+      h('p', { class: blocked ? 'warnline' : 'note', 'aria-live': 'polite' }, description),
+      review,
+      preview,
+      h('p', { class: 'note' }, 'File: ', h('code', {}, filename)),
+      h('div', { class: 'xd-end' }, go),
+      h('p', { class: 'note' }, 'Advanced offers page ranges, resolution, formats and production options.'));
+  }
+
   const modal = openModal<'close' | 'closed'>({
     title: `Export “${book.title}”`, className: 'exportcenter', ariaLabel: 'Export center', cancelId: 'close', actions: [{ id: 'close', label: 'Close' }],
     onClose: () => { for (const image of breakImages.values()) image.close(); breakImages.clear(); },
   });
   const body = modal.content;
   function render(): void {
-    buttons.length = 0;
+    const tabs = seg<Tab>([{ id: 'print', label: 'Print it' }, { id: 'files', label: 'Export files' }, { id: 'scroll', label: 'Vertical scroll' }, { id: 'web', label: 'Website' }, { id: 'apps', label: 'Export for drawing' }, { id: 'publishing', label: 'Publishing' }], tab, (v) => { tab = v; progress.textContent = ''; render(); }, 'Export center');
+    tabs.style.flexWrap = 'wrap';
+    tabs.style.flex = 'none';
+    const modeToggle = seg<ExportMode>([{ id: 'easy', label: 'Easy' }, { id: 'advanced', label: 'Advanced' }], mode, switchMode, 'Export options');
     body.replaceChildren(
-      seg<Tab>([{ id: 'print', label: 'Print it' }, { id: 'files', label: 'Export files' }, { id: 'scroll', label: 'Vertical scroll' }, { id: 'web', label: 'Website' }, { id: 'apps', label: 'Export for drawing' }], tab, (v) => { tab = v; render(); }, 'Export center'),
-      tab === 'print' ? printTab() : tab === 'apps' ? appsTab() : tab === 'scroll' ? scrollTab() : tab === 'web' ? webTab() : filesTab(),
+      modeToggle,
+      ...(mode === 'advanced' ? [tabs] : []),
+      mode === 'easy' ? easyTab() : tab === 'print' ? printTab() : tab === 'apps' ? appsTab() : tab === 'publishing' ? publishingTab() : tab === 'scroll' ? scrollTab() : tab === 'web' ? webTab() : filesTab(),
       progress,
     );
   }
