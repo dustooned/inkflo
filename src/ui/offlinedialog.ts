@@ -44,7 +44,7 @@ export function openOfflineDialog(): void {
         'Open inkflo once while you are online, and wait for Ready.',
         'Tap the menu (three dots), then Install app or Add to Home screen.',
       ]),
-      h('p', { class: 'note' }, h('strong', {}, 'Your drawings stay on this device. '), 'They are saved in this browser, not on a server. On a shared or lab computer they can disappear when it is reset, so before you leave use ', h('em', {}, 'Export → Export files → Backup → Book file (.inkflo)'), ' and keep the file on a USB stick or cloud drive.'),
+      h('p', { class: 'note' }, h('strong', {}, 'Your drawings stay on this device. '), 'They are saved in this browser, not on a server. On a shared or lab computer they can disappear when it is reset, so before you leave use ', h('em', {}, 'Export → Easy → Inkflo book — editable backup'), ' and keep the file on a USB stick or cloud drive.'),
       h('p', { class: 'note' }, 'Updates arrive by themselves the next time you open inkflo online.'),
     ],
     actions: [
