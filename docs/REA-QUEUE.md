@@ -1,5 +1,7 @@
 # REA queue — what we study, in what order, and why
 
+**Book-template contract, 2026-12-03:** [Inkflo starter ownership and acceptance contract](research/book-template-contract.md), based on [installed Krita templates and CPMT source](research/krita-template-contract.md) and [Affinity's template export call sites and documented master-page behavior](research/affinity-template-contract.md). Three starter specifications cover a photo diary, cinematic comic and eight-page personal mini-zine. A browser probe confirmed text-edit isolation across independent existing starter imports; full artwork/asset lifecycle and native master overrides remain open. This is research and a proposed implementation contract, not a shipped starter library.
+
 Companion to [../PLAN.md](../PLAN.md). Every study here answers a question we cannot answer
 from scratch, and produces a **behaviour contract** we can test — not a feature list.
 
