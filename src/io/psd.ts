@@ -11,6 +11,7 @@ import { lettersReady } from '../render/fonts';
 import { drawMarks } from '../render/marks';
 import { clearGutterPaper, drawBalloons, drawGutters, drawPagePaper, paintPlacedFrame, placedPanelPath, renderPage } from '../render/page';
 import { makeCanvas } from './canvasops';
+import { drawTypeFrames } from '../render/typeset';
 import type { Progress } from './exports';
 import { pagesIn, type PageRange } from './printexport';
 
@@ -154,6 +155,7 @@ export function pagePsd(book: Book, page: Page, art: PageArt | null, dpi: number
   const children: (PsdLayer | null)[] = [
     letteringLayer,
     markLayer,
+    (page.texts ?? []).length ? painted('Text frames', () => drawTypeFrames(g, page, dpi)) : null,
     ...source.groups.filter((grp) => grp.kind === 'over').map((grp) => group(grp)),
     ...placed,
     ...fixed.map((grp) => group(grp, true)),

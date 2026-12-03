@@ -102,7 +102,7 @@ export async function renderHome(root: HTMLElement, studio: Studio, go: (hash: s
           h('ul', {},
             h('li', {}, 'inkflo draws vertical pages at 100 pixels per inch, so 8 in wide is 800 px wide: a common width for web comics.'),
             h('li', {}, 'A page is one long chunk of your episode. Add more pages as you go; they stack into one scroll.'),
-            h('li', {}, 'When you are done, Export → Vertical scroll lets you pick the final width, image format and file size for the site you publish on.'))),
+            h('li', {}, 'When you are done, choose Export → Easy → Vertical comic for scrolling images. Advanced → Vertical scroll lets you adjust the width, image format and file size for the site you publish on.'))),
         h('p', { class: 'note' }, 'Not sure? Keep the defaults. You can change the size in Print until you start drawing.')),
       h('footer', {}, h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, 'Cancel'), create));
     const d = h('dialog', { 'aria-label': 'New vertical comic' }, form);
