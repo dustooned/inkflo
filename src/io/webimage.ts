@@ -1,6 +1,6 @@
 import type { Studio } from '../app/studio';
 import { sheetOf, type Page } from '../doc/model';
-import { lettersReady } from '../render/fonts';
+import { pageFontsReady } from '../render/fonts';
 import { loadMarks, markKeys } from '../render/marks';
 import { renderPage } from '../render/page';
 import { encodeImage, makeCanvas } from './canvasops';
@@ -24,7 +24,7 @@ export async function exportWebImage(studio: Studio, page: Page, width: number, 
   const book = studio.book!;
   const size = webSize(page, width);
   if (size.tooLarge) throw new Error(`${size.width} × ${size.height} px is too large for the browser. Choose a smaller width.`);
-  await lettersReady(page.balloons.map((l) => l.cap));
+  await pageFontsReady(page);
   await loadMarks(markKeys(book), (k) => studio.store.getAsset(k));
   const art = studio.ensureArt(page);
   const canvas = makeCanvas(size.width, size.height);

@@ -33,6 +33,7 @@ import { layoutDesk } from './desks/layout';
 import { drawDesk } from './desks/draw';
 import { captionDesk } from './desks/caption';
 import { printDesk } from './desks/print';
+import { FONT_EVENT, textFontsReady } from '../render/fonts';
 
 export interface ToolVariant {
   id: string;
@@ -161,6 +162,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     return () => {};
   }
   const art = await studio.focus(page);
+  await textFontsReady(page.texts);
   const composition = stage === 'layout' || stage === 'draw' || stage === 'caption';
   await studio.residency.pin(art);
   studio.setLast(page, stage);
@@ -1208,6 +1210,11 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   };
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKeyUp);
+  const onFonts = () => {
+    if (!(document.activeElement instanceof Element && document.activeElement.closest('input, textarea, [contenteditable]'))) ctx.chrome();
+    ctx.request();
+  };
+  window.addEventListener(FONT_EVENT, onFonts);
   // Coming from a desk that framed the page differently: ease across, and let any input land it.
   if (trail && trail.page === page.id && viewGroup(trail.stage) !== viewGroup(stage)) {
     glide = glideView(view, trail.view, recallView(page.id, stage), () => ctx.request());
@@ -1236,6 +1243,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     window.removeEventListener(MARK_EVENT, onMarks);
     window.removeEventListener('paste', onPaste);
     window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener(FONT_EVENT, onFonts);
     mode.dispose?.();
     studio.residency.unpin(art);
     if (raf) cancelAnimationFrame(raf);
