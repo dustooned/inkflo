@@ -135,6 +135,28 @@ describe('layer transfer planning', () => {
     expect(planLayerTransfer(page, panels, layer.id, target.id, 'keep').error).toBeUndefined();
   });
 
+  it('protects source and destination tone masks when moving a colour layer or placed image', () => {
+    const { page, panels, source, target, layer } = setup(); layer.type = 'colour';
+    const tone = newLayer('tone'); tone.screenTone = { shape: 'dot', frequency: 50, density: .2, angle: 45, color: '#000000' }; tone.clipToFill = true;
+    source.layers.unshift(tone);
+    fail(planLayerTransfer(page, panels, layer.id, target.id, 'keep'), /clipping/);
+    source.layers.shift(); target.layers.push(tone);
+    layer.image = { x: 1, y: 1, width: 1, height: 1, rotation: 0, pixelWidth: 100, pixelHeight: 100 };
+    fail(planLayerTransfer(page, panels, layer.id, target.id, 'keep'), /clipping/);
+    delete tone.clipToFill;
+    expect(planLayerTransfer(page, panels, layer.id, target.id, 'keep').error).toBeUndefined();
+  });
+
+  it('moves an empty raster layer without introducing the imported-bitmap replay marker', () => {
+    const { page, panels, target, layer } = setup(); layer.strokes = [];
+    const next = plan(planLayerTransfer(page, panels, layer.id, target.id, 'centre', { x0: 1, y0: 1, x1: 1, y1: 1 }));
+    expect(next.pixels).toBe(false);
+    expect(next.layer.pixelTransforms).toBeUndefined();
+    expect(next.layer).toEqual(layer);
+    applyLayerTransfer(page, next);
+    expect(target.layers[0]!.id).toBe(layer.id);
+  });
+
   it('refuses unloaded or clipped-off raster moves and locks without mutating the page', () => {
     const { page, panels, source, target, layer } = setup();
     fail(planLayerTransfer(page, panels, layer.id, target.id, 'centre'), /not loaded/);

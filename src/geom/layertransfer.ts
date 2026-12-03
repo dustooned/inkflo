@@ -32,7 +32,9 @@ export function planLayerTransfer(page: Page, panels: Panel[], layerId: string, 
   if (layer.locked || group.locked || target.locked) return { error: 'Unlock the layer, its group and the destination before transferring.' };
   if (!target.visible) return { error: 'Show the destination group before transferring.' };
   if (target.kind === 'gutter') return { error: 'Choose a panel, Background or Over panels as the destination.' };
-  if (layer.clipBelow || layer.clipToFill || group.layers.some((l, i) => l.clipBelow && clipBaseOf(group.layers, i)?.id === layerId)) {
+  const feedsToneMask = layer.type === 'colour' && !layer.screenTone
+    && [...group.layers, ...target.layers].some(l => l.id !== layerId && l.screenTone && l.clipToFill);
+  if (layer.clipBelow || layer.clipToFill || feedsToneMask || group.layers.some((l, i) => l.clipBelow && clipBaseOf(group.layers, i)?.id === layerId)) {
     return { error: 'This layer participates in clipping. Unclip it and its dependent layers before transferring.' };
   }
   if (layer.fills.length) return { error: 'This layer contains replayable fills tied to panel reference lines. Transfer a placed artwork copy instead, or keep it in its original panel.' };
@@ -67,7 +69,11 @@ export function planLayerTransfer(page: Page, panels: Panel[], layerId: string, 
   const matrix = composeMatrix(targetInverse, composeMatrix(offset, sourceMatrix));
   const next = structuredClone(layer);
   let pixels = false;
-  if (!isUnmoved(matrix)) {
+  // A truly empty layer has no artwork to position. In particular, do not add a 0/0 pixel
+  // operation: replay reserves that first-operation marker for imported bitmap-only artwork.
+  const emptyRaster = !layer.image && !layer.vector && !layer.screenTone && !layer.strokes.length && !layer.pixelTransforms?.length
+    && rasterBounds && rasterBounds.x0 === rasterBounds.x1 && rasterBounds.y0 === rasterBounds.y1;
+  if (!isUnmoved(matrix) && !emptyRaster) {
     if (layer.screenTone || layer.asTone) return { error: 'Editable tone patterns cannot be rebased without changing their pattern phase. Keep page position between untransformed panels, or transfer a placed artwork copy.' };
     const scale = Math.hypot(matrix[0], matrix[1]);
     const determinant = matrix[0] * matrix[3] - matrix[1] * matrix[2];

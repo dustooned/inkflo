@@ -29,6 +29,10 @@ export function openLayerTransfer(ctx: DeskCtx, id: string, onMoved: () => void 
     }
     rasterBounds = x1 < 0 ? { x0: page.widthIn / 2, y0: page.heightIn / 2, x1: page.widthIn / 2, y1: page.heightIn / 2 }
       : { x0: x0 / ctx.book.dpi, y0: y0 / ctx.book.dpi, x1: (x1 + 1) / ctx.book.dpi, y1: (y1 + 1) / ctx.book.dpi };
+  } else if (!source?.width && !art.parked && !art.saved[id]?.key && !item.layer.image && !item.layer.vector && !item.layer.screenTone
+    && !item.layer.strokes.length && !item.layer.fills.length && !item.layer.pixelTransforms?.length) {
+    // A newly created empty layer needs no resident canvas and must not become bitmap-only.
+    rasterBounds = { x0: page.widthIn / 2, y0: page.heightIn / 2, x1: page.widthIn / 2, y1: page.heightIn / 2 };
   }
   const dest = h('select', { 'aria-label': 'Destination panel or group' }, groups.map(g => h('option', { value: g.id }, groupLabel(page, panels, g))));
   const initial = groups.find(g => g.kind === 'panel');
