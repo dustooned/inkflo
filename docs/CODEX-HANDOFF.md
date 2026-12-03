@@ -1,5 +1,11 @@
 # Codex handoff — Clip Studio pass, build queue, and backlog
 
+**Navigation and experience study, 2026-12-02:** read
+[the comparative UX plan](research/ux-experience-study.md) before broad UI changes. It compares
+Procreate, CSP, Affinity and 2Dope against the pushed selection/Easy-export work, separates observed
+facts from proposals, and prioritizes target clarity, workspace recovery and Find/Show me while
+preserving the comics desks. This is research, not a deployed redesign.
+
 **Tablet UX correction, 2026-12-01:** read [the follow-up study](research/csp-tablet-ux.md)
 before acting on CSP-G1–G4 or UI1–UI4. Android workspace inventories do not define Simple Mode.
 Inkflo already has compact chrome and visible undo/redo. Preserve editing state on presentation

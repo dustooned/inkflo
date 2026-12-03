@@ -1,0 +1,44 @@
+[
+  {
+    "width": 1400,
+    "state": "draw",
+    "visibleButtons": 62,
+    "horizontalOverflow": false,
+    "errors": []
+  },
+  {
+    "width": 1400,
+    "state": "selection",
+    "visibleButtons": 70,
+    "horizontalOverflow": false,
+    "errors": []
+  },
+  {
+    "width": 1400,
+    "state": "export",
+    "visibleButtons": 66,
+    "horizontalOverflow": false,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "state": "draw",
+    "visibleButtons": 29,
+    "horizontalOverflow": false,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "state": "selection",
+    "visibleButtons": 37,
+    "horizontalOverflow": false,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "state": "export",
+    "visibleButtons": 33,
+    "horizontalOverflow": false,
+    "errors": []
+  }
+]
