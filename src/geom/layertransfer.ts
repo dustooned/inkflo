@@ -36,7 +36,14 @@ export function planLayerTransfer(page: Page, panels: Panel[], layerId: string, 
     return { error: 'This layer participates in clipping. Unclip it and its dependent layers before transferring.' };
   }
   if (layer.fills.length) return { error: 'This layer contains replayable fills tied to panel reference lines. Transfer a placed artwork copy instead, or keep it in its original panel.' };
-  if (layer.fillRef && [...group.layers, ...target.layers].some(l => l.id !== layerId && l.fills.length && l.fills.some(f => f.refer !== 'all'))) {
+  const remaining = page.groups.flatMap(g => g.layers.filter(l => l.id !== layerId).map(l => ({ group: g, layer: l })));
+  // All-visible fills read lines page-wide. Background reference lines also feed every panel.
+  // Images and procedural screentones are explicitly excluded by refAlpha/layerKit.
+  const contributesWalls = !layer.image && !layer.screenTone;
+  const globalReference = group.kind === 'background' || target.kind === 'background';
+  const affectsFills = contributesWalls && remaining.some(owner => owner.layer.fills.some(fill => fill.refer === 'all'
+    || layer.fillRef && (globalReference || owner.group.id === group.id || owner.group.id === target.id)));
+  if (affectsFills) {
     return { error: 'Other fills use this group’s reference lines. Transfer a placed artwork copy to keep their rebuild unchanged.' };
   }
   const sourcePanel = panelForGroup(panels, group), targetPanel = panelForGroup(panels, target);
