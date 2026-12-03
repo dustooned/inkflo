@@ -114,6 +114,27 @@ describe('layer transfer planning', () => {
     fail(planLayerTransfer(page, panels, layer.id, target.id, 'centre'), /vector appearance/);
   });
 
+  it('guards all-visible fill walls across the page even when the moving layer is not a fill reference', () => {
+    const { page, panels, target, layer } = setup(); layer.fillRef = false;
+    const distant = page.groups.filter(g => g.kind === 'panel')[3]!;
+    const colour = newLayer('colour'); colour.fills = [{ at: { x: 4, y: 6 }, color: '#ffffff', gap: 0, refer: 'all' }]; distant.layers.push(colour);
+    fail(planLayerTransfer(page, panels, layer.id, target.id, 'keep'), /Other fills/);
+    layer.image = { x: 1, y: 1, width: 1, height: 1, rotation: 0, pixelWidth: 100, pixelHeight: 100 };
+    expect(planLayerTransfer(page, panels, layer.id, target.id, 'keep').error).toBeUndefined();
+  });
+
+  it('guards page-wide reference dependencies when moving into or out of Background', () => {
+    const { page, panels, source, target, layer } = setup();
+    const background = page.groups.find(g => g.kind === 'background')!;
+    const distant = page.groups.filter(g => g.kind === 'panel')[3]!;
+    const colour = newLayer('colour'); colour.fills = [{ at: { x: 4, y: 6 }, color: '#ffffff', gap: 0 }]; distant.layers.push(colour);
+    fail(planLayerTransfer(page, panels, layer.id, background.id, 'keep'), /Other fills/);
+    source.layers = []; background.layers.push(layer);
+    fail(planLayerTransfer(page, panels, layer.id, target.id, 'keep'), /Other fills/);
+    layer.fillRef = false;
+    expect(planLayerTransfer(page, panels, layer.id, target.id, 'keep').error).toBeUndefined();
+  });
+
   it('refuses unloaded or clipped-off raster moves and locks without mutating the page', () => {
     const { page, panels, source, target, layer } = setup();
     fail(planLayerTransfer(page, panels, layer.id, target.id, 'centre'), /not loaded/);
