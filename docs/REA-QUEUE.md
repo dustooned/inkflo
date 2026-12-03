@@ -1,5 +1,7 @@
 # REA queue — what we study, in what order, and why
 
+**Linked text and overflow, 2026-12-03:** [behavior contract](research/text-flow-contract.md), [Affinity shipped evidence and documentation](research/affinity-linked-text-evidence.md), and [controlled Inkflo baseline](research/inkflo-text-overflow-baseline.md). Confirmed silent horizontal clipping, a positive-height frame with no visible glyphs reporting fit, Unicode drop-cap splitting, and missing text-frame checks in preflight. Implement honest fit detection and actionable warnings before linked stories. Native Affinity link/delete/unlink/page-reorder behavior remains unverified; no fixes or linked-text UI shipped in this research pass.
+
 Companion to [../PLAN.md](../PLAN.md). Every study here answers a question we cannot answer
 from scratch, and produces a **behaviour contract** we can test — not a feature list.
 
