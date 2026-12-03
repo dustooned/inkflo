@@ -38,6 +38,9 @@ export interface LayersPanelOptions {
   onView(view: LayerView): void;
   onSelect(layerId: string | null): void;
   onEditTone?(layerId: string): void;
+  onTransfer?(layerId: string): void;
+  onTransform?(layerId: string): void;
+  onDuplicate?(layerId: string): void;
   refresh(): void;
 }
 
@@ -140,6 +143,9 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
       return h('div', { class: 'row' }, h('label', { title: note ?? '' }, box, label));
     };
     return h('div', { class: 'layer-options' },
+      o.onTransform ? h('button', { class: 'item', type: 'button', disabled: l.locked || g.locked, onclick: () => o.onTransform?.(l.id) }, 'Transform layer') : null,
+      o.onTransfer ? h('button', { class: 'item', type: 'button', disabled: l.locked || g.locked, onclick: () => o.onTransfer?.(l.id) }, 'Move to panel…') : null,
+      o.onDuplicate ? h('button', { class: 'item', type: 'button', disabled: l.locked || g.locked, onclick: () => o.onDuplicate?.(l.id) }, 'Duplicate layer') : null,
       l.screenTone && o.onEditTone ? h('button', { class: 'item', type: 'button', onclick: () => o.onEditTone?.(l.id) }, h('span', {}, '▦'), 'Edit screentone') : null,
       h('div', { class: 'row' }, h('label', {}, 'Opacity', opacity)),
       check('Prints', l.prints, (x, v) => (x.prints = v), 'In print and exports'),
@@ -309,6 +315,10 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
       o.target === 'layer'
         ? h('p', { class: 'layer-target-detail', role: 'status' }, activeLayer && activeGroup ? groupName(activeGroup) + ' / ' + activeLayer.name : 'Choose a layer below.')
         : h('p', { class: 'layer-target-detail', role: 'status' }, 'Each stroke follows the panel where you begin.'),
+      o.target === 'layer' && activeLayer && activeGroup ? h('div', { class: 'layer-selected-actions' },
+        o.onTransform ? h('button', { class: 'btn', type: 'button', disabled: activeLayer.locked || activeGroup.locked, onclick: () => o.onTransform?.(activeLayer.id) }, 'Transform layer') : null,
+        o.onTransfer ? h('button', { class: 'btn', type: 'button', disabled: activeLayer.locked || activeGroup.locked, onclick: () => o.onTransfer?.(activeLayer.id) }, 'Move to panel…') : null,
+        o.onDuplicate ? h('button', { class: 'btn', type: 'button', disabled: activeLayer.locked || activeGroup.locked, onclick: () => o.onDuplicate?.(activeLayer.id) }, 'Duplicate layer') : null) : null,
       h('div', { class: 'layer-control' }, h('span', {}, 'Show'),
         seg<LayerScope>([{ id: 'context', label: 'Context' }, { id: 'all', label: 'All layers' }], o.scope, o.onScope, 'Layer view')),
       o.scope === 'context' ? browse : null)),

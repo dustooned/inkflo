@@ -249,6 +249,13 @@ dialog footer { padding: 12px 20px 16px; display: flex; gap: 8px; justify-conten
 .layer-trigger[aria-expanded="true"] { background: var(--pressed); color: var(--pressed-text); }
 .layer-trigger small { max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
 .canvas-controls { display: none; }
+.canvas-menu { max-height: calc(100dvh - 28px); overflow: auto; }
+.quick-actions-editor { display: grid; gap: 4px; }
+.quick-action-row { display: flex; align-items: center; gap: 8px; }
+.quick-action-row label { flex: 1; display: flex; align-items: center; gap: 8px; min-height: var(--tap); }
+.quick-action-row .btn { min-width: var(--tap); min-height: var(--tap); }
+.selection-tool-menu { max-width: 300px; }
+.layer-selected-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .image-layer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .image-layer-actions strong { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .layer-chevron { font-size: var(--fs-md); margin-inline-start: auto; }
@@ -781,6 +788,11 @@ dialog.exportcenter .content > .seg:first-child { position: sticky; top: -14px; 
 .layer-dock .layers { grid-template-columns: minmax(0, 1fr); }
 .layer-dock .layer-group-card { min-width: 0; }
 .layer-dock .llayer .lt, .layer-dock .lgroup .lt { min-width: 30px; }
+.layer-dock .llayer { flex-wrap: wrap; }
+.layer-dock .llayer > .layer-select { flex: 1 1 calc(100% - 50px); order: 0; }
+.layer-dock .llayer > .lt { order: 2; min-width: var(--tap); }
+.layer-dock .llayer > .lt:last-child { order: 1; }
+.layer-dock .llayer > .lt:nth-child(2) { margin-left: auto; }
 /* Focus and Simple: the size/opacity column fits its 44 px fields; the unit is in the tooltip. */
 .screen:is(.focus, .simple) .brush-controls { overflow-x: hidden; }
 .screen:is(.focus, .simple) .brush-value small { display: none; }
