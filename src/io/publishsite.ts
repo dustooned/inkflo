@@ -2,7 +2,7 @@ import type { Studio } from '../app/studio';
 import { sheetOf, type Book, type Page } from '../doc/model';
 import { writeZip } from '../engine/io/zip';
 import { printOf } from '../geom/printkinds';
-import { lettersReady } from '../render/fonts';
+import { pageFontsReady } from '../render/fonts';
 import { renderPage } from '../render/page';
 import { encodeImage, makeCanvas } from './canvasops';
 import type { Progress } from './exports';
@@ -40,7 +40,7 @@ export async function exportSite(studio: Studio, options: SiteOptions, progress:
     const canvas = makeCanvas(size.width, size.height);
     try {
       await studio.residency.pin(art);
-      await lettersReady(page.balloons.map((l) => l.cap));
+      await pageFontsReady(page);
       const g = canvas.getContext('2d')!;
       if (!info.alpha) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, canvas.width, canvas.height); }
       renderPage(g, page, art, { scale: size.width / page.widthIn, printOnly: true, sheet: sheetOf(book) });

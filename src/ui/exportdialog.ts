@@ -1,8 +1,8 @@
 import { askToReduce } from './reducechoice';
 import type { Studio } from '../app/studio';
-import { sheetOf } from '../doc/model';
 import { derivePanels } from '../geom/carve';
-import { preflightPage } from '../geom/preflight';
+import { openTextFrame, printChecks } from './printchecks';
+import { textFontsReady } from '../render/fonts';
 import { checkCount, kindById, printOf, spineWidth } from '../geom/printkinds';
 import { exportCbz, exportMotionComic, exportPageArtwork, exportPanelArtwork } from '../io/exports';
 import { exportCoverPdf, exportLayerFiles, exportPageFiles, exportPrintPdf, exportSpreadsPdf, planPrint, renderSeparation, SEPARATION_LABEL, tone, type FilesOptions, type Paper, type PrintMode, type Separation } from '../io/printexport';
@@ -19,7 +19,6 @@ import { loadMarks, markKeys } from '../render/marks';
 import { DEFAULT_MOTION, type MotionOptions } from '../io/to2dope';
 import { MOTION_TEMPLATES, templateById, type MotionTemplateId } from '../io/motionplan';
 import { exportTwoInks, inkMix, twoInkProof, type InkPair } from '../io/twoink';
-import { letterBox } from '../render/caption';
 import { download, h, seg } from './dom';
 import { openModal } from './modal';
 import { bookFileStem, pageFileStem } from '../io/publication';
@@ -132,9 +131,8 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
     const spec = printOf(book!);
     const kind = kindById(spec.kind);
     const plan = planPrint(book!, pr.mode);
-    const sheet = sheetOf(book!);
     const issues = book!.pages.flatMap((p, i) => {
-      const warnings = preflightPage(book!, p, derivePanels(p), (l) => letterBox(l, sheet, p.widthIn, p.heightIn))
+      const warnings = printChecks(book!, p)
         .filter((c) => c.level === 'warn' && !/No ink/.test(c.text));
       return warnings.length ? [{ page: p, number: i + 1, warnings }] : [];
     });
@@ -179,7 +177,9 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
               modal.close('closed');
               location.hash = '#desk/' + book!.id + '/' + page.id + '/print';
             } }, 'Review page ' + number),
-            h('ul', { class: 'check' }, warnings.map((c) => h('li', { class: 'warn' }, c.text))))))
+            h('ul', { class: 'check' }, warnings.map((c) => h('li', { class: 'warn' }, c.target
+              ? h('button', { type: 'button', onclick: () => { modal.close('closed'); openTextFrame(book!.id, c.target!.pageId, c.target!.frameId); } }, c.text)
+              : c.text))))))
         : h('p', { class: 'note flush' }, 'Checks before printing: nothing to fix.'),
       coverBlock,
       h('div', { class: 'xd-end' },
@@ -847,8 +847,7 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
         label = 'Download print PDF';
         description = `${PRINT_MODES.find((m) => m.id === options.mode)!.body} ${options.dpi} dpi. ${plan.message}`;
         make = () => exportPrintPdf(studio, options, progressTo);
-        const issues = book!.pages.reduce((count, page) => count + preflightPage(book!, page, derivePanels(page),
-          (letter) => letterBox(letter, sheetOf(book!), page.widthIn, page.heightIn)).filter((issue) => issue.level === 'warn' && !/No ink/.test(issue.text)).length, 0);
+        const issues = book!.pages.reduce((count, page) => count + printChecks(book!, page).filter((issue) => issue.level === 'warn' && !/No ink/.test(issue.text)).length, 0);
         review = issues ? h('div', { class: 'stack' },
           h('p', { class: 'warnline' }, `${issues} print check${issues === 1 ? '' : 's'} to review.`),
           btn('Review print checks', () => switchMode('advanced'))) : h('p', { class: 'note' }, 'Print checks: nothing to fix.');
@@ -924,4 +923,7 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
   }
 
   render();
+  void Promise.all(book.pages.map((p) => textFontsReady(p.texts))).then(() => {
+    if (!modal.closed && !exporting) render();
+  });
 }

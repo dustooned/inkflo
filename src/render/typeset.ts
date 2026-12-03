@@ -39,6 +39,8 @@ export interface TypeLayout { lines: SetLine[]; drop: { text: string; x: number;
 /** Measure `text` at `size` px (tracking included). */
 export type Measure = (text: string, size: number) => number;
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
 /** Lay out a frame in pixels (`scale` px per inch). Lines' y is the baseline. */
 export function layoutType(f: TextFrame, scale: number, measure: Measure): TypeLayout {
   const pad = (f.padding ?? 0) * scale;
@@ -54,23 +56,24 @@ export function layoutType(f: TextFrame, scale: number, measure: Measure): TypeL
   const space = measure(' ', wordSize);
   const lines: SetLine[] = [];
   let drop: TypeLayout['drop'] = null;
-  if (colW <= 1 || innerH <= 1 || fontPx <= 0) return { lines, drop, overset: !!f.text.trim() };
+  if (colW <= 1 || innerH + 0.5 < fontPx || fontPx <= 0) return { lines, drop, overset: !!f.text.trim() };
 
   let col = 0;
-  let y = fontPx; // first baseline
+  let y = pad + fontPx; // first baseline inside the padded frame
   const colX = () => pad + col * (colW + gutter);
   /** Move to the next baseline, flowing into the next column; false when the frame is full. */
   const fits = (): boolean => {
-    if (y <= innerH + 0.5) return true;
+    if (y <= pad + innerH + 0.5) return true;
     if (col + 1 >= cols) return false;
     col++;
-    y = fontPx;
+    y = pad + fontPx;
     return true;
   };
   const nextLine = (): boolean => { y += lineH; return fits(); };
 
   const paragraphs = f.text.replace(/\r/g, '').split('\n');
   let overset = false;
+  let clipped = false;
   let dropLines = 0, dropW = 0;
   for (const [pi, para] of paragraphs.entries()) {
     let words = caps(para).split(/\s+/).filter(Boolean);
@@ -80,12 +83,13 @@ export function layoutType(f: TextFrame, scale: number, measure: Measure): TypeL
       continue;
     }
     if (pi === 0 && f.dropCap >= 2 && words[0]!.length > 0) {
-      const letter = words[0]![0]!;
+      const letter = graphemes.segment(words[0]!)[Symbol.iterator]().next().value!.segment;
       const size = lineH * (f.dropCap - 1) + fontPx * 0.92;
       dropW = measure(letter, size) + fontPx * 0.25;
       dropLines = f.dropCap;
       drop = { text: letter, x: colX(), y: y + lineH * (f.dropCap - 1), size };
-      words = [words[0]!.slice(1), ...words.slice(1)].filter(Boolean);
+      clipped ||= measure(letter, size) > colW + 0.5 || drop.y > pad + innerH + 0.5;
+      words = [words[0]!.slice(letter.length), ...words.slice(1)].filter(Boolean);
     }
     let first = true;
     let lineIndex = 0;
@@ -103,6 +107,8 @@ export function layoutType(f: TextFrame, scale: number, measure: Measure): TypeL
         width = next;
       }
       const last = !words.length;
+      // An unbreakable first word is still drawn, but clipping must never report a fit.
+      clipped ||= width > avail + 0.5;
       const gaps = line.length - 1;
       const extra = avail - width;
       const x0 = colX() + indent + (f.align === 'right' ? extra : f.align === 'center' ? extra / 2 : 0);
@@ -130,7 +136,7 @@ export function layoutType(f: TextFrame, scale: number, measure: Measure): TypeL
     for (const l of lines) l.y += shift;
     if (drop) drop.y += shift;
   }
-  return { lines, drop, overset };
+  return { lines, drop, overset: overset || clipped };
 }
 
 /** The CSS font for a frame at `px` size. */
@@ -138,6 +144,21 @@ export function typeFont(f: Pick<TextFrame, 'font' | 'bold' | 'italic'>, px: num
   const face = TYPE_FACES.find((t) => t.id === f.font);
   if (face) return `${f.italic ? 'italic ' : ''}${f.bold ? '700 ' : '400 '}${px}px ${face.css}`;
   return letterFont({ font: f.font, bold: f.bold, italic: f.italic }, px);
+}
+
+/** Use identical font and tracking metrics in the renderer, inspector and print checks. */
+export function typeMeasure(g: CanvasRenderingContext2D, f: TextFrame): Measure {
+  return (text, size) => {
+    g.font = typeFont(f, size);
+    if ('letterSpacing' in g) g.letterSpacing = `${f.tracking / 1000 * size}px`;
+    return g.measureText(text).width;
+  };
+}
+
+let measuring: CanvasRenderingContext2D | undefined;
+export function measureTypeLayout(f: TextFrame): TypeLayout {
+  measuring ??= document.createElement('canvas').getContext('2d')!;
+  return layoutType(f, 72, typeMeasure(measuring, f));
 }
 
 /** Draw every type frame on the page (scale px per inch, page origin at 0,0). */
@@ -159,8 +180,7 @@ export function drawTypeFrame(g: CanvasRenderingContext2D, f: TextFrame, scale: 
   g.clip();
   const ctx = g as CanvasRenderingContext2D & { letterSpacing?: string };
   const track = (size: number) => { if ('letterSpacing' in ctx) ctx.letterSpacing = `${f.tracking / 1000 * size}px`; };
-  const measure: Measure = (text, size) => { g.font = typeFont(f, size); track(size); return g.measureText(text).width; };
-  const layout = layoutType(f, scale, measure);
+  const layout = layoutType(f, scale, typeMeasure(g, f));
   g.fillStyle = f.color;
   g.textBaseline = 'alphabetic';
   if (layout.drop) {

@@ -3,6 +3,7 @@
 // when the face arrives. inkflo has no imported fonts yet, so no project font store.
 
 import { BUNDLED_FONTS, bundledFile, bundledFont, familyName } from '../engine/lettering/fonts';
+import type { Page, TextFrame } from '../doc/model';
 
 const FALLBACK = '"Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
 
@@ -62,3 +63,12 @@ export async function lettersReady(caps: Iterable<{ font: string; bold: boolean;
 }
 
 export { BUNDLED_FONTS };
+
+/** System book faces use platform fonts; bundled text faces must be ready before measuring/export. */
+export function textFontsReady(frames: TextFrame[] = []): Promise<void> {
+  return lettersReady(frames.filter((f) => !['serif', 'book', 'sans', 'mono'].includes(f.font)));
+}
+
+export async function pageFontsReady(page: Pick<Page, 'balloons' | 'texts'>): Promise<void> {
+  await Promise.all([lettersReady(page.balloons.map((letter) => letter.cap)), textFontsReady(page.texts)]);
+}

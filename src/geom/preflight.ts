@@ -1,4 +1,4 @@
-import { PT, sheetOf, strokesOfType, type Book, type Letter, type Page } from '../doc/model';
+import { PT, sheetOf, strokesOfType, type Book, type Letter, type Page, type TextFrame } from '../doc/model';
 import type { Panel } from './carve';
 import { printOf } from './printkinds';
 import { letterForLine, parseLine, readingOrderIssues } from './lettering';
@@ -12,6 +12,8 @@ export type Level = 'ok' | 'warn' | 'info';
 export interface Check {
   level: Level;
   text: string;
+  code?: 'text-overflow';
+  target?: { pageId: string; frameId: string };
 }
 
 /** Defaults (US comic book); a book's own are in `book.print` (geom/printkinds.ts). */
@@ -21,9 +23,15 @@ export const BLEED_IN = 0.125;
 /** A letter's bounding box in points. Injected so tests can run without a canvas to measure on. */
 export type LetterBox = (l: Letter) => { x0: number; y0: number; x1: number; y1: number };
 
-export function preflightPage(book: Book, page: Page, panels: Panel[], box: LetterBox): Check[] {
+export function preflightPage(book: Book, page: Page, panels: Panel[], box: LetterBox, textLayout?: (f: TextFrame) => { overset: boolean }): Check[] {
   const out: Check[] = [];
   const sheet = sheetOf(book);
+  for (const [index, frame] of (page.texts ?? []).entries()) {
+    if (textLayout?.(frame).overset) out.push({ level: 'warn', code: 'text-overflow',
+      target: { pageId: page.id, frameId: frame.id },
+      text: `Text frame ${index + 1}: some text does not fit and will be clipped in rendered exports.`,
+    });
+  }
   out.push(book.dpi >= 300 ? { level: 'ok', text: `Line art at ${book.dpi} dpi.` } : { level: 'warn', text: `Art is ${book.dpi} dpi; print wants 300 or more.` });
   out.push(panels.length > 1 ? { level: 'ok', text: `${panels.length} panels.` } : { level: 'info', text: 'One panel (a splash page).' });
   const ink = strokesOfType(page, 'ink').filter((s) => !s.erase).length;
