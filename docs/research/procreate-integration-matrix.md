@@ -231,10 +231,10 @@ CSP has nothing here that inkflo lacks. No rows.
 
 | # | Feature | CSP evidence | inkflo today | Decision | Size |
 |---|---|---|---|---|---|
-| CSP-G1 | A 22-item command strip: file, export, undo, fill, selection, snap | `workspacetoolbaritem`, 22 rows, identical on desktop and tablet | ⚠️ export sits in the desk header; undo has no button (key or two-finger tap); selection/snap toggles are scattered | add a Focus command strip with inkflo's own 22 | S |
+| CSP-G1 | Audit compact drawing actions | Workspace tables contain 22 command rows; they do not define Simple Mode | Simple/Focus chrome and visible undo/redo already exist | audit access to drawing, layers, export, selection and snap; see `csp-tablet-ux.md` | S |
 | CSP-G2 | Two layout presets per craft — Comic and Illustration | `presetAndroid_0/1`, `presetWin_1` (47 vs 37 palettes) | ❌ — page templates only | add Comic + Illustration workspace presets | S |
-| CSP-G3 | A layout switch resets placement and says so | "…position and size of the palette dialog … are reset" | ⚠️ `layout.toggle` switches Studio/Focus silently | confirm, reset, toast | S |
-| CSP-G4 | Every palette can be summoned as a bubble | 42 `phonebubble*` commands | ⚠️ popovers already | **skip** | — |
+| CSP-G3 | Preserve editing state across layout switches | Prior reset/restart inference conflated touch preferences with Simple/Studio switching | `setPrefs` changes presentation on the mounted desk | test layer/tool/view/selection/history continuity; no presentation-only reset or confirmation | S |
+| CSP-G4 | Alternate palette presentations | 42 `phonebubble*` names; runtime mode coverage unverified | popovers already exist | **skip** wholesale palette copying; study specific tasks | — |
 
 ## H. Motion
 
@@ -259,7 +259,8 @@ These slot into the same weeks as the Procreate list; none needs a new subsystem
 1. **CSP-I2 + I3 + I1 + I5** — print frame correctness. All S, one module (`geom/printkinds.ts`,
    `geom/preflight.ts`, `render/marks.ts`, `geom/carve.ts`). Do this before any print round trip.
 2. **CSP-B1** — fill quality in hatching. The most visible defect on a real page.
-3. **CSP-G1 + G2 + G3** — the Focus command strip, two workspace presets, and an honest mode switch.
+3. **CSP-G1 + G3** — audit existing Simple/Focus actions and mode continuity using
+   [the tablet UX contracts](csp-tablet-ux.md). G2 workspace presets remain an optional design study.
 4. **CSP-A1** — water edge as a Print Look, after the halftone module settles.
 5. **CSP-C1 / I4** — mono page declaration and a one-way mono path, only when print asks.
 

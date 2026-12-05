@@ -10,6 +10,7 @@ import { shapeStrokePoints } from '../../draw/shapeedit';
 import { brushPicker, brushStudio, warmBrush } from '../brushui';
 import { brushControl, clampToolValue } from '../brushcontrols';
 import { imagePlacement } from '../imageplacement';
+import { deleteLayer, isLayerDeleteKey } from '../deletelayer';
 import { vectorSelection } from '../vectorselection';
 import { rasterSelection } from '../rasterselection';
 import { quickShapeEditor } from '../quickshapeedit';
@@ -398,8 +399,8 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   }
 
   const tone = screentoneTool(ctx, (id) => { activeLayer.set(page.id, id); ctx.chrome(); }, () => active()?.layer.id ?? null, { bucket: (q) => bucketTone(q), fillArea: (q) => bucketFill(q), fillColourAt: (p) => fillColourAt(p), pageColourAt: (p) => colourAt(p) });
-  const selectImage = (id: string) => {
-    activeLayer.set(page.id, id);
+  const selectImage = (id: string | null) => {
+    if (id) activeLayer.set(page.id, id); else activeLayer.delete(page.id);
     contextGroupId = active()?.group.id ?? null;
     mode.tool = 'image';
     setTarget('auto');
@@ -489,6 +490,19 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       },
       refresh: () => { ctx.chrome(); ctx.request(); },
     }));
+    if (!picker.classList.contains('layer-dock')) picker.querySelector('.layer-picker-head')?.append(
+      h('button', { class: 'btn', type: 'button', 'aria-label': 'Close layers', onclick: () => {
+        const anchor = pickerAnchor;
+        dismissPicker?.();
+        anchor?.focus();
+      } }, 'Done'));
+    const image = active();
+    if (mode.tool === 'image' && image?.layer.image) picker.prepend(h('div', { class: 'sec image-layer-actions' },
+      h('strong', {}, image.layer.name),
+      h('button', { class: 'btn', type: 'button', disabled: image.layer.locked || image.group.locked,
+        onclick: () => { dismissPicker?.(); images.replace(); } }, 'Replace image'),
+      h('button', { class: 'btn danger', type: 'button', disabled: image.layer.locked || image.group.locked,
+        onclick: () => { dismissPicker?.(); void images.remove(); } }, 'Delete image')));
     picker.scrollTop = scroll;
     if (hadFocus || focus) {
       const controls = [...picker.querySelectorAll<HTMLElement>('button:not([disabled]), select, input')];
@@ -497,7 +511,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     }
   }
 
-  function layerButton(side: 'below' | 'left'): HTMLButtonElement {
+  function layerButton(side: 'below' | 'left' | 'above'): HTMLButtonElement {
     const button = h('button', { class: 'btn layer-trigger', type: 'button', 'aria-label': 'Layers', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
     button.addEventListener('click', () => {
       if (pickerAnchor === button) {
@@ -523,12 +537,17 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
 
   const contextLayers = layerButton('below');
   const inspectorLayers = layerButton('left');
+  const canvasLayers = layerButton('above');
+  const compactControls = h('div', { class: 'canvas-controls', role: 'group', 'aria-label': 'Drawing layers' }, canvasLayers);
   function updateLayerButton(button: HTMLButtonElement): void {
-    const pinned = target === 'layer' ? active()?.layer.name : null;
-    const hint = target === 'auto' ? 'Panel under pen' : pinned ?? 'Choose a layer';
+    const chosen = target === 'layer' || mode.tool === 'image' ? active() : null;
+    const hint = chosen ? [chosen.layer.name, !chosen.layer.visible || !chosen.group.visible ? 'Hidden' : '',
+      chosen.layer.locked || chosen.group.locked ? 'Locked' : '', chosen.layer.lockAlpha ? 'Alpha locked' : '',
+      chosen.layer.clipBelow ? 'Clipped' : ''].filter(Boolean).join(' · ') : target === 'auto' ? 'Panel under pen' : 'Choose a layer';
     button.title = 'Layers · ' + hint;
+    button.setAttribute('aria-description', hint);
     button.replaceChildren(h('span', {}, 'Layers'),
-      h('small', {}, target === 'auto' ? 'Panel under pen' : pinned ?? 'Choose layer'),
+      h('small', {}, hint),
       h('span', { class: 'layer-chevron', 'aria-hidden': 'true' }, '▾'));
   }
 
@@ -1919,6 +1938,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     id: 'draw',
     actions: [{ label: 'Adjustments', glyph: '◒', run: adjustLayer }],
     sidebar: controls,
+    compactControls,
     get resetOptions() {
       if (mode.tool !== 'fill') return undefined;
       return () => {
@@ -2132,6 +2152,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
         bar.append(h('span', { class: 'hint' }, FILL_HINT[fv]));
       }
       updateLayerButton(contextLayers);
+      updateLayerButton(canvasLayers);
       const actions = h('button', { class: 'btn draw-actions', type: 'button', 'aria-haspopup': 'dialog' }, 'Actions ▾');
       actions.addEventListener('click', () => popover(actions, h('div', {},
         h('button', { class: 'item', type: 'button', onclick: () => { closePopover(); images.open(); } }, h('span', {}, '▧'), 'Place image'),
@@ -2497,6 +2518,21 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       perspectiveDrag = null; rulerDraft = null; perspectiveAdjust = false; ctx.chrome(); ctx.request(); return true;
     },
     key(e) {
+      if (isLayerDeleteKey(e)) {
+        if (mode.tool === 'image') { void images.remove(); return true; }
+        // Object-selection tools own their selection; never delete an entire paint layer instead.
+        const objectSelected = (using('pixels') && pixels.hasSelection()) || (using('selection') && selection.hasSelection())
+          || (mode.tool === 'vedit' && !!vsel) || shapeEditor.active();
+        if (target === 'layer' && active() && !objectSelected) {
+          const id = active()!.layer.id;
+          void deleteLayer(studio, page, id).then(deleted => {
+            if (!deleted) return;
+            if (activeLayer.get(page.id) === id) { activeLayer.delete(page.id); setTarget('auto'); }
+            ctx.chrome(); ctx.request();
+          });
+          return true;
+        }
+      }
       const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number] | undefined>)[e.key];
       if (arrow && (using('pixels') || using('selection')) && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))) {
         const step = (e.shiftKey ? 10 : 1) / book.dpi;

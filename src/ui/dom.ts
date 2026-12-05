@@ -105,7 +105,7 @@ export function compactSeg(el: HTMLElement): HTMLElement {
 }
 
 export function confirmDialog(title: string, body: string, ok = 'OK'): Promise<boolean> {
-  const modal = openModal<'cancel' | 'ok'>({ title, content: body, actions: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: ok, primary: true }] });
+  const modal = openModal<'cancel' | 'ok'>({ title, ariaLabel: title, content: body, actions: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: ok, primary: true }] });
   return modal.done.then((id) => id === 'ok');
 }
 
