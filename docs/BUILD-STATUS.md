@@ -1620,14 +1620,14 @@ Script → Layout → Draw → Print → every export, in the built-in pane.
 
 ## About / credit area, 2026-11-14
 
-- Home (`src/ui/home.ts`) ends with a credit footer: "Designed, programmed and developed by
-  Professor T at Long Beach City College" (`ABOUT_CREDIT`), a 44 px button that opens the manual
+- Home (`src/ui/home.ts`) ends with a credit footer: "Designed, programmed and developed solely
+  by Professor T" (`ABOUT_CREDIT`), a 44 px button that opens the manual
   at `#about`. Styles: `.home-credit` in `src/styles/app.css` (centred under 600 px).
 - The manual (`public/manual/index.html`) starts with **About inkflo**: the same credit, that it is
   tested and updated regularly so students have open access to creative software, and that books
   stay on the device. Linked first in the contents.
-- "Long Beach City College" (home credit and manual) links to https://www.lbcc.edu/digitalmedia
-  (Digital Media Arts) in a new tab; the rest of the credit opens About.
+- 2026-12-05: the college name and link were removed from the home credit and the manual;
+  Professor T is credited as the sole developer.
 - Checks: `npx vitest run` 438 passed; `npm run build` passed; checked in the browser on a
   separate test origin (127.0.0.1:5317): the credit shows at the bottom right of Home and
   `manual/index.html#about` opens on the new section. Not checked on an iPad.
