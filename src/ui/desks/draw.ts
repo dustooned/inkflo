@@ -498,7 +498,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   }
 
   function layerButton(side: 'below' | 'left'): HTMLButtonElement {
-    const button = h('button', { class: 'btn layer-trigger', type: 'button', 'aria-label': 'Layers', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
+    const button = h('button', { class: 'btn layer-trigger', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
     button.addEventListener('click', () => {
       if (pickerAnchor === button) {
         dismissPicker?.();

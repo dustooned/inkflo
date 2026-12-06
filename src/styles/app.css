@@ -195,7 +195,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .stagerail button:last-child { border-right: 0; }
 .stagerail button span { font-size: var(--fs-lg); }
 .stagerail button b { font: 650 var(--fs-xs)/1 var(--ui); letter-spacing: .15em; text-transform: uppercase; }
-.stagerail button small { font: 500 var(--fs-xs)/1 var(--mono); opacity: .8; }
+.stagerail button small { font: 500 var(--fs-xs)/1 var(--mono); }
 .stagerail button[aria-current="true"] { color: var(--text); }
 .stagerail button[aria-current="true"] b { color: var(--accent); }
 .stagerail.has-mark button[aria-current="true"]::after { content: none; }
