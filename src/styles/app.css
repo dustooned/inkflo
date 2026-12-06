@@ -69,6 +69,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .home-credit .credit-line { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; color: var(--text-soft); font-size: var(--fs-sm); }
 .home-credit .credit { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; background: none; border: 0; color: var(--text-soft); font: inherit; cursor: pointer; }
 .home-credit a.credit { text-decoration: underline; text-underline-offset: 2px; }
+.home-credit .credit-community { white-space: pre; }
 .home-credit .credit:hover, .home-credit .credit:focus-visible { color: var(--text); text-decoration: underline; }
 @media (max-width: 600px) { .home-credit, .home-credit .credit-line { justify-content: center; } }
 .pages { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }

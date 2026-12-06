@@ -1,7 +1,10 @@
 import { openManual } from './manual';
 
 /** Who made inkflo (the manual's About section says more). */
-export const ABOUT_CREDIT = 'Designed, programmed and developed solely by Professor T';
+export const ABOUT_CREDIT = 'Designed, programmed and developed solely by';
+export const DEVELOPER_NAME = 'Professor T';
+export const DEVELOPER_URL = 'https://dustooned.com';
+export const COMMUNITY_LINE = 'Built for the community';
 import type { Studio } from '../app/studio';
 import { newId, STAGES } from '../doc/model';
 import type { BookMeta } from '../io/persist';
@@ -339,7 +342,10 @@ export async function renderHome(root: HTMLElement, studio: Studio, go: (hash: s
         grid, none),
       h('footer', { class: 'home-credit' },
         h('span', { class: 'credit-line' },
-          h('button', { class: 'credit', type: 'button', title: 'About inkflo', onclick: () => openManual('about') }, ABOUT_CREDIT)))),
+          h('button', { class: 'credit', type: 'button', title: 'About inkflo', onclick: () => openManual('about') }, ABOUT_CREDIT),
+          ' ',
+          h('a', { class: 'credit', href: DEVELOPER_URL, target: '_blank', rel: 'noopener noreferrer', title: `${DEVELOPER_NAME}'s website (opens in a new tab)` }, DEVELOPER_NAME),
+          h('span', { class: 'credit-community' }, ` · ${COMMUNITY_LINE}`)))),
   );
   // free cover URLs when the screen goes away
   const off = new MutationObserver(() => {

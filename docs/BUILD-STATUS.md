@@ -1989,3 +1989,13 @@ From 2Dope's "Mode switch motion" and "each view comes back" steps. Changing des
 - Reduced motion: every step is instant, same end state. All motion CSS sits in the shared no-preference block.
 - **Verified:** `e2e/deskmotion.e2e.mjs` (3 tests: mark under the current desk, arrival ends on a press and by itself, zoom kept across Layout/Draw/Caption and separate for Print); sampled a Draw to Print switch: zoom 332% eased to 100% in about 250 ms and the mark slid across with no errors.
 - **Not verified:** the feel and the durations on a real tablet with a Pencil (2Dope's notes say they need tuning there), Safari, phone widths by eye, screen reader. No "leave" animation and no switch notice yet (2Dope has a notice with Undo).
+
+## Developer link and community line, 2026-12-06
+
+- The home credit footer now reads "Designed, programmed and developed solely by **Professor T** ·
+  Built for the community". Professor T links to https://dustooned.com (new tab); the first part
+  still opens the manual at `#about`. Constants: `ABOUT_CREDIT`, `DEVELOPER_URL`, `COMMUNITY_LINE`
+  in `src/ui/home.ts`. The manual's About section links the name the same way and says the app is
+  built for the community.
+- No college is credited anywhere in the app, manual or docs.
+- Checks: type check and `vitest run src/ui` only; not checked in the browser.
