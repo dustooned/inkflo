@@ -86,7 +86,7 @@
   --field: #fffdf7;
   --text: #191a1f;
   --text-soft: #4a4c55;
-  --text-faint: #8a8069;
+  --text-faint: #6b624b;
   --line: #c9bfa9;
   --line-2: #e2d8c4;
   --btn: rgba(255, 255, 255, 0.55);
@@ -107,7 +107,7 @@
   --page-shadow: rgba(25, 26, 31, 0.36);
 
   /* desk accents */
-  --acc-script: #a8762a;
+  --acc-script: #7d5818;
   --acc-layout: #2f6f7e;
   --acc-draw: #5e5f68;
   --acc-caption: #b8432f;

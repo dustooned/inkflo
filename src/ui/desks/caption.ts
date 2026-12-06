@@ -33,6 +33,7 @@ const KINDS: { id: BalloonStyle; label: string; glyph: string; key: string }[] =
   { id: 'box', label: 'Caption box', glyph: '▭', key: 'c' },
   { id: 'sfx', label: 'Sound effect', glyph: '✸', key: 's' },
 ];
+const shortKind = (k: { id: string; label: string }): string => (KIND_LABEL[k.id] ?? k.label).replace('Caption box', 'Caption').replace('Sound effect', 'SFX');
 const KIND_LABEL: Record<string, string> = { speech: 'Speech', thought: 'Thought', shout: 'Shout', whisper: 'Whisper', box: 'Caption box', sfx: 'Sound effect', custom: 'Drawn shape' };
 const JOIN_LABEL: Record<TailJoin, string> = { merged: 'Merged', seam: 'Pointed', bubbles: 'Bubbles', lightning: 'Lightning', none: 'None' };
 const FIX_LABEL: Record<FixId, string> = { enlarge: 'Enlarge', thicken: 'Thicken border', backing: 'Add outline', heavier: 'Make bold', contrast: 'Fix contrast' };
@@ -416,8 +417,8 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
         const kind = variantOf(mode, 'letter') || 'speech';
         bar.append(h('div', { class: 'kind-strip', role: 'group', 'aria-label': 'Balloon kind' }, KINDS.map((k) => {
           const sample = newLetter(book, { x: 200, y: 200 }, k.id).cap;
-          return h('button', { type: 'button', 'aria-pressed': String(k.id === kind), 'aria-label': `${k.label} (${k.key.toUpperCase()})`, title: `${k.label} (${k.key.toUpperCase()})`, onclick: () => ctx.setVariant('letter', k.id) },
-            balloonSwatch(sample, sheet(), page.widthIn, page.heightIn, 34, 22), h('span', {}, (KIND_LABEL[k.id] ?? k.label).replace('Caption box', 'Caption').replace('Sound effect', 'SFX')));
+          return h('button', { type: 'button', 'aria-pressed': String(k.id === kind), 'aria-label': `${shortKind(k)}${shortKind(k) === k.label ? '' : ', ' + k.label} (${k.key.toUpperCase()})`, title: `${k.label} (${k.key.toUpperCase()})`, onclick: () => ctx.setVariant('letter', k.id) },
+            balloonSwatch(sample, sheet(), page.widthIn, page.heightIn, 34, 22), h('span', {}, shortKind(k)));
         })));
       }
       if (mode.tool === 'draw-balloon') {
