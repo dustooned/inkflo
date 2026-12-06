@@ -7,7 +7,7 @@ import { renderPage } from '../render/page';
 import { encodeImage, makeCanvas } from './canvasops';
 import type { Progress } from './exports';
 import { pagesIn, type PageRange } from './printexport';
-import { buildKit, pageAlt, type KitPage, type ReaderMode } from './publishkit';
+import { buildKit, pageAltFor, type KitPage, type ReaderMode } from './publishkit';
 import { clampQuality, DEFAULT_QUALITY, formatInfo, type WebFormat } from './webformat';
 import { webSize } from './webimage';
 
@@ -45,7 +45,7 @@ export async function exportSite(studio: Studio, options: SiteOptions, progress:
       if (!info.alpha) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, canvas.width, canvas.height); }
       renderPage(g, page, art, { scale: size.width / page.widthIn, printOnly: true, sheet: sheetOf(book) });
       const data = await encodeImage(canvas, info.mime, info.lossy ? clampQuality(options.quality) : undefined);
-      return { data, ext: info.ext, width: size.width, height: size.height, alt: pageAlt(number, page.title, page.balloons.map((l) => l.cap.text)) };
+      return { data, ext: info.ext, width: size.width, height: size.height, alt: pageAltFor(page, number) };
     } finally {
       studio.residency.unpin(art);
       canvas.width = canvas.height = 0;

@@ -66,6 +66,10 @@ describe('publish kit', () => {
   it('describes a page by its number, title and lettering', () => {
     expect(pageAlt(2, 'Arrival', ['*Who* is\nthere?', '', 'KNOCK'])).toBe('Page 2: Arrival. Who is there? KNOCK');
     expect(pageAlt(1, undefined, [])).toBe('Page 1.');
+    // what the art shows, as the author wrote it, comes before the lettering
+    expect(pageAlt(2, 'Arrival', ['KNOCK'], 'A girl at a door at night')).toBe('Page 2: Arrival. A girl at a door at night. KNOCK');
+    expect(pageAlt(2, undefined, [], '  Rain.  ')).toBe('Page 2. Rain.');
+    expect(pageAlt(0, undefined, [], undefined, 'Front cover')).toBe('Front cover.');
   });
 
   it('ships scripts that parse', () => {

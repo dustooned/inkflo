@@ -31,13 +31,22 @@ export interface KitInput {
   support?: SupportLink[];
 }
 
-/** What a screen reader hears for a page: its number, title and lettering. Never script notes. */
-export function pageAlt(number: number, title: string | undefined, lettering: string[]): string {
+/**
+ * What a screen reader hears for a page: its label, title, what the art shows (if the author said) and the
+ * lettering. Never script notes.
+ */
+export function pageAlt(number: number, title: string | undefined, lettering: string[], description?: string, label = `Page ${number}`): string {
   const words = lettering
     .map((t) => t.replace(/[*_]/g, '').replace(/\s+/g, ' ').trim())
     .filter(Boolean)
     .join(' ');
-  return [`Page ${number}${title ? `: ${title}` : ''}.`, words].filter(Boolean).join(' ');
+  const art = (description ?? '').replace(/\s+/g, ' ').trim();
+  return [`${label}${title ? `: ${title}` : ''}.`, art && (/[.!?]$/.test(art) ? art : art + '.'), words].filter(Boolean).join(' ');
+}
+
+/** The alt text for a page of a book, from its own fields. */
+export function pageAltFor(page: { title?: string; alt?: string; balloons: { cap: { text: string } }[] }, number: number, label?: string): string {
+  return pageAlt(number, page.title, page.balloons.map((l) => l.cap.text), page.alt, label);
 }
 
 const html = (value: string) => value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
