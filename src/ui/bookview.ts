@@ -43,9 +43,14 @@ export async function renderBook(root: HTMLElement, studio: Studio, id: string, 
                   const title = (await askText('Rename page', 'Page title', p.title ?? '', 'Save title', true))?.slice(0, 120).trim();
                   if (title !== undefined && title !== (p.title ?? '')) studio.editPage(p, 'Rename page', ['title'], (next) => { next.title = title || undefined; });
                 } }, '✎'),
+              h('button', { type: 'button', title: 'Describe the art for screen readers (alt text in exports)', 'aria-label': `Alt text for page ${i + 1}${p.alt ? ' (written)' : ' (not written)'}`,
+                onclick: async () => {
+                  const alt = (await askText('Describe the art', 'What the page shows, in a sentence or two', p.alt ?? '', 'Save description', true))?.slice(0, 500).trim();
+                  if (alt !== undefined && alt !== (p.alt ?? '')) studio.editPage(p, 'Describe page', ['alt'], (next) => { next.alt = alt || undefined; });
+                } }, p.alt ? 'Alt ✓' : 'Alt'),
               h('button', { type: 'button', title: 'Delete page', 'aria-label': `Delete page ${i + 1}`, disabled: book.pages.length < 2,
                 onclick: async () => { if (await confirmDialog('Delete page?', `Page ${i + 1} and its art go away. Undo brings them back.`, 'Delete')) studio.deletePage(p); } }, '✕')),
-            h('span', { class: 'dots', 'aria-label': STAGES.map((s) => `${STAGE_LABEL[s]} ${['to do', 'in progress', 'done'][p.state[s]]}`).join(', ') },
+            h('span', { class: 'dots', role: 'img', 'aria-label': STAGES.map((s) => `${STAGE_LABEL[s]} ${['to do', 'in progress', 'done'][p.state[s]]}`).join(', ') },
               STAGES.map((s) => h('i', { class: ['', 'wip', 'done'][p.state[s]] ?? '' })))));
       }),
       h('div', { class: 'new-page-card' },

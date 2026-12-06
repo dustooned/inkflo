@@ -21,6 +21,8 @@ interface PageRec {
   images: Set<string>;
   trim?: [number, number, number, number];
   bleed?: [number, number, number, number];
+  /** Alt text of the tagged figures, in marked-content order (the MCID is the index). */
+  figures: string[];
 }
 
 const enc = new TextEncoder();
@@ -40,36 +42,44 @@ function pdfInfoText(s: string): string {
 
 /** Drawing commands for one page. */
 export class PdfPage {
-  private ops: string[] = [];
+  private ops: { s: string; fig?: number }[] = [];
+  /** Alt text of each tagged figure on this page; the marked-content id is the index. */
+  readonly figures: string[] = [];
   readonly images = new Set<string>();
   constructor(readonly w: number, readonly h: number) {}
 
-  /** Draw an image into a box (x, y = bottom-left), optionally rotated 180° about the box centre. */
-  image(img: PdfImage, x: number, y: number, w: number, h: number, rotate180 = false): this {
+  /**
+   * Draw an image into a box (x, y = bottom-left), optionally rotated 180° about the box centre.
+   * With `alt` the image is a tagged figure that a screen reader announces; without it, it is decoration.
+   */
+  image(img: PdfImage, x: number, y: number, w: number, h: number, rotate180 = false, alt?: string): this {
     this.images.add(img.name);
-    if (rotate180) this.ops.push(`q -1 0 0 -1 ${num(x + w)} ${num(y + h)} cm ${num(w)} 0 0 ${num(h)} 0 0 cm /${img.name} Do Q`);
-    else this.ops.push(`q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(y)} cm /${img.name} Do Q`);
+    const s = rotate180
+      ? `q -1 0 0 -1 ${num(x + w)} ${num(y + h)} cm ${num(w)} 0 0 ${num(h)} 0 0 cm /${img.name} Do Q`
+      : `q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(y)} cm /${img.name} Do Q`;
+    if (alt !== undefined) this.ops.push({ s, fig: this.figures.push(alt) - 1 });
+    else this.ops.push({ s });
     return this;
   }
 
   line(x0: number, y0: number, x1: number, y1: number, width = 0.25, gray = 0, dash?: number[]): this {
-    this.ops.push(`q ${num(width)} w ${num(gray)} G ${dash ? `[${dash.map(num).join(' ')}] 0 d ` : ''}${num(x0)} ${num(y0)} m ${num(x1)} ${num(y1)} l S Q`);
+    this.ops.push({ s: `q ${num(width)} w ${num(gray)} G ${dash ? `[${dash.map(num).join(' ')}] 0 d ` : ''}${num(x0)} ${num(y0)} m ${num(x1)} ${num(y1)} l S Q` });
     return this;
   }
 
   rect(x: number, y: number, w: number, h: number, fillGray: number): this {
-    this.ops.push(`q ${num(fillGray)} g ${num(x)} ${num(y)} ${num(w)} ${num(h)} re f Q`);
+    this.ops.push({ s: `q ${num(fillGray)} g ${num(x)} ${num(y)} ${num(w)} ${num(h)} re f Q` });
     return this;
   }
 
   text(s: string, x: number, y: number, size = 10, bold = false): this {
-    this.ops.push(`BT /${bold ? 'F2' : 'F1'} ${num(size)} Tf ${num(x)} ${num(y)} Td (${pdfText(s)}) Tj ET`);
+    this.ops.push({ s: `BT /${bold ? 'F2' : 'F1'} ${num(size)} Tf ${num(x)} ${num(y)} Td (${pdfText(s)}) Tj ET` });
     return this;
   }
 
   /** Text turned 90° clockwise (reads top to bottom, the US spine way) from (x, y). Glyphs sit right of x. */
   textDown(s: string, x: number, y: number, size = 10, bold = false): this {
-    this.ops.push(`BT /${bold ? 'F2' : 'F1'} ${num(size)} Tf 0 -1 1 0 ${num(x)} ${num(y)} Tm (${pdfText(s)}) Tj ET`);
+    this.ops.push({ s: `BT /${bold ? 'F2' : 'F1'} ${num(size)} Tf 0 -1 1 0 ${num(x)} ${num(y)} Tm (${pdfText(s)}) Tj ET` });
     return this;
   }
 
@@ -84,8 +94,13 @@ export class PdfPage {
     return this;
   }
 
+  /**
+   * The content stream. On a page with tagged figures everything else is marked as an artifact, so a
+   * checker does not report untagged content.
+   */
   get content(): string {
-    return this.ops.join('\n');
+    if (!this.figures.length) return this.ops.map((o) => o.s).join('\n');
+    return this.ops.map((o) => (o.fig !== undefined ? `/Figure << /MCID ${o.fig} >> BDC ${o.s} EMC` : `/Artifact BDC ${o.s} EMC`)).join('\n');
   }
 }
 
@@ -93,7 +108,7 @@ export class PdfDoc {
   private imgs: { name: string; w: number; h: number; rgb: Uint8Array; alpha: Uint8Array | null }[] = [];
   private pages: PageRec[] = [];
 
-  constructor(private readonly deflate: Deflate, readonly title = '', readonly author = '', readonly subject = '') {}
+  constructor(private readonly deflate: Deflate, readonly title = '', readonly author = '', readonly subject = '', readonly lang = 'en-US') {}
 
   /**
    * Add an image from RGBA pixels (alpha kept as a soft mask only when not fully opaque). It is
@@ -119,7 +134,7 @@ export class PdfDoc {
   }
 
   addPage(page: PdfPage, boxes: { trim?: [number, number, number, number]; bleed?: [number, number, number, number] } = {}): void {
-    this.pages.push({ w: page.w, h: page.h, content: page.content, images: page.images, ...boxes });
+    this.pages.push({ w: page.w, h: page.h, content: page.content, images: page.images, figures: [...page.figures], ...boxes });
   }
 
   get pageCount(): number {
@@ -160,17 +175,33 @@ export class PdfDoc {
       await stream(id, `/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8${smask}`, im.rgb, false);
     }
     const pageIds: number[] = [];
+    const tagged = this.pages.some((p) => p.figures.length);
+    const docElem = tagged ? alloc() : 0;
+    const structRoot = tagged ? alloc() : 0;
+    const figureIds: number[][] = [];
+    const parentTree: string[] = [];
+    let structParents = 0;
     for (const p of this.pages) {
       const pid = alloc();
       const cid = alloc();
       pageIds.push(pid);
+      const parent = p.figures.length ? structParents++ : -1;
+      const elems = p.figures.map(() => alloc());
+      figureIds.push(elems);
+      if (parent >= 0) parentTree.push(`${parent} [${elems.map((e) => `${e} 0 R`).join(' ')}]`);
       await stream(cid, '', enc.encode(p.content));
       const xo = [...p.images].map((n) => `/${n} ${imgIds.get(n)} 0 R`).join(' ');
       const box = (k: string, b?: number[]) => (b ? ` /${k} [${b.map(num).join(' ')}]` : '');
-      set(pid, `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${num(p.w)} ${num(p.h)}]${box('TrimBox', p.trim)}${box('BleedBox', p.bleed)} /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${xo ? ` /XObject << ${xo} >>` : ''} >> /Contents ${cid} 0 R >>`);
+      set(pid, `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${num(p.w)} ${num(p.h)}]${box('TrimBox', p.trim)}${box('BleedBox', p.bleed)} /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${xo ? ` /XObject << ${xo} >>` : ''} >> /Contents ${cid} 0 R${parent >= 0 ? ` /StructParents ${parent}` : ''}${tagged ? ' /Tabs /S' : ''} >>`);
     }
     set(pagesId, `<< /Type /Pages /Kids [${pageIds.map((i) => `${i} 0 R`).join(' ')}] /Count ${pageIds.length} >>`);
-    set(catalog, `<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+    if (tagged) {
+      this.pages.forEach((p, pi) => p.figures.forEach((alt, k) => set(figureIds[pi]![k]!, `<< /Type /StructElem /S /Figure /P ${docElem} 0 R /Pg ${pageIds[pi]} 0 R /K ${k} /Alt ${pdfInfoText(alt)} >>`)));
+      set(docElem, `<< /Type /StructElem /S /Document /P ${structRoot} 0 R /K [${figureIds.flat().map((e) => `${e} 0 R`).join(' ')}] >>`);
+      set(structRoot, `<< /Type /StructTreeRoot /K ${docElem} 0 R /ParentTree << /Nums [${parentTree.join(' ')}] >> >>`);
+    }
+    const access = `${this.lang ? ` /Lang (${pdfText(this.lang)})` : ''}${this.title ? ' /ViewerPreferences << /DisplayDocTitle true >>' : ''}${tagged ? ` /MarkInfo << /Marked true >> /StructTreeRoot ${structRoot} 0 R` : ''}`;
+    set(catalog, `<< /Type /Catalog /Pages ${pagesId} 0 R${access} >>`);
     const info = alloc();
     const author = this.author ? ` /Author ${pdfInfoText(this.author)}` : '';
     const subject = this.subject ? ` /Subject ${pdfInfoText(this.subject)}` : '';

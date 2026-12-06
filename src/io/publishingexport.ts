@@ -4,6 +4,7 @@ import { writeZip, type ZipFile } from '../engine/io/zip';
 import { lettersReady } from '../render/fonts';
 import type { Progress } from './exports';
 import { browserDeflate, PdfDoc, PdfPage } from './pdf';
+import { pageAltFor } from './publishkit';
 import { pagesIn, type PageRange } from './printexport';
 import { bookFileStem, pageFileStem } from './publication';
 import { pagePsd, psdPlan } from './psd';
@@ -46,7 +47,7 @@ export async function exportPublishing(studio: Studio, range: PageRange, dpi: nu
       const psd = pagePsd(book, page, art, dpi, 'art');
       const image = await pdf.addImage(new Uint8ClampedArray(psd.imageData!.data), psd.width, psd.height);
       const w = page.widthIn * 72, h = page.heightIn * 72;
-      pdf.addPage(new PdfPage(w, h).image(image, 0, 0, w, h), { trim: [0, 0, w, h] });
+      pdf.addPage(new PdfPage(w, h).image(image, 0, 0, w, h, false, pageAltFor(page, entry.page)), { trim: [0, 0, w, h] });
       if (writer) files.push({ name: entry.psd, data: writer.writePsdUint8Array(psd) });
     } finally { studio.residency.unpin(art); }
   }

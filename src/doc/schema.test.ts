@@ -73,6 +73,11 @@ describe('book.json', () => {
     f.book.pages[0]!.title = 'Arrival';
     expect(parseBookFile(stringifyBookFile(f)).book).toEqual(f.book);
   });
+  it('keeps the alt text of a page in a portable book', () => {
+    const f = file();
+    f.book.pages[0]!.alt = 'A girl at a door at night';
+    expect(parseBookFile(stringifyBookFile(f)).book.pages[0]!.alt).toBe('A girl at a door at night');
+  });
   it('keeps website support links and drops unsafe ones', () => {
     const f = file();
     f.book.web = { support: [{ kind: 'kofi', url: 'https://ko-fi.com/ada', label: 'Buy me ink' }] };

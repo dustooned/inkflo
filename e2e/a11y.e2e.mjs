@@ -95,4 +95,15 @@ describe('accessibility', () => {
     assert.equal(await dlg(), null, 'Escape closes the dialog');
     await d.context.close();
   });
+
+  it('the book view (page cards) has no axe violations, including the alt-text button', async () => {
+    const d = await openDesk(browser, server.url, 'layout');
+    await d.page.goto(server.url + '#book/' + d.ids[0]);
+    await d.page.waitForSelector('.pagecard');
+    await d.page.emulateMedia({ reducedMotion: 'reduce' });
+    const names = await d.page.evaluate(() => [...document.querySelectorAll('.pagecard .acts button')].map((b) => b.getAttribute('aria-label')));
+    assert.ok(names.some((n) => /^Alt text for page 1/.test(n)), `alt-text button present: ${names}`);
+    assert.deepEqual(await axeNow(d.page), []);
+    await d.context.close();
+  });
 });
