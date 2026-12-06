@@ -716,11 +716,12 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
 
   function flyout(t: Tool, anchor: HTMLElement): void {
     const compact = prefs().layout === 'focus' || (prefs().layout === 'simple' && stage === 'draw');
-    popover(anchor, h('div', { role: 'menu', 'aria-label': `${t.label} options` },
+    // the heading sits outside role="menu": a menu may hold only its items
+    popover(anchor, h('div', {},
       h('h4', {}, t.label, compact && t.key ? h('kbd', { class: 'flyout-key' }, t.key.toUpperCase()) : null),
-      t.variants!.map((v) =>
+      h('div', { role: 'menu', 'aria-label': `${t.label} options` }, t.variants!.map((v) =>
         h('button', { class: 'item', type: 'button', role: 'menuitemradio', 'aria-checked': String(v.id === t.variant), onclick: () => { closePopover(); mode.tool = t.id; ctx.setVariant(t.id, v.id); } },
-          glyphEl(v.label, v.glyph), v.label, v.key ? h('kbd', {}, v.key.toUpperCase()) : null))), compact ? 'left' : 'right', `${t.label} options`);
+          glyphEl(v.label, v.glyph), v.label, v.key ? h('kbd', {}, v.key.toUpperCase()) : null)))), compact ? 'left' : 'right', `${t.label} options`);
   }
 
   function customize(anchor: HTMLElement): void {
@@ -1134,7 +1135,13 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   };
   studio.afterUndo.add(onUndo);
   const offHistory = () => studio.afterUndo.delete(onUndo);
+  // Tab is a layout shortcut for a mouse or pen user with nothing focused. Someone who has not pointed at
+  // anything yet (a keyboard user) needs Tab to move focus, and Shift+Tab always does.
+  let pointed = false;
+  const onPointer = () => { pointed = true; };
+  window.addEventListener('pointerdown', onPointer, true);
   const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Tab' && e.shiftKey) pointed = false;
     if ((e.defaultPrevented && !isZoomKey(e)) || document.querySelector('dialog[open]')) return;
     const t = e.target as HTMLElement | null;
     const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -1154,8 +1161,8 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       return;
     }
     if (typing || t?.closest('.layer-picker')) return;
-    // Tab toggles the layout only when nothing has keyboard focus, so Tab still moves focus
-    if (gesturePrefs.matches('key.layout', e) && (document.activeElement === document.body || document.activeElement === null)) {
+    // Tab toggles the layout only after a mouse or pen press and while nothing has keyboard focus, so Tab still moves focus
+    if (gesturePrefs.matches('key.layout', e) && pointed && (document.activeElement === document.body || document.activeElement === null)) {
       e.preventDefault();
       toggleLayout();
       return;
@@ -1232,6 +1239,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     offHistory();
     closePopover();
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('pointerdown', onPointer, true);
     window.removeEventListener('copy', onCopy);
     window.removeEventListener(MARK_EVENT, onMarks);
     window.removeEventListener('paste', onPaste);
