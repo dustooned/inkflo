@@ -131,6 +131,8 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
     const spec = printOf(book!);
     const kind = kindById(spec.kind);
     const plan = planPrint(book!, pr.mode);
+    const own = book!.pages.filter((p) => p.print).length;
+    const ownNote = own ? ` ${own} page${own === 1 ? ' has its' : 's have their'} own print settings.` : '';
     const issues = book!.pages.flatMap((p, i) => {
       const warnings = printChecks(book!, p)
         .filter((c) => c.level === 'warn' && !/No ink/.test(c.text));
@@ -165,7 +167,7 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
       plan.order.map((s) => h('span', { class: `chip${s === null ? ' blank' : ''}`, title: s === null ? 'Blank page, added' : `Page ${s + 1}` }, s === null ? 'blank' : String(s + 1))));
     const file = `${name}-${pr.mode === 'shop' ? 'print' : pr.mode === 'pod' ? 'interior' : pr.mode}.pdf`;
     return h('div', { class: 'stack' },
-      h('p', { class: 'note flush' }, `${kind ? kind.label : 'Custom'}: ${book!.pages[0]!.widthIn}″ × ${book!.pages[0]!.heightIn}″, ${spec.bleed}″ bleed. Change it in the Print desk.`),
+      h('p', { class: 'note flush' }, `${kind ? kind.label : 'Custom'}: ${book!.pages[0]!.widthIn}″ × ${book!.pages[0]!.heightIn}″, ${spec.bleed}″ bleed.${ownNote} Change it in the Print desk.`),
       cards, settings,
       h('div', {}, h('h4', { class: 'label' }, 'Page order'), order),
       plan.message ? h('p', { class: 'warnline' }, plan.message) : null,

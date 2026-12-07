@@ -178,7 +178,7 @@ export function panelPlacement(ctx: DeskCtx, selected: () => number | null, sele
     },
     showBleed: () => guides && !!draft,
     overlay(g: CanvasRenderingContext2D, s: number, panel: Panel | null) {
-      const bleed = printOf(studio.book!).bleed * s;
+      const bleed = printOf(studio.book!, page).bleed * s;
       g.save();
       g.strokeStyle = '#2f7fd8'; g.lineWidth = 1.5; g.setLineDash([5, 4]);
       if (guides) {

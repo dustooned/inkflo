@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { newBook, type TextFrame } from '../doc/model';
+import { newBook, PT, type TextFrame } from '../doc/model';
+import { defaultCaption } from '../engine/lettering/spec';
 import { DEFAULT_TYPE, layoutType } from '../render/typeset';
 import { derivePanels } from './carve';
 import { preflightPage } from './preflight';
@@ -13,4 +14,15 @@ it('targets each overflowing frame by identity and clears the issue when it fits
   expect(check()).toEqual([expect.objectContaining({ level: 'warn', target: { pageId: page.id, frameId: 'long' } })]);
   f.text = 'Hello';
   expect(check()).toEqual([]);
+});
+
+it("checks lettering against the page's own safe area", () => {
+  const book = newBook('Safe'), page = book.pages[0]!;
+  page.balloons = [{ id: 'l', cap: defaultCaption(100, 100, 'speech') }];
+  // 0.3 in from the trim: inside the book's 0.25 in, outside a 0.5 in page setting
+  const box = () => ({ x0: 0.3 * PT, y0: 0.3 * PT, x1: 100, y1: 100 });
+  const outside = () => preflightPage(book, page, derivePanels(page), box).some((c) => /outside the safe area/.test(c.text));
+  expect(outside()).toBe(false);
+  page.print = { safe: 0.5 };
+  expect(outside()).toBe(true);
 });

@@ -1,7 +1,7 @@
 import { openTextFrame, printChecks } from '../printchecks';
-import { BINDING_LABEL, checkCount, kindById, PRINT_KINDS, printOf, specFor, spineWidth, type BlankPlace, type Binding, type KindGroup } from '../../geom/printkinds';
+import { BINDING_LABEL, checkCount, kindById, markOffsetIn, PRINT_KINDS, printOf, specFor, spineWidth, type BlankPlace, type Binding, type KindGroup } from '../../geom/printkinds';
 import { renderPagePng } from '../../io/exports';
-import { sheetOf } from '../../doc/model';
+import { sheetOf, type PagePrint } from '../../doc/model';
 import type { DeskCtx, DeskMode } from '../desk';
 import { openExport } from '../exportdialog';
 import { confirmDialog, download, h, seg, toast } from '../dom';
@@ -66,7 +66,7 @@ export function printDesk(ctx: DeskCtx): DeskMode {
     tool: '',
     types: () => ({ pencil: false, reference: false }),
     ctx(bar) {
-      const spec = printOf(book);
+      const spec = printOf(book, page);
       const groups = new Map<KindGroup, typeof PRINT_KINDS>();
       for (const k of PRINT_KINDS) groups.set(k.group, [...(groups.get(k.group) ?? []), k]);
       const sel = h('select', { 'aria-label': 'Book format' },
@@ -76,7 +76,7 @@ export function printDesk(ctx: DeskCtx): DeskMode {
       bar.append(
         h('label', { class: 'mini' }, 'Book format', sel),
         seg([{ id: 'all', label: 'Show guides', hint: 'Black ticks: where the page is trimmed. Red dashes: bleed. Green dashes: safe area.' }, { id: 'none', label: 'Hide guides', hint: 'Just the page' }], guides, (v) => { guides = v; ctx.chrome(); ctx.request(); }, 'Guides'),
-        h('span', { class: 'hint' }, `${size(page.widthIn, page.heightIn)} trim · ${inch(spec.bleed)} bleed · ${inch(spec.safe)} safe · ${BINDING_LABEL[spec.binding]}${spec.rtl ? ' · right to left' : ''}`),
+        h('span', { class: 'hint' }, `${size(page.widthIn, page.heightIn)} trim · ${inch(spec.bleed)} bleed · ${inch(spec.safe)} safe · ${BINDING_LABEL[spec.binding]}${spec.rtl ? ' · right to left' : ''}${page.print ? ' · this page has its own settings' : ''}`),
       );
     },
     inspector(el) {
@@ -86,18 +86,25 @@ export function printDesk(ctx: DeskCtx): DeskMode {
       const warns = checks.filter((c) => c.level === 'warn').length;
       const count = checkCount(book.pages.length, spec.binding === 'web' ? 'none' : spec.binding);
       const set = (patch: Partial<typeof spec>) => {
-        studio.setPrint({ ...spec, ...patch, kind: patch.kind ?? (patch.bleed !== undefined || patch.safe !== undefined || patch.binding ? 'custom' : spec.kind) });
+        studio.setPrint({ ...spec, ...patch, kind: patch.kind ?? (patch.bleed !== undefined || patch.safe !== undefined || patch.ditch !== undefined || patch.binding ? 'custom' : spec.kind) });
         ctx.chrome();
         ctx.request();
       };
-      const num = (label: string, v: number, onSet: (x: number) => void, max: number, note: string) => {
-        const i = h('input', { type: 'number', min: 0, max, step: 0.025, value: v, 'aria-label': label, class: 'w-76' });
+      const num = (label: string, v: number, onSet: (x: number) => void, max: number, note?: string, name = label) => {
+        const i = h('input', { type: 'number', min: 0, max, step: 0.025, value: v, 'aria-label': name, class: 'w-76' });
         i.addEventListener('change', () => {
           const x = Number(i.value);
           if (Number.isFinite(x) && x >= 0 && x <= max) onSet(x);
         });
-        return h('label', { class: 'field' }, label, h('span', {}, i, ` in (${mmOf(v)})`), h('small', {}, note));
+        return h('label', { class: 'field' }, label, h('span', {}, i, ` in (${mmOf(v)})`), note ? h('small', {}, note) : null);
       };
+      const here = printOf(book, page);
+      const editPrint = (change: (own: PagePrint) => PagePrint | undefined) => {
+        studio.editPage(page, 'Page print settings', ['print'], (p) => { p.print = change(p.print ?? {}); });
+        ctx.chrome();
+        ctx.request();
+      };
+      const setHere = (patch: PagePrint) => editPrint((own) => ({ ...own, ...patch }));
       const binding = h('select', { 'aria-label': 'Binding' }, (Object.keys(BINDING_LABEL) as Binding[]).map((b) => h('option', { value: b, selected: b === spec.binding }, BINDING_LABEL[b])));
       binding.addEventListener('change', () => set({ binding: binding.value as Binding }));
       const blanks = h('select', { 'aria-label': 'Blank pages go' },
@@ -118,9 +125,18 @@ export function printDesk(ctx: DeskCtx): DeskMode {
           kind ? h('p', { class: 'note' }, `${size(kind.w, kind.h)}. ${kind.note} Suggested ${kind.dpi} dpi (this book: ${book.dpi}). Sizes are common values: always confirm with your printer.`) : null,
           num('Bleed', spec.bleed, (x) => set({ bleed: x }), 1, 'Art that touches the edge should run this far past it. It gets trimmed off.'),
           num('Safe area', spec.safe, (x) => set({ safe: x }), 2, 'Keep words and faces at least this far inside the edge.'),
+          num('Crop gap', spec.ditch, (x) => set({ ditch: x }), 0.5, 'Clear space between the trim and the crop marks.'),
           h('label', { class: 'field' }, 'Binding', binding),
           h('label', { class: 'field' }, 'Blank pages go', blanks),
           h('label', { class: 'mini' }, rtl, 'Reads right to left (manga)')),
+        h('div', { class: 'sec stack' }, h('h4', {}, 'This page'),
+          h('p', { class: 'note' }, page.print
+            ? `Page ${studio.pageNumber(page)} has its own settings. Printers usually expect inside pages to match.`
+            : `Page ${studio.pageNumber(page)} follows the book. Change a value for a cover or a special page.`),
+          num('Bleed', here.bleed, (x) => setHere({ bleed: x }), 1, undefined, 'Bleed on this page'),
+          num('Safe area', here.safe, (x) => setHere({ safe: x }), 2, undefined, 'Safe area on this page'),
+          num('Crop gap', here.ditch, (x) => setHere({ ditch: x }), 0.5, undefined, 'Crop gap on this page'),
+          h('button', { class: 'btn', type: 'button', disabled: !page.print, onclick: () => editPrint(() => undefined) }, 'Use book setting')),
         h('div', { class: 'sec' }, h('h4', {}, 'Page count'),
           h('ul', { class: 'check' },
             h('li', { class: count.blanks ? 'warn' : '' }, count.blanks ? count.message : `${book.pages.length} pages: fits ${spec.binding === 'saddle' ? 'a booklet (multiple of 4)' : spec.binding === 'perfect' || spec.binding === 'hardcover' ? 'a bound book (even)' : 'loose pages'}.`),
@@ -139,7 +155,7 @@ export function printDesk(ctx: DeskCtx): DeskMode {
     },
     overlay(g, s) {
       if (guides === 'none') return;
-      const spec = printOf(book);
+      const spec = printOf(book, page);
       const W = page.widthIn * s;
       const H = page.heightIn * s;
       const B = spec.bleed * s;
@@ -157,7 +173,7 @@ export function printDesk(ctx: DeskCtx): DeskMode {
       // crop marks
       g.strokeStyle = '#191A1F';
       const m = 0.18 * s;
-      const off = B + 0.04 * s;
+      const off = markOffsetIn(spec) * s + 0.04 * s;
       for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H]] as const) {
         const dx = x === 0 ? -1 : 1;
         const dy = y === 0 ? -1 : 1;
