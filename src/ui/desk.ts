@@ -307,7 +307,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       pageG.resetTransform(); pageG.clearRect(0, 0, w, hgt);
     }
     pageTransform(pageG);
-    renderPage(pageG, shownPage, art, { scale: s, smoothing: gesture ? 'low' : 'high', bleed: mode.viewBleed?.() ? printOf(book).bleed : 0, types: mode.types?.(), live: mode.live?.(), placement: mode.placement?.(), panels: layout?.panels ?? ctx.panels(), skipBalloon: mode.skipBalloon?.(), sheet: sheetOf(book) });
+    renderPage(pageG, shownPage, art, { scale: s, smoothing: gesture ? 'low' : 'high', bleed: mode.viewBleed?.() ? printOf(book, shownPage).bleed : 0, types: mode.types?.(), live: mode.live?.(), placement: mode.placement?.(), panels: layout?.panels ?? ctx.panels(), skipBalloon: mode.skipBalloon?.(), sheet: sheetOf(book) });
     if (transparent) {
       g.resetTransform(); g.drawImage(paper, 0, 0);
       pageTransform(g);

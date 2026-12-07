@@ -139,7 +139,6 @@ export function planPrint(book: Book, mode: PrintMode): PrintPlan {
 /** The guided print PDFs. */
 export async function exportPrintPdf(studio: Studio, opt: PrintOptions, progress: Progress = () => {}): Promise<Blob> {
   const book = studio.book!;
-  const spec = printOf(book);
   const dpi = opt.dpi ?? book.dpi;
   const plan = planPrint(book, opt.mode);
   const doc = new PdfDoc(browserDeflate, book.title, book.author, publicationLabel(book.publication));
@@ -152,12 +151,14 @@ export async function exportPrintPdf(studio: Studio, opt: PrintOptions, progress
     };
 
     if (opt.mode === 'shop' || opt.mode === 'pod') {
-      const bleedPx = Math.round(spec.bleed * dpi);
-      const margin = framePad(spec, opt.mode === 'shop' && opt.marks);
       for (const [i, slot] of plan.order.entries()) {
         progress(`Page ${i + 1} of ${plan.order.length}…`);
         await yieldToUi();
         const page = slot === null ? first : book.pages[slot]!;
+        // an added blank follows the book, not the page it borrows its size from
+        const spec = printOf(book, slot === null ? undefined : page);
+        const bleedPx = Math.round(spec.bleed * dpi);
+        const margin = framePad(spec, opt.mode === 'shop' && opt.marks);
         let canvas: HTMLCanvasElement;
         if (slot !== null && bleedPx && page.layout?.panelTransforms?.length) {
           const art = artOf(page);
@@ -268,11 +269,15 @@ export async function exportCoverPdf(studio: Studio, opt: CoverOptions, progress
   const dpi = opt.dpi ?? book.dpi;
   const front = book.pages[0]!;
   const back = book.pages[book.pages.length - 1]!;
-  const lay = coverLayout(front.widthIn, front.heightIn, opt.spine, spec.bleed, spec.binding, !!spec.rtl);
+  // one flat sheet has one bleed and one gap: the larger of the two covers'
+  const ends = [printOf(book, front), printOf(book, back)];
+  const bleed = Math.max(...ends.map((e) => e.bleed));
+  const ditch = Math.max(...ends.map((e) => e.ditch));
+  const lay = coverLayout(front.widthIn, front.heightIn, opt.spine, bleed, spec.binding, !!spec.rtl);
   const outerPx = Math.round(lay.outer * dpi);
   const doc = new PdfDoc(browserDeflate, book.title, book.author, publicationLabel(book.publication));
   return withPages(studio, async (artOf) => {
-    const m = framePad(spec, opt.marks) * PT;
+    const m = framePad({ ditch }, opt.marks) * PT;
     const o = lay.outer * PT;
     const pw = lay.pageW * PT;
     const ph = lay.trimH * PT;
@@ -298,7 +303,7 @@ export async function exportCoverPdf(studio: Studio, opt: CoverOptions, progress
     }
     if (opt.marks) {
       // lay.outer is the bleed plus any hardcover wrap, so the gap sits outside both
-      const off = markOffsetIn({ bleed: lay.outer, ditch: spec.ditch }) * PT + 3;
+      const off = markOffsetIn({ bleed: lay.outer, ditch }) * PT + 3;
       p.cropMarks(x0, m + o, lay.trimW * PT, ph, off);
       for (const x of [sx, sx + sw]) p.line(x, m + o + ph + 3, x, m + o + ph + 3 + 14, 0.25, 0.4, [2, 2]).line(x, m + o - 3, x, m + o - 3 - 14, 0.25, 0.4, [2, 2]);
       p.text(`${book.title} - cover, spine ${lay.spine} in${spec.binding === 'hardcover' ? ', hardcover wrap included' : ''}`, x0, 9, 6);

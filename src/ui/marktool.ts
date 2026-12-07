@@ -55,7 +55,7 @@ export function markTool(ctx: DeskCtx) {
   /** The mark at a corner inside the safe area (bottom right unless told otherwise). */
   function cornerOf(m: Pick<PageMark, 'key' | 'width'>, where: 'tl' | 'tr' | 'bl' | 'br'): Pt {
     const size = markSize({ ...m, id: '', x: 0, y: 0 }) ?? { w: m.width, h: m.width };
-    const safe = Math.max(0.1, printOf(book).safe);
+    const safe = Math.max(0.1, printOf(book, page).safe);
     const x = where.endsWith('l') ? safe + size.w / 2 : page.widthIn - safe - size.w / 2;
     const y = where.startsWith('t') ? safe + size.h / 2 : page.heightIn - safe - size.h / 2;
     return { x, y };

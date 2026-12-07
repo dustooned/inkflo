@@ -52,7 +52,7 @@ export function preflightPage(book: Book, page: Page, panels: Panel[], box: Lett
   if (bad) out.push({ level: 'warn', text: `${bad} balloon${bad === 1 ? '' : 's'} won't read well at some output size.` });
   if (risk) out.push({ level: 'warn', text: `${risk} balloon${risk === 1 ? '' : 's'} at risk at some output size.` });
   if (page.balloons.length && !bad && !risk) out.push({ level: 'ok', text: 'All lettering reads well at its output sizes.' });
-  const safeIn = printOf(book).safe;
+  const safeIn = printOf(book, page).safe;
   const safe = safeIn * PT;
   const W = page.widthIn * PT;
   const H = page.heightIn * PT;

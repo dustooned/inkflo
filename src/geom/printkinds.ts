@@ -1,4 +1,4 @@
-import type { BlankPlace, Binding, Book, PrintSpec } from '../doc/model';
+import type { BlankPlace, Binding, Book, Page, PrintSpec } from '../doc/model';
 
 /**
  * Print kinds (EXPLORE-DESK-UI §11) and the page maths of printing (§12): page-count rules,
@@ -62,8 +62,9 @@ export type { BlankPlace, Binding, PrintSpec };
 
 export const DEFAULT_PRINT: PrintSpec = { kind: 'us-comic', bleed: 0.125, safe: 0.25, ditch: 0, binding: 'saddle', rtl: false, blanks: 'end' };
 
-export function printOf(book: Pick<Book, 'print'>): PrintSpec {
-  return { ...DEFAULT_PRINT, ...book.print };
+/** The book's print settings, or with `page`, the ones that apply to that page. */
+export function printOf(book: Pick<Book, 'print'>, page?: Pick<Page, 'print'>): PrintSpec {
+  return { ...DEFAULT_PRINT, ...book.print, ...page?.print };
 }
 
 export function kindById(id: string): PrintKind | null {

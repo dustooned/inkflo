@@ -1,5 +1,19 @@
 # Build status
 
+## Print frame: crop gap and per-page settings, 2026-12-07
+
+- **Crop gap** (Print desk, 0 to 0.5 in, default 0) is clear space between the bleed and the crop
+  marks on shop and cover PDFs. The PDF page grows to hold it; TrimBox and BleedBox keep their size.
+- **This page** sets bleed, safe area and crop gap for one page (`page.print`, optional, no schema
+  bump). Preflight, guides, panel placement, Artist mark corners and print PDFs use it; binding,
+  reading direction and blank pages stay book-wide. A cover wrap uses the larger of its two covers'
+  values. Older app versions drop `page.print` if they open and resave a book.
+- With neither set, exported numbers are as before. Checked by unit tests and
+  `e2e/printframe.e2e.mjs`, which reads the PDF boxes and mark positions. Not checked: a printer's
+  proof.
+- Not done: separate horizontal and vertical gutters (part C of the print-frame prompt). The
+  bottom-left page label still crosses its crop mark, as before.
+
 ## Text overflow and print review, 2026-12-03
 
 Independent text frames now report too-wide words and insufficient first-line height, preserve full graphemes in drop caps, and honor vertical padding. Print and Easy/Advanced print-export review flag overflow and open the exact frame in Caption. Measurement shares renderer font/tracking logic, and page exporters wait for bundled text faces. See [TEXT-OVERFLOW.md](TEXT-OVERFLOW.md) for scope and verification. Linked text stories remain separate future work.

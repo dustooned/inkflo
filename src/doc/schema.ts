@@ -11,7 +11,7 @@ import { INTENT_KEYS, LIQUIFY_MODES, isTransition, MAX_INTENT_CHARS, MAX_TONES_P
 import type { BookAsset } from './model';
 import { SUPPORT_KINDS, type SupportLink } from './model';
 import { usableSupport } from './support';
-import { baseGroups, DEFAULT_SHEET, groupOf, LAYER_TYPES, newLayer, PT, STAGES, type Letter, type LetterSheet, type Beat, type Book, type Cut, type Fill, type GroupKind, type Layer, type LayerGroup, type Page, type PageLayout, type Pt, type Stage, type StageState, type Stroke } from './model';
+import { baseGroups, DEFAULT_SHEET, groupOf, LAYER_TYPES, newLayer, PT, STAGES, type Letter, type LetterSheet, type Beat, type Book, type Cut, type Fill, type GroupKind, type Layer, type LayerGroup, type Page, type PageLayout, type PagePrint, type Pt, type Stage, type StageState, type Stroke } from './model';
 
 /**
  * `book.json`: the stored form of a book. Used for the IndexedDB library and inside `.inkflo` zips.
@@ -771,6 +771,21 @@ function perspective(v: unknown, path: string): PerspectiveSetup {
   return setup;
 }
 
+const PAGE_PRINT_MAX = { bleed: 1, safe: 2, ditch: 0.5 } as const;
+
+/** A page may set its own bleed, safe area and crop gap; the rest belong to the whole book. */
+function pagePrint(value: unknown, path: string): PagePrint {
+  const own: PagePrint = {};
+  for (const [name, v] of Object.entries(obj(value, path))) {
+    if (name !== 'bleed' && name !== 'safe' && name !== 'ditch') fail(`${path}.${name}`, 'is set for the whole book, not one page');
+    const key = name as keyof typeof PAGE_PRINT_MAX;
+    const x = num(v, `${path}.${key}`);
+    if (x < 0 || x > PAGE_PRINT_MAX[key]) fail(`${path}.${key}`, `should be from 0 to ${PAGE_PRINT_MAX[key]} inches`);
+    own[key] = x;
+  }
+  return own;
+}
+
 function page(v: unknown, path: string, v1Keys?: Obj): Page {
   const o = obj(v, path);
   const lay = layout(o.layout, `${path}.layout`);
@@ -792,6 +807,10 @@ function page(v: unknown, path: string, v1Keys?: Obj): Page {
   if (title) pg.title = title;
   const alt = optStr(o.alt, `${path}.alt`)?.trim().slice(0, 500);
   if (alt) pg.alt = alt;
+  if (o.print !== undefined) {
+    const own = pagePrint(o.print, `${path}.print`);
+    if (Object.keys(own).length) pg.print = own;
+  }
   if (lay) pg.layout = lay;
   if (o.perspective !== undefined) pg.perspective = perspective(o.perspective, `${path}.perspective`);
   if (o.perspectivePanels !== undefined) {

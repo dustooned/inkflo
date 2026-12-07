@@ -83,6 +83,26 @@ describe('print kinds', () => {
     for (const bad of [-0.1, 0.6]) expect(() => parseBookFile(json.replace('"ditch":0.125', `"ditch":${bad}`))).toThrow(/ditch/);
   });
 
+  it('a page can set its own bleed, safe area and crop gap, and nothing else', () => {
+    const book = newBook('O');
+    book.print = { ...specFor(kindById('manga-a5')!), ditch: 0.05 };
+    const page = book.pages[0]!;
+    expect(printOf(book, page)).toEqual(printOf(book));
+    page.print = { bleed: 0, safe: 0.5 };
+    expect(printOf(book, page)).toEqual({ ...book.print, bleed: 0, safe: 0.5 });
+    expect(printOf(book).bleed).toBe(book.print.bleed);
+
+    const json = () => stringifyBookFile({ format: FORMAT, schema: SCHEMA, savedBy: 't', book, art: {} });
+    expect(parseBookFile(json()).book.pages[0]!.print).toEqual({ bleed: 0, safe: 0.5 });
+    const raw = json();
+    const withPrint = (own: string) => raw.replace('"print":{"bleed":0,"safe":0.5}', `"print":${own}`);
+    expect(parseBookFile(withPrint('{}')).book.pages[0]!.print).toBeUndefined();
+    expect(() => parseBookFile(withPrint('{"binding":"web"}'))).toThrow(/whole book/);
+    expect(() => parseBookFile(withPrint('{"bleed":2}'))).toThrow(/bleed/);
+    expect(() => parseBookFile(withPrint('{"safe":-1}'))).toThrow(/safe/);
+    expect(() => parseBookFile(withPrint('{"ditch":0.6}'))).toThrow(/ditch/);
+  });
+
   it('spine width and book print settings', () => {
     expect(spineWidth(444)).toBe(1);
     const book = newBook('P');

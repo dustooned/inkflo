@@ -504,6 +504,9 @@ export interface ModularGrid {
   gutter: number;
 }
 
+/** Print settings one page may set for itself; the rest are the book's. */
+export type PagePrint = Partial<Pick<PrintSpec, 'bleed' | 'safe' | 'ditch'>>;
+
 export interface Page {
   id: string;
   title?: string;
@@ -512,6 +515,8 @@ export interface Page {
   /** Trim size in inches. */
   widthIn: number;
   heightIn: number;
+  /** This page's own bleed, safe area or crop gap (a cover, a special page). Absent = the book's. */
+  print?: PagePrint;
   cuts: Cut[];
   layout?: PageLayout;
   grid?: ModularGrid;
