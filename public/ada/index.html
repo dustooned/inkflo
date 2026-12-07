@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>inkflo accessibility and ADA conformance</title>
+<meta name="description" content="inkflo's accessibility statement and WCAG 2.2 AA conformance report.">
+<link rel="icon" type="image/png" href="../icons/inkflo-logo-transparent.png">
+<style>
+:root{--bg:#f5efe3;--text:#191a1f;--soft:#4a4c55;--line:#c9bfa9;--link:#1f4f93;--focus:#2f5fa8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+header,main,footer{max-width:60rem;margin:0 auto;padding:1rem 1.25rem}
+header{padding-top:2rem}
+h1{font-size:2rem;line-height:1.2;margin:.2rem 0 .4rem}
+h2{font-size:1.5rem;margin:2.2rem 0 .6rem;border-top:1px solid var(--line);padding-top:1.2rem}
+h3{font-size:1.15rem;margin:1.6rem 0 .5rem}
+a{color:var(--link)} a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+code{background:#ebe3d2;padding:.05em .3em;border-radius:3px;font-size:.92em}
+.lede{color:var(--soft);margin:0}
+nav ul{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;list-style:none;padding:0;margin:1rem 0 0}
+.scroll{overflow-x:auto;margin:.8rem 0 1.4rem;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;min-width:34rem;font-size:.95rem}
+caption{text-align:left;font-weight:650;padding:.6rem .7rem;background:#ebe3d2}
+th,td{text-align:left;vertical-align:top;padding:.5rem .7rem;border-top:1px solid var(--line)}
+thead th{background:#f1ebdf}
+tbody th{font-weight:600;width:22%}
+.lv{font-weight:650;white-space:nowrap}
+.ok{color:#2c5a28} .part{color:#7a4b00} .no{color:#9a2a1a} .na{color:var(--soft)}
+.note,footer{color:var(--soft);font-size:.92rem}
+</style>
+</head>
+<body>
+<header>
+<p class="lede"><a href="../">inkflo</a></p>
+<h1>Accessibility and ADA conformance</h1>
+<p class="lede">The statement and conformance report for inkflo, a browser app for making comics and illustrated books. Measured against WCAG 2.2 Level A and AA, which also covers WCAG 2.1 AA, the level named by the revised ADA Title II rule.</p>
+<nav aria-label="On this page"><ul>
+<li><a href="#accessibility-statement">Statement</a></li>
+<li><a href="#conformance-report-wcag-2-2-a-and-aa">Conformance report</a></li>
+<li><a href="#how-this-was-tested">How it was tested</a></li>
+<li><a href="#exported-documents">Exported documents</a></li>
+<li><a href="#next-steps-we-are-tracking">Next steps</a></li>
+</ul></nav>
+</header>
+<main id="main">
+<p>Two parts: the public <strong>accessibility statement</strong>, then the <strong>conformance report</strong> (a plain VPAT-style table) that a college can attach to a procurement review.</p>
+<p>Product: inkflo, a browser app for making comics and illustrated books (no account, no server). Report date: 2026-12-06. Evaluated: the build on <code>main</code> at commit <code>d54d5e3</code>, in Chromium. Standard: <strong>WCAG 2.2 Level A and AA</strong>. This also covers WCAG 2.1 AA, the level named by the revised ADA Title II rule and by LBCC's web guidance.</p>
+<h2 id="accessibility-statement">Accessibility statement</h2>
+<p>inkflo aims to meet WCAG 2.2 Level AA. We test every build automatically and fix what we find. inkflo is a drawing tool, so some parts of it depend on pointer or pen drawing. We list the gaps below instead of claiming full conformance.</p>
+<p><strong>What works</strong></p>
+<ul>
+<li>The whole interface, apart from drawing itself, can be used with a keyboard. Focus is always visible.</li>
+<li>Text and controls meet AA contrast. The names screen readers announce include the words on screen.</li>
+<li>Menus and dialogs have names, and Escape closes them.</li>
+<li>Motion respects the "reduce motion" setting.</li>
+<li>Each page can carry a description of its art (<strong>Alt</strong> on the page card in the book view). It is written into tagged PDFs and into the web publish kit, followed by the page's lettering.</li>
+</ul>
+<p><strong>Known gaps</strong></p>
+<ul>
+<li>Drawing, painting, and moving art on the canvas need a pointer, pen or touch. There is no keyboard way to draw a stroke.</li>
+<li>The canvas itself is not described to screen readers while you work. Page structure is exposed only in the book view and in exports.</li>
+<li>Exported PDFs are made of page images with alt text. They are tagged, but their text is not live text. The web publish kit (an HTML reader) is the more accessible format.</li>
+<li>Video and animation export has no captions or audio-description track.</li>
+<li>The interface is in English, and exported PDFs are marked <code>en-US</code>.</li>
+<li>Screen-reader testing of the interface has not been done by a person yet. See "How this was tested".</li>
+</ul>
+<p><strong>Tell us about a problem.</strong> Contact: <a href="https://dustooned.com">the developer's website, dustooned.com</a>. We aim to reply within 5 business days.</p>
+<h2 id="conformance-report-wcag-2-2-a-and-aa">Conformance report (WCAG 2.2 A and AA)</h2>
+<p>Levels: <strong>Supports</strong>, <strong>Partially Supports</strong>, <strong>Does Not Support</strong>, <strong>Not Evaluated</strong>, <strong>Not Applicable</strong>. "Supports" is claimed only where automated testing passes and nothing known contradicts it.</p>
+<h3 id="how-this-was-tested">How this was tested</h3>
+<ul>
+<li>axe-core 4 with the <code>wcag2a</code>, <code>wcag2aa</code>, <code>wcag21a</code>, <code>wcag21aa</code> and <code>wcag22aa</code> rules, run on the book view and on all five desks, closed and with every menu and popover open. Zero violations. The test is <code>e2e/a11y.e2e.mjs</code> and runs on every pull request.</li>
+<li>Automated keyboard walk of each desk: every Tab stop is visible, named and shows focus. The export dialog keeps focus and closes on Escape.</li>
+<li>Unit tests for the PDF structure (tags, alt text, language).</li>
+<li><strong>Not done:</strong> testing with NVDA, JAWS or VoiceOver; testing PDFs in Acrobat or PAC; testing by disabled users. Automated tools find roughly a third of WCAG issues, so entries marked "Supports" on that evidence alone are a good-faith claim, not a guarantee.</li>
+</ul>
+<h3 id="principle-1-perceivable">Principle 1: Perceivable</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Principle 1: Perceivable"><table><caption>Principle 1: Perceivable</caption><thead><tr><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Notes</th></tr></thead><tbody>
+<tr><th scope="row">1.1.1 Non-text Content</th><td><span class="lv part">Partially Supports</span></td><td>Controls are named. Page art has author-written alt text in exports; it is optional and empty by default. The live canvas has no text alternative.</td></tr>
+<tr><th scope="row">1.2.1–1.2.5 Time-based media</th><td><span class="lv no">Does Not Support</span></td><td>Video and animation export has no captions, transcript or audio description.</td></tr>
+<tr><th scope="row">1.3.1 Info and Relationships</th><td><span class="lv ok">Supports</span></td><td>Landmarks, headings, labels, roles and states pass axe. Canvas excluded (see 1.1.1).</td></tr>
+<tr><th scope="row">1.3.2 Meaningful Sequence</th><td><span class="lv ok">Supports</span></td><td>DOM order matches visual order in the interface.</td></tr>
+<tr><th scope="row">1.3.3 Sensory Characteristics</th><td><span class="lv ok">Supports</span></td><td>Controls are named, not described by shape or position alone.</td></tr>
+<tr><th scope="row">1.3.4 Orientation</th><td><span class="lv ok">Supports</span></td><td>No orientation lock.</td></tr>
+<tr><th scope="row">1.3.5 Identify Input Purpose</th><td><span class="lv na">Not Applicable</span></td><td>No personal-data forms.</td></tr>
+<tr><th scope="row">1.4.1 Use of Color</th><td><span class="lv part">Partially Supports</span></td><td>Tool and layer state also uses text or shape. Not every art-tool swatch has a text name.</td></tr>
+<tr><th scope="row">1.4.2 Audio Control</th><td><span class="lv na">Not Applicable</span></td><td>No autoplaying audio.</td></tr>
+<tr><th scope="row">1.4.3 Contrast (Minimum)</th><td><span class="lv ok">Supports</span></td><td>axe: no failures after the 2026-12 token changes.</td></tr>
+<tr><th scope="row">1.4.4 Resize Text</th><td><span class="lv part">Partially Supports</span></td><td>Browser zoom works. Canvas zoom keys replace it on drawing desks, with the page itself scaling. 200% not checked at every panel.</td></tr>
+<tr><th scope="row">1.4.5 Images of Text</th><td><span class="lv na">Not Applicable</span></td><td>The app's own interface uses live text. Exported art may contain lettering the user draws.</td></tr>
+<tr><th scope="row">1.4.10 Reflow</th><td><span class="lv part">Partially Supports</span></td><td>Panels collapse on small windows. Drawing desks are not designed for 320 px width.</td></tr>
+<tr><th scope="row">1.4.11 Non-text Contrast</th><td><span class="lv ok">Supports</span></td><td>Controls and focus indicators pass axe. Art content excluded.</td></tr>
+<tr><th scope="row">1.4.12 Text Spacing</th><td><span class="lv na">Not Evaluated</span></td><td></td></tr>
+<tr><th scope="row">1.4.13 Content on Hover or Focus</th><td><span class="lv part">Partially Supports</span></td><td>Tooltips are dismissible with Escape and do not block input. Hover persistence not fully verified.</td></tr>
+</tbody></table></div>
+<h3 id="principle-2-operable">Principle 2: Operable</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Principle 2: Operable"><table><caption>Principle 2: Operable</caption><thead><tr><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Notes</th></tr></thead><tbody>
+<tr><th scope="row">2.1.1 Keyboard</th><td><span class="lv part">Partially Supports</span></td><td>Interface, menus, dialogs and export are keyboard-operable. Drawing and direct canvas manipulation are not.</td></tr>
+<tr><th scope="row">2.1.2 No Keyboard Trap</th><td><span class="lv ok">Supports</span></td><td>Tab walk and dialog test pass.</td></tr>
+<tr><th scope="row">2.1.4 Character Key Shortcuts</th><td><span class="lv part">Partially Supports</span></td><td>Single-key tool shortcuts exist (for example <code>[</code> <code>]</code>, <code>1</code>–<code>5</code>). They act only on the canvas desks, not while typing. There is no setting to turn them off yet.</td></tr>
+<tr><th scope="row">2.2.1 Timing Adjustable</th><td><span class="lv ok">Supports</span></td><td>No time limits.</td></tr>
+<tr><th scope="row">2.2.2 Pause, Stop, Hide</th><td><span class="lv ok">Supports</span></td><td>Motion respects reduced-motion.</td></tr>
+<tr><th scope="row">2.3.1 Three Flashes</th><td><span class="lv na">Not Evaluated</span></td><td>The app adds no flashing UI. Exported animation is the author's own content.</td></tr>
+<tr><th scope="row">2.4.1 Bypass Blocks</th><td><span class="lv na">Not Evaluated</span></td><td></td></tr>
+<tr><th scope="row">2.4.2 Page Titled</th><td><span class="lv ok">Supports</span></td><td></td></tr>
+<tr><th scope="row">2.4.3 Focus Order</th><td><span class="lv ok">Supports</span></td><td></td></tr>
+<tr><th scope="row">2.4.4 Link Purpose (In Context)</th><td><span class="lv ok">Supports</span></td><td></td></tr>
+<tr><th scope="row">2.4.5 Multiple Ways</th><td><span class="lv na">Not Applicable</span></td><td>Single-page app.</td></tr>
+<tr><th scope="row">2.4.6 Headings and Labels</th><td><span class="lv ok">Supports</span></td><td></td></tr>
+<tr><th scope="row">2.4.7 Focus Visible</th><td><span class="lv ok">Supports</span></td><td>Checked on every Tab stop of every desk.</td></tr>
+<tr><th scope="row">2.4.11 Focus Not Obscured (Minimum)</th><td><span class="lv na">Not Evaluated</span></td><td></td></tr>
+<tr><th scope="row">2.5.1 Pointer Gestures</th><td><span class="lv part">Partially Supports</span></td><td>Canvas pan and zoom have keyboard and button alternatives. Pinch and twist also exist.</td></tr>
+<tr><th scope="row">2.5.2 Pointer Cancellation</th><td><span class="lv na">Not Evaluated</span></td><td></td></tr>
+<tr><th scope="row">2.5.3 Label in Name</th><td><span class="lv ok">Supports</span></td><td>Fixed 2026-12; axe passes.</td></tr>
+<tr><th scope="row">2.5.4 Motion Actuation</th><td><span class="lv ok">Supports</span></td><td>No device-motion input.</td></tr>
+<tr><th scope="row">2.5.7 Dragging Movements</th><td><span class="lv part">Partially Supports</span></td><td>Panel cutting, resizing and layer reordering have drag as the main route. Keyboard routes exist for some, not all.</td></tr>
+<tr><th scope="row">2.5.8 Target Size (Minimum)</th><td><span class="lv ok">Supports</span></td><td>axe <code>target-size</code>, closed desks. Open menus overlap controls behind them by design.</td></tr>
+</tbody></table></div>
+<h3 id="principle-3-understandable">Principle 3: Understandable</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Principle 3: Understandable"><table><caption>Principle 3: Understandable</caption><thead><tr><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Notes</th></tr></thead><tbody>
+<tr><th scope="row">3.1.1 Language of Page</th><td><span class="lv ok">Supports</span></td><td></td></tr>
+<tr><th scope="row">3.1.2 Language of Parts</th><td><span class="lv na">Not Applicable</span></td><td></td></tr>
+<tr><th scope="row">3.2.1 On Focus</th><td><span class="lv ok">Supports</span></td><td></td></tr>
+<tr><th scope="row">3.2.2 On Input</th><td><span class="lv ok">Supports</span></td><td></td></tr>
+<tr><th scope="row">3.2.3 Consistent Navigation</th><td><span class="lv ok">Supports</span></td><td>The five desks share one frame.</td></tr>
+<tr><th scope="row">3.2.4 Consistent Identification</th><td><span class="lv ok">Supports</span></td><td></td></tr>
+<tr><th scope="row">3.2.6 Consistent Help</th><td><span class="lv na">Not Applicable</span></td><td></td></tr>
+<tr><th scope="row">3.3.1 Error Identification</th><td><span class="lv ok">Supports</span></td><td>Errors are shown as text.</td></tr>
+<tr><th scope="row">3.3.2 Labels or Instructions</th><td><span class="lv ok">Supports</span></td><td></td></tr>
+<tr><th scope="row">3.3.3 Error Suggestion</th><td><span class="lv part">Partially Supports</span></td><td>Most export and import errors say what to change.</td></tr>
+<tr><th scope="row">3.3.4 Error Prevention</th><td><span class="lv ok">Supports</span></td><td>Deletes are undoable or confirmed. There is one undo stack per book.</td></tr>
+<tr><th scope="row">3.3.7 Redundant Entry</th><td><span class="lv ok">Supports</span></td><td></td></tr>
+<tr><th scope="row">3.3.8 Accessible Authentication (Minimum)</th><td><span class="lv na">Not Applicable</span></td><td>No accounts or sign-in.</td></tr>
+</tbody></table></div>
+<h3 id="principle-4-robust">Principle 4: Robust</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Principle 4: Robust"><table><caption>Principle 4: Robust</caption><thead><tr><th scope="col">Criterion</th><th scope="col">Level</th><th scope="col">Notes</th></tr></thead><tbody>
+<tr><th scope="row">4.1.2 Name, Role, Value</th><td><span class="lv ok">Supports</span></td><td>axe passes on all screens tested.</td></tr>
+<tr><th scope="row">4.1.3 Status Messages</th><td><span class="lv part">Partially Supports</span></td><td>Save state and toasts use live regions. Not every status change is announced.</td></tr>
+</tbody></table></div>
+<p class="note">WCAG 2.2 removed 4.1.1 Parsing.</p>
+<h3 id="exported-documents">Exported documents</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Exported documents"><table><caption>Exported documents</caption><thead><tr><th scope="col">Output</th><th scope="col">Level</th><th scope="col">Notes</th></tr></thead><tbody>
+<tr><th scope="row">Web publish kit (HTML reader)</th><td><span class="lv part">Partially Supports</span></td><td>Page images have alt text (title, author description, lettering). Alt text is only as good as what the author writes. Reader controls were not manually tested with a screen reader.</td></tr>
+<tr><th scope="row">PDF (print, booklet, spreads, publishing)</th><td><span class="lv part">Partially Supports</span></td><td>Tagged figures with alt text, structure tree, document language and title. Pages are images; text is not live. Not verified in Acrobat or PAC.</td></tr>
+<tr><th scope="row">PSD, PNG and image exports</th><td><span class="lv na">Not Applicable</span></td><td>Image files carry no alt text.</td></tr>
+</tbody></table></div>
+<h3 id="next-steps-we-are-tracking">Next steps we are tracking</h3>
+<ul>
+<li>Captions and transcripts for video and animation export.</li>
+<li>Screen-reader testing (NVDA and VoiceOver) of the interface and of the web kit.</li>
+<li>PDF check in Acrobat or PAC.</li>
+<li>A setting to turn off single-key shortcuts (2.1.4).</li>
+<li>Keyboard routes for panel cutting and layer reordering (2.5.7, 2.1.1).</li>
+<li>Text-spacing, bypass-block and focus-not-obscured checks.</li>
+</ul>
+</main>
+<footer>
+<p>This page mirrors <code>docs/ACCESSIBILITY.md</code> in the inkflo source. Report date: 2026-12-06.</p>
+</footer>
+</body>
+</html>
