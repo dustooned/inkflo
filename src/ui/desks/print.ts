@@ -1,5 +1,5 @@
 import { openTextFrame, printChecks } from '../printchecks';
-import { BINDING_LABEL, checkCount, kindById, PRINT_KINDS, printOf, specFor, spineWidth, type BlankPlace, type Binding, type KindGroup } from '../../geom/printkinds';
+import { BINDING_LABEL, checkCount, kindById, markOffsetIn, PRINT_KINDS, printOf, specFor, spineWidth, type BlankPlace, type Binding, type KindGroup } from '../../geom/printkinds';
 import { renderPagePng } from '../../io/exports';
 import { sheetOf } from '../../doc/model';
 import type { DeskCtx, DeskMode } from '../desk';
@@ -86,7 +86,7 @@ export function printDesk(ctx: DeskCtx): DeskMode {
       const warns = checks.filter((c) => c.level === 'warn').length;
       const count = checkCount(book.pages.length, spec.binding === 'web' ? 'none' : spec.binding);
       const set = (patch: Partial<typeof spec>) => {
-        studio.setPrint({ ...spec, ...patch, kind: patch.kind ?? (patch.bleed !== undefined || patch.safe !== undefined || patch.binding ? 'custom' : spec.kind) });
+        studio.setPrint({ ...spec, ...patch, kind: patch.kind ?? (patch.bleed !== undefined || patch.safe !== undefined || patch.ditch !== undefined || patch.binding ? 'custom' : spec.kind) });
         ctx.chrome();
         ctx.request();
       };
@@ -118,6 +118,7 @@ export function printDesk(ctx: DeskCtx): DeskMode {
           kind ? h('p', { class: 'note' }, `${size(kind.w, kind.h)}. ${kind.note} Suggested ${kind.dpi} dpi (this book: ${book.dpi}). Sizes are common values: always confirm with your printer.`) : null,
           num('Bleed', spec.bleed, (x) => set({ bleed: x }), 1, 'Art that touches the edge should run this far past it. It gets trimmed off.'),
           num('Safe area', spec.safe, (x) => set({ safe: x }), 2, 'Keep words and faces at least this far inside the edge.'),
+          num('Crop gap', spec.ditch, (x) => set({ ditch: x }), 0.5, 'Clear space between the trim and the crop marks.'),
           h('label', { class: 'field' }, 'Binding', binding),
           h('label', { class: 'field' }, 'Blank pages go', blanks),
           h('label', { class: 'mini' }, rtl, 'Reads right to left (manga)')),
@@ -157,7 +158,7 @@ export function printDesk(ctx: DeskCtx): DeskMode {
       // crop marks
       g.strokeStyle = '#191A1F';
       const m = 0.18 * s;
-      const off = B + 0.04 * s;
+      const off = markOffsetIn(spec) * s + 0.04 * s;
       for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H]] as const) {
         const dx = x === 0 ? -1 : 1;
         const dy = y === 0 ? -1 : 1;

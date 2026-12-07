@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { coverLayout, HARDCOVER_WRAP, bookletSheets, checkCount, kindById, miniZineCells, PRINT_KINDS, printOrder, printOf, readerSpreads, specFor, spineWidth } from './printkinds';
+import { coverLayout, HARDCOVER_WRAP, bookletSheets, checkCount, DEFAULT_PRINT, framePad, kindById, markOffsetIn, miniZineCells, PRINT_KINDS, printOrder, printOf, readerSpreads, specFor, spineWidth } from './printkinds';
 import { PdfDoc, PdfPage } from '../io/pdf';
 import { newBook } from '../doc/model';
 import { FORMAT, parseBookFile, SCHEMA, stringifyBookFile } from '../doc/schema';
@@ -61,6 +61,26 @@ describe('print kinds', () => {
     expect(cells.map((c) => c.slot).sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(cells.find((c) => c.slot === 0)).toMatchObject({ row: 1, col: 3, rotated: false });
     expect(cells.filter((c) => c.rotated).every((c) => c.row === 0)).toBe(true);
+  });
+
+  it('crop gap: moves the marks and grows the page, and zero keeps the old numbers', () => {
+    expect(framePad(DEFAULT_PRINT, true)).toBe(0.375);
+    expect(framePad(DEFAULT_PRINT, false)).toBe(0);
+    expect(markOffsetIn(DEFAULT_PRINT)).toBe(DEFAULT_PRINT.bleed);
+    const gap = { ...DEFAULT_PRINT, ditch: 0.125 };
+    expect(framePad(gap, true)).toBe(0.5);
+    expect(framePad(gap, false)).toBe(0);
+    expect(markOffsetIn(gap)).toBe(0.25);
+    expect(specFor(kindById('us-comic')!).ditch).toBe(0);
+  });
+
+  it('reads an older book without a crop gap, and refuses one out of range', () => {
+    const book = newBook('G');
+    book.print = { ...specFor(kindById('us-comic')!), ditch: 0.125 };
+    const json = stringifyBookFile({ format: FORMAT, schema: SCHEMA, savedBy: 't', book, art: {} });
+    expect(parseBookFile(json).book.print!.ditch).toBe(0.125);
+    expect(parseBookFile(json.replace(',"ditch":0.125', '')).book.print!.ditch).toBe(0);
+    for (const bad of [-0.1, 0.6]) expect(() => parseBookFile(json.replace('"ditch":0.125', `"ditch":${bad}`))).toThrow(/ditch/);
   });
 
   it('spine width and book print settings', () => {

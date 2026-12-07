@@ -60,7 +60,7 @@ export const BINDING_LABEL: Record<Binding, string> = { saddle: 'Saddle stitch (
 
 export type { BlankPlace, Binding, PrintSpec };
 
-export const DEFAULT_PRINT: PrintSpec = { kind: 'us-comic', bleed: 0.125, safe: 0.25, binding: 'saddle', rtl: false, blanks: 'end' };
+export const DEFAULT_PRINT: PrintSpec = { kind: 'us-comic', bleed: 0.125, safe: 0.25, ditch: 0, binding: 'saddle', rtl: false, blanks: 'end' };
 
 export function printOf(book: Pick<Book, 'print'>): PrintSpec {
   return { ...DEFAULT_PRINT, ...book.print };
@@ -71,7 +71,20 @@ export function kindById(id: string): PrintKind | null {
 }
 
 export function specFor(kind: PrintKind, blanks: BlankPlace = 'end'): PrintSpec {
-  return { kind: kind.id, bleed: kind.bleed, safe: kind.safe, binding: kind.binding, rtl: !!kind.rtl, blanks };
+  return { kind: kind.id, bleed: kind.bleed, safe: kind.safe, ditch: 0, binding: kind.binding, rtl: !!kind.rtl, blanks };
+}
+
+/** Room a PDF page needs past the bleed to hold crop marks. */
+const MARK_ROOM_IN = 0.375;
+
+/** Inches the PDF page adds beyond the bleed, per side. The page is trim + 2 × (bleed + this). */
+export function framePad(spec: Pick<PrintSpec, 'ditch'>, marks: boolean): number {
+  return marks ? MARK_ROOM_IN + spec.ditch : 0;
+}
+
+/** Inches from the trim edge to where a crop mark starts. */
+export function markOffsetIn(spec: Pick<PrintSpec, 'bleed' | 'ditch'>): number {
+  return spec.bleed + spec.ditch;
 }
 
 /** Pages must come in multiples of this. */

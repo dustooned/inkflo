@@ -593,6 +593,8 @@ export interface PrintSpec {
   /** Inches. */
   bleed: number;
   safe: number;
+  /** Clear space between the trim (beyond any bleed) and the crop marks. */
+  ditch: number;
   binding: Binding;
   /** Reads right to left (manga). */
   rtl: boolean;

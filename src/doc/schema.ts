@@ -886,10 +886,13 @@ function book(v: unknown, v1Art?: Obj): Book {
     const safe = num(p.safe, 'book.print.safe');
     if (bleed < 0 || bleed > 1) fail('book.print.bleed', 'should be from 0 to 1 inch');
     if (safe < 0 || safe > 2) fail('book.print.safe', 'should be from 0 to 2 inches');
+    const ditch = p.ditch === undefined ? 0 : num(p.ditch, 'book.print.ditch');
+    if (ditch < 0 || ditch > 0.5) fail('book.print.ditch', 'should be from 0 to 0.5 inches');
     b.print = {
       kind: str(p.kind, 'book.print.kind'),
       bleed,
       safe,
+      ditch,
       binding: oneOf(p.binding, ['saddle', 'perfect', 'hardcover', 'none', 'web'] as const, 'book.print.binding'),
       rtl: bool(p.rtl, 'book.print.rtl', false),
       blanks: p.blanks === undefined ? 'end' : oneOf(p.blanks, ['end', 'beforeBack', 'afterCover'] as const, 'book.print.blanks'),
