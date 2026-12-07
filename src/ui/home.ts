@@ -1,8 +1,10 @@
 import { openManual } from './manual';
 
-/** Who made inkflo (the manual's About section says more). The college's name links to its Digital Media Arts program. */
-export const ABOUT_CREDIT = 'Designed, programmed and developed by Professor T';
-export const LBCC_URL = 'https://www.lbcc.edu/digitalmedia';
+/** Who made inkflo (the manual's About section says more). */
+export const ABOUT_CREDIT = 'Designed, programmed and developed solely by';
+export const DEVELOPER_NAME = 'Professor T';
+export const DEVELOPER_URL = 'https://dustooned.com';
+export const COMMUNITY_LINE = 'Built for the community';
 import type { Studio } from '../app/studio';
 import { newId, STAGES } from '../doc/model';
 import type { BookMeta } from '../io/persist';
@@ -102,7 +104,7 @@ export async function renderHome(root: HTMLElement, studio: Studio, go: (hash: s
           h('ul', {},
             h('li', {}, 'inkflo draws vertical pages at 100 pixels per inch, so 8 in wide is 800 px wide: a common width for web comics.'),
             h('li', {}, 'A page is one long chunk of your episode. Add more pages as you go; they stack into one scroll.'),
-            h('li', {}, 'When you are done, Export → Vertical scroll lets you pick the final width, image format and file size for the site you publish on.'))),
+            h('li', {}, 'When you are done, choose Export → Easy → Vertical comic for scrolling images. Advanced → Vertical scroll lets you adjust the width, image format and file size for the site you publish on.'))),
         h('p', { class: 'note' }, 'Not sure? Keep the defaults. You can change the size in Print until you start drawing.')),
       h('footer', {}, h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, 'Cancel'), create));
     const d = h('dialog', { 'aria-label': 'New vertical comic' }, form);
@@ -341,8 +343,9 @@ export async function renderHome(root: HTMLElement, studio: Studio, go: (hash: s
       h('footer', { class: 'home-credit' },
         h('span', { class: 'credit-line' },
           h('button', { class: 'credit', type: 'button', title: 'About inkflo', onclick: () => openManual('about') }, ABOUT_CREDIT),
-          ' at ',
-          h('a', { class: 'credit', href: LBCC_URL, target: '_blank', rel: 'noopener noreferrer', title: 'Digital Media Arts at Long Beach City College (opens in a new tab)' }, 'Long Beach City College')))),
+          ' ',
+          h('a', { class: 'credit', href: DEVELOPER_URL, target: '_blank', rel: 'noopener noreferrer', title: `${DEVELOPER_NAME}'s website (opens in a new tab)` }, DEVELOPER_NAME),
+          h('span', { class: 'credit-community' }, ` · ${COMMUNITY_LINE}`)))),
   );
   // free cover URLs when the screen goes away
   const off = new MutationObserver(() => {

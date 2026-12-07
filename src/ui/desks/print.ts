@@ -1,8 +1,7 @@
-import { preflightPage } from '../../geom/preflight';
+import { openTextFrame, printChecks } from '../printchecks';
 import { BINDING_LABEL, checkCount, kindById, PRINT_KINDS, printOf, specFor, spineWidth, type BlankPlace, type Binding, type KindGroup } from '../../geom/printkinds';
 import { renderPagePng } from '../../io/exports';
 import { sheetOf } from '../../doc/model';
-import { letterBox } from '../../render/caption';
 import type { DeskCtx, DeskMode } from '../desk';
 import { openExport } from '../exportdialog';
 import { confirmDialog, download, h, seg, toast } from '../dom';
@@ -83,7 +82,7 @@ export function printDesk(ctx: DeskCtx): DeskMode {
     inspector(el) {
       const spec = printOf(book);
       const kind = kindById(spec.kind);
-      const checks = preflightPage(book, page, ctx.panels(), (l) => letterBox(l, sheetOf(book), page.widthIn, page.heightIn));
+      const checks = printChecks(book, page);
       const warns = checks.filter((c) => c.level === 'warn').length;
       const count = checkCount(book.pages.length, spec.binding === 'web' ? 'none' : spec.binding);
       const set = (patch: Partial<typeof spec>) => {
@@ -126,7 +125,8 @@ export function printDesk(ctx: DeskCtx): DeskMode {
           h('ul', { class: 'check' },
             h('li', { class: count.blanks ? 'warn' : '' }, count.blanks ? count.message : `${book.pages.length} pages: fits ${spec.binding === 'saddle' ? 'a booklet (multiple of 4)' : spec.binding === 'perfect' || spec.binding === 'hardcover' ? 'a bound book (even)' : 'loose pages'}.`),
             spec.binding === 'perfect' || spec.binding === 'hardcover' ? h('li', { class: 'info' }, `Spine about ${inch(spineWidth(count.total))} on standard 50 lb paper (ask your printer for theirs).`) : null)),
-        h('div', { class: 'sec' }, h('h4', {}, 'Checks before printing'), h('ul', { class: 'check' }, checks.map((c) => h('li', { class: c.level === 'ok' ? '' : c.level }, c.text)))),
+        h('div', { class: 'sec' }, h('h4', {}, 'Checks before printing'), h('ul', { class: 'check' }, checks.map((c) => h('li', { class: c.level === 'ok' ? '' : c.level },
+          c.target ? h('button', { type: 'button', onclick: () => openTextFrame(book.id, c.target!.pageId, c.target!.frameId) }, c.text) : c.text)))),
         h('div', { class: 'sec stack' }, h('h4', {}, 'Print and export'),
           h('button', { class: 'btn primary', type: 'button', onclick: () => openExport(studio, 'print') }, 'Print it…'),
           h('button', { class: 'btn', type: 'button', onclick: () => openExport(studio, 'files') }, 'Export files…'),

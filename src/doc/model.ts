@@ -507,6 +507,8 @@ export interface ModularGrid {
 export interface Page {
   id: string;
   title?: string;
+  /** What the art shows, in the author's words. Read aloud in exports (alt text) before the lettering. */
+  alt?: string;
   /** Trim size in inches. */
   widthIn: number;
   heightIn: number;

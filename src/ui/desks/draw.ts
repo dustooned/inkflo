@@ -504,7 +504,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
       refresh: () => { ctx.chrome(); ctx.request(); },
     }));
     if (!picker.classList.contains('layer-dock')) picker.querySelector('.layer-picker-head')?.append(
-      h('button', { class: 'btn', type: 'button', 'aria-label': 'Close layers', onclick: () => {
+      h('button', { class: 'btn', type: 'button', 'aria-label': 'Done, close layers', onclick: () => {
         const anchor = pickerAnchor;
         dismissPicker?.();
         anchor?.focus();
@@ -525,7 +525,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
   }
 
   function layerButton(side: 'below' | 'left' | 'above'): HTMLButtonElement {
-    const button = h('button', { class: 'btn layer-trigger', type: 'button', 'aria-label': 'Layers', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
+    const button = h('button', { class: 'btn layer-trigger', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
     button.addEventListener('click', () => {
       if (pickerAnchor === button) {
         dismissPicker?.();
@@ -1638,7 +1638,7 @@ export function drawDesk(ctx: DeskCtx): DeskMode {
     mode.tool = id; ctx.chrome(); ctx.request();
   }
   function selectionTools(): HTMLButtonElement {
-    const button = h('button', { class: 'btn', type: 'button', 'data-keep-context': true, 'aria-label': 'Selection tools', 'aria-haspopup': 'dialog' }, 'Select ▾');
+    const button = h('button', { class: 'btn', type: 'button', 'data-keep-context': true, 'aria-label': 'Select: selection tools', 'aria-haspopup': 'dialog' }, 'Select ▾');
     button.onclick = () => popover(button, h('div', { class: 'selection-tool-menu' },
       ...DRAW_QUICK_ACTIONS.filter(action => ['layerpick', 'marquee', 'ellipse', 'polygon', 'lasso', 'magnetic', 'wand', 'transform'].includes(action.id)).map(action =>
         h('button', { class: 'item', type: 'button', onclick: () => { closePopover(); runQuickAction(action.id); } }, action.label)),

@@ -790,6 +790,8 @@ function page(v: unknown, path: string, v1Keys?: Obj): Page {
   };
   const title = optStr(o.title, `${path}.title`)?.trim().slice(0, 120);
   if (title) pg.title = title;
+  const alt = optStr(o.alt, `${path}.alt`)?.trim().slice(0, 500);
+  if (alt) pg.alt = alt;
   if (lay) pg.layout = lay;
   if (o.perspective !== undefined) pg.perspective = perspective(o.perspective, `${path}.perspective`);
   if (o.perspectivePanels !== undefined) {

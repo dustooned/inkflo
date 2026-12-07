@@ -16,7 +16,7 @@ async function menu(page, x = 1.6, y = 1.6) {
   return page.getByRole('menu', { name: 'Canvas actions', exact: true });
 }
 async function choose(page, name) {
-  await page.getByRole('button', { name: 'Selection tools', exact: true }).click();
+  await page.getByRole('button', { name: 'Select: selection tools', exact: true }).click();
   await page.getByRole('dialog', { name: 'Selection tools', exact: true }).getByRole('button', { name, exact: true }).click();
 }
 async function grid(page) {
@@ -113,7 +113,7 @@ describe('selection and layer fundamentals', () => {
     await page.evaluate(async () => { const { setPrefs } = await import('/src/ui/prefs.ts'); setPrefs({ layout: 'simple' }); });
     for (const viewport of [{ width: 1024, height: 768 }, { width: 768, height: 1024 }]) {
       await page.setViewportSize(viewport);
-      const reachable = await page.getByRole('button', { name: 'Selection tools', exact: true }).evaluate(el => {
+      const reachable = await page.getByRole('button', { name: 'Select: selection tools', exact: true }).evaluate(el => {
         const r = el.getBoundingClientRect();
         return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
       });

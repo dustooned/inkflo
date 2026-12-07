@@ -2,7 +2,7 @@ import type { Studio } from '../app/studio';
 import { sheetOf, type Book, type Page } from '../doc/model';
 import { bookFileStem, publicationLabel } from './publication';
 import { crc32, writeZip, type ZipFile } from '../engine/io/zip';
-import { lettersReady } from '../render/fonts';
+import { pageFontsReady } from '../render/fonts';
 import { renderPage } from '../render/page';
 import { encodeImage, makeCanvas } from './canvasops';
 import type { Progress } from './exports';
@@ -111,7 +111,7 @@ async function measureTrim(studio: Studio, book: Book, pages: Page[], width: num
     const art = studio.ensureArt(page);
     try {
       await studio.residency.pin(art);
-      await lettersReady(page.balloons.map((l) => l.cap));
+      await pageFontsReady(page);
       renderPage(canvas.getContext('2d')!, page, art, { scale: width / page.widthIn, printOnly: true, sheet: sheetOf(book) });
       const rows = blankEdgeRows(canvas.getContext('2d')!.getImageData(0, 0, width, h).data, width, h, Math.round(width * 0.02));
       return edge === 'top' ? rows.top : rows.bottom;
@@ -176,7 +176,7 @@ async function* renderScrollStrips(studio: Studio, book: Book, options: ScrollOp
       const b = band.getContext('2d')!;
       try {
         await studio.residency.pin(art);
-        await lettersReady(page.balloons.map((l) => l.cap));
+        await pageFontsReady(page);
         let top = 0;
         while (top < height) {
           const rows = Math.min(height - top, canvas.height - y);

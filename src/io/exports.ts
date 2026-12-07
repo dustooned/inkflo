@@ -8,7 +8,7 @@ import { derivePanels, layoutOf, panelAt, panelStack } from '../geom/carve';
 import { groupPanels } from '../geom/groups';
 import { captionWithLocalTails, paintBalloonGroup, sizePt, toPx } from '../render/caption';
 import { captionGroups, groupWords } from '../geom/captiongroup';
-import { lettersReady } from '../render/fonts';
+import { pageFontsReady } from '../render/fonts';
 import { applyPanelTransform, COLORS, drawGutters, gutterBandPath, layerLooks, paintLayerLook, inGutterBands, paintPlacedFrame, placedPanelPath, renderPage, roundCorners } from '../render/page';
 import { assetKey } from './capture';
 import { encodePng, makeCanvas } from './canvasops';
@@ -120,7 +120,7 @@ async function motionPages(studio: Studio, opt: MotionOptions, progress: Progres
   };
 
   const sheet = sheetOf(book);
-  await lettersReady(book.pages.flatMap((p) => p.balloons.map((l) => l.cap)));
+  await Promise.all(book.pages.map((p) => pageFontsReady(p)));
   const pages: MotionPage[] = await withPages(studio, async (artOf) => {
     const out: MotionPage[] = [];
     for (const [pi, page] of book.pages.entries()) {
@@ -283,7 +283,7 @@ export async function exportPanelArtwork(studio: Studio, pageIndex: number, pane
     return key;
   };
   const sheet = sheetOf(book);
-  await lettersReady(page.balloons.map((l) => l.cap));
+  await pageFontsReady(page);
   const art = studio.ensureArt(page);
   await studio.residency.pin(art);
   try {
@@ -360,7 +360,7 @@ async function pagePngs(studio: Studio, progress: Progress): Promise<Uint8Array[
 
 export async function renderPagePng(page: Page, art: PageArt | null, dpi: number, sheet = sheetOf({})): Promise<Uint8Array> {
   const c = makeCanvas(Math.round(page.widthIn * dpi), Math.round(page.heightIn * dpi));
-  await lettersReady(page.balloons.map((l) => l.cap));
+  await pageFontsReady(page);
   renderPage(c.getContext('2d')!, page, art, { scale: dpi, printOnly: true, sheet });
   return encodePng(c);
 }

@@ -7,10 +7,11 @@ import { writeZip, type ZipFile } from '../engine/io/zip';
 import { derivePanels, panelAt, panelStack } from '../geom/carve';
 import { groupLabel, panelForGroup, syncGroups } from '../geom/groups';
 import { captionGroups, groupWords } from '../geom/captiongroup';
-import { lettersReady } from '../render/fonts';
+import { pageFontsReady } from '../render/fonts';
 import { drawMarks } from '../render/marks';
 import { clearGutterPaper, drawBalloons, drawGutters, drawPagePaper, paintPlacedFrame, placedPanelPath, renderPage } from '../render/page';
 import { makeCanvas } from './canvasops';
+import { drawTypeFrames } from '../render/typeset';
 import type { Progress } from './exports';
 import { pagesIn, type PageRange } from './printexport';
 
@@ -154,6 +155,7 @@ export function pagePsd(book: Book, page: Page, art: PageArt | null, dpi: number
   const children: (PsdLayer | null)[] = [
     letteringLayer,
     markLayer,
+    (page.texts ?? []).length ? painted('Text frames', () => drawTypeFrames(g, page, dpi)) : null,
     ...source.groups.filter((grp) => grp.kind === 'over').map((grp) => group(grp)),
     ...placed,
     ...fixed.map((grp) => group(grp, true)),
@@ -243,7 +245,7 @@ export async function exportPsd(studio: Studio, range: PageRange, mode: PsdMode,
     const n = book.pages.indexOf(page) + 1;
     progress('Writing PSD for page ' + n + '…');
     await new Promise((resolve) => setTimeout(resolve, 0));
-    await lettersReady(page.balloons.map((l) => l.cap));
+    await pageFontsReady(page);
     const art = mode === 'art' ? studio.ensureArt(page) : null;
     try {
       if (art) await studio.residency.pin(art);

@@ -1,6 +1,6 @@
 import { newId, type Pt, type TextFrame } from '../doc/model';
 import { BUNDLED_FONTS } from '../engine/lettering/fonts';
-import { DEFAULT_TYPE, layoutType, TYPE_FACES, TYPE_PRESETS, typeFont, type Measure } from '../render/typeset';
+import { DEFAULT_TYPE, measureTypeLayout, TYPE_FACES, TYPE_PRESETS } from '../render/typeset';
 import type { DeskCtx } from './desk';
 import { h, seg } from './dom';
 import { boxFrame, boxLocal, boxPoint, grabBox, moveBox, pinchBox, resizeOBox, rotateOBox, wrapDegrees, type BoxGrab, type OBox } from '../geom/xformbox';
@@ -17,13 +17,6 @@ export function typeTool(ctx: DeskCtx) {
   let drag: { kind: 'create' | 'box'; grab?: BoxGrab; start: Pt; box?: OBox; before: TextFrame[] | undefined; id: string | null; readout?: { text: string; at: Pt } } | null = null;
   /** A two-finger transform in progress. */
   let pinching: { id: string; box: OBox; before: TextFrame[] | undefined } | null = null;
-  const measureCanvas = document.createElement('canvas').getContext('2d')!;
-  const measure = (f: TextFrame): Measure => (text, size) => {
-    measureCanvas.font = typeFont(f, size);
-    const c = measureCanvas as CanvasRenderingContext2D & { letterSpacing?: string };
-    if ('letterSpacing' in c) c.letterSpacing = `${f.tracking / 1000 * size}px`;
-    return measureCanvas.measureText(text).width;
-  };
 
   const frames = () => page.texts ?? [];
   const selected = () => frames().find((f) => f.id === selectedId) ?? null;
@@ -98,8 +91,10 @@ export function typeTool(ctx: DeskCtx) {
       return h('label', { class: 'mini type-range' }, label, input, out);
     };
     const text = h('textarea', { class: 'type-text', rows: 7, 'aria-label': 'Text', spellcheck: true }, f.text);
+    const warning = h('p', { class: 'warnline tight-top', role: 'status', hidden: !measureTypeLayout(f).overset },
+      'Some text does not fit. Enlarge the frame or adjust the text size. Your full text is kept.');
     text.value = f.text;
-    text.addEventListener('input', () => live({ text: text.value }, false, 'Edit text'));
+    text.addEventListener('input', () => { live({ text: text.value }, false, 'Edit text'); warning.hidden = !measureTypeLayout(f).overset; });
     text.addEventListener('change', () => live({ text: text.value }, true, 'Edit text'));
     const font = h('select', { 'aria-label': 'Typeface' },
       h('optgroup', { label: 'Book faces' }, TYPE_FACES.map((t) => h('option', { value: t.id, selected: t.id === f.font }, t.label))),
@@ -111,10 +106,9 @@ export function typeTool(ctx: DeskCtx) {
     back.addEventListener('change', () => live({ background: back.value }, true, 'Frame background'));
     const toggle = (label: string, on: boolean, patch: (v: boolean) => Partial<TextFrame>) =>
       h('button', { class: 'btn', type: 'button', 'aria-pressed': String(on), onclick: () => live(patch(!on), true, label) }, label);
-    const layout = layoutType(f, 72, measure(f));
     el.append(
       h('div', { class: 'insp-head' }, h('div', { class: 'ins-title' }, 'Text frame'),
-        layout.overset ? h('p', { class: 'warnline tight-top' }, 'More text than fits. Enlarge the frame, add a column or reduce the size.') : null),
+        warning),
       h('div', { class: 'sec stack' },
         h('h4', {}, 'Style'),
         h('div', { class: 'type-presets' }, TYPE_PRESETS.map((p) => h('button', { class: 'btn', type: 'button', onclick: () => live(p.style, true, 'Type style: ' + p.label) }, p.label))),
@@ -260,7 +254,7 @@ export function typeTool(ctx: DeskCtx) {
           g.stroke();
         }
         // overset: a red plus at the corner, as in page-layout apps
-        if (layoutType(f, 72, measure(f)).overset) {
+        if (measureTypeLayout(f).overset) {
           const c = boxPoint(box, f.w / 2 - 18 / s, f.h / 2 - 18 / s);
           const x = c.x * s, y = c.y * s;
           g.setLineDash([]);

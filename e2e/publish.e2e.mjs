@@ -31,6 +31,7 @@ describe('publish kit website', () => {
       openExport(studio, 'web');
     });
     const dialog = d.page.locator('dialog.exportcenter');
+    await dialog.getByRole('button', { name: 'Advanced', exact: true }).click();
     await dialog.getByText('Support links (optional)').click();
     await dialog.getByLabel('Ko-fi address').fill('ko-fi.com/ada');
     await dialog.getByLabel('Ko-fi address').press('Tab');

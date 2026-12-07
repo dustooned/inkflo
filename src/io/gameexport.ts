@@ -5,7 +5,7 @@ import { derivePanels, panelAt, type Panel } from '../geom/carve';
 import { describeTransform } from '../geom/layoutcode';
 import { parseLine } from '../geom/lettering';
 import { letterBox } from '../render/caption';
-import { lettersReady } from '../render/fonts';
+import { pageFontsReady } from '../render/fonts';
 import { loadMarks, markKeys } from '../render/marks';
 import { renderPage } from '../render/page';
 import { encodePng, makeCanvas } from './canvasops';
@@ -256,7 +256,7 @@ export async function exportGamePackage(studio: Studio, o: GameOptions, progress
     const n = book.pages.indexOf(page) + 1;
     progress(`Page ${n} · ${i + 1} of ${pages.length}`);
     await new Promise((r) => setTimeout(r, 0));
-    await lettersReady(page.balloons.map((l) => l.cap));
+    await pageFontsReady(page);
     const k = width / page.widthIn;
     const h = Math.round(page.heightIn * k);
     if (width * h > 40_000_000) throw new Error(`Page ${n} would be ${width} × ${h} px, too large for the browser. Choose a smaller width.`);

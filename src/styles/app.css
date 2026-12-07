@@ -69,6 +69,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .home-credit .credit-line { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; color: var(--text-soft); font-size: var(--fs-sm); }
 .home-credit .credit { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; background: none; border: 0; color: var(--text-soft); font: inherit; cursor: pointer; }
 .home-credit a.credit { text-decoration: underline; text-underline-offset: 2px; }
+.home-credit .credit-community { white-space: pre; }
 .home-credit .credit:hover, .home-credit .credit:focus-visible { color: var(--text); text-decoration: underline; }
 @media (max-width: 600px) { .home-credit, .home-credit .credit-line { justify-content: center; } }
 .pages { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -151,7 +152,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .pop .item:hover, .pop .item:focus-visible { background: var(--btn); }
 .pop .item[aria-checked="true"], .pop .item[aria-pressed="true"] { background: var(--pressed); color: var(--pressed-text); }
 .pop .item span:first-child { width: 20px; text-align: center; }
-.pop .item kbd { margin-left: auto; font: 500 var(--fs-xs)/1 var(--mono); color: inherit; opacity: .6; }
+.pop .item kbd { margin-left: auto; font: 500 var(--fs-xs)/1 var(--mono); color: inherit; opacity: .85; }
 .pop .row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: var(--fs-sm); }
 .pop .row label { flex: 1; display: flex; align-items: center; gap: 8px; }
 .pop .row button { width: 26px; height: 26px; border-radius: var(--r-2); border: 1px solid var(--line); }
@@ -194,7 +195,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .stagerail button:last-child { border-right: 0; }
 .stagerail button span { font-size: var(--fs-lg); }
 .stagerail button b { font: 650 var(--fs-xs)/1 var(--ui); letter-spacing: .15em; text-transform: uppercase; }
-.stagerail button small { font: 500 var(--fs-xs)/1 var(--mono); opacity: .8; }
+.stagerail button small { font: 500 var(--fs-xs)/1 var(--mono); }
 .stagerail button[aria-current="true"] { color: var(--text); }
 .stagerail button[aria-current="true"] b { color: var(--accent); }
 .stagerail.has-mark button[aria-current="true"]::after { content: none; }

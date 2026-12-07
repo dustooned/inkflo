@@ -6,12 +6,13 @@ import { writeZip, type ZipFile } from '../engine/io/zip';
 import { groupLabel } from '../geom/groups';
 import { derivePanels } from '../geom/carve';
 import { bookletSheets, checkCount, coverLayout, miniZineCells, printOrder, printOf, readerSpreads } from '../geom/printkinds';
-import { lettersReady } from '../render/fonts';
+import { pageFontsReady } from '../render/fonts';
 import { drawLayerBitmap, renderPage } from '../render/page';
 import { drawLayerAsTone } from '../render/tone';
 import { encodePng, makeCanvas } from './canvasops';
 import { withPages, type Progress } from './exports';
 import { browserDeflate, PdfDoc, PdfPage, type PdfImage } from './pdf';
+import { pageAltFor } from './publishkit';
 
 /**
  * Print it (the guided path) and Export files (the artist path), EXPLORE-DESK-UI §12 and §15.
@@ -19,6 +20,8 @@ import { browserDeflate, PdfDoc, PdfPage, type PdfImage } from './pdf';
  */
 
 const PT = 72;
+/** Alt text for a book page in a PDF figure: its number, title, what the art shows and its lettering. */
+const altOf = (book: Book, page: Page): string => pageAltFor(page, book.pages.indexOf(page) + 1);
 const yieldToUi = () => new Promise((r) => setTimeout(r, 0));
 
 export type Separation = 'all' | 'inks' | 'colours' | 'pencils' | 'lettering';
@@ -52,7 +55,7 @@ export async function renderSeparation(page: Page, art: PageArt | null, dpi: num
   const c = makeCanvas(Math.round(page.widthIn * dpi), Math.round(page.heightIn * dpi));
   const g = c.getContext('2d')!;
   const sheet = sheetOf(book);
-  if (sep === 'all' || sep === 'lettering') await lettersReady(page.balloons.map((l) => l.cap));
+  if (sep === 'all' || sep === 'lettering') await pageFontsReady(page);
   if (sep === 'all') {
     renderPage(g, page, art, { scale: dpi, printOnly: true, sheet });
     return c;
@@ -158,7 +161,7 @@ export async function exportPrintPdf(studio: Studio, opt: PrintOptions, progress
         let canvas: HTMLCanvasElement;
         if (slot !== null && bleedPx && page.layout?.panelTransforms?.length) {
           const art = artOf(page);
-          await lettersReady(page.balloons.map((l) => l.cap));
+          await pageFontsReady(page);
           canvas = makeCanvas(Math.round(page.widthIn * dpi) + bleedPx * 2, Math.round(page.heightIn * dpi) + bleedPx * 2);
           const g = canvas.getContext('2d')!;
           g.fillStyle = page.layout.gutterPaper ?? '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);
@@ -171,7 +174,7 @@ export async function exportPrintPdf(studio: Studio, opt: PrintOptions, progress
         const b = spec.bleed * PT;
         const m = margin * PT;
         const p = new PdfPage(tw + 2 * (b + m), th + 2 * (b + m));
-        p.image(img, m, m, tw + 2 * b, th + 2 * b);
+        p.image(img, m, m, tw + 2 * b, th + 2 * b, false, slot === null ? undefined : altOf(book, page));
         if (margin) {
           p.cropMarks(m + b, m + b, tw, th, b + 3);
           p.text(`${book.title} - ${slot === null ? 'blank' : `page ${slot + 1}`}`, m + b, 9, 6);
@@ -195,7 +198,7 @@ export async function exportPrintPdf(studio: Studio, opt: PrintOptions, progress
         const h = page.heightIn * PT * k;
         // pages sit against the fold, so the spread reads as one
         const x = x0 === 0 ? half - w : half;
-        p.image(img, x, (H - h) / 2, w, h);
+        p.image(img, x, (H - h) / 2, w, h, false, s === null || s === undefined ? undefined : altOf(book, page));
       };
       for (const [i, sh] of sheets.entries()) {
         progress(`Sheet ${i + 1} of ${sheets.length}…`);
@@ -225,7 +228,7 @@ export async function exportPrintPdf(studio: Studio, opt: PrintOptions, progress
         const h = page.heightIn * PT * k;
         // PDF y is up: row 0 (top of the sheet) is the upper half
         const y0 = cell.row === 0 ? ch : 0;
-        p.image(img, cell.col * cw + (cw - w) / 2, y0 + (ch - h) / 2, w, h, cell.rotated);
+        p.image(img, cell.col * cw + (cw - w) / 2, y0 + (ch - h) / 2, w, h, cell.rotated, s === null ? undefined : altOf(book, page));
       }
       for (let c = 1; c < 4; c++) p.line(c * cw, 0, c * cw, H, 0.4, 0.75, [4, 3]);
       p.line(0, ch, cw, ch, 0.4, 0.75, [4, 3]).line(3 * cw, ch, W, ch, 0.4, 0.75, [4, 3]);
@@ -279,11 +282,11 @@ export async function exportCoverPdf(studio: Studio, opt: CoverOptions, progress
     for (const [label, page, isFront] of [['front', front, true], ['back', back, false]] as const) {
       progress(`Drawing the ${label} cover…`);
       await yieldToUi();
-      await lettersReady(page.balloons.map((l) => l.cap));
+      await pageFontsReady(page);
       const right = isFront === frontIsRight;
       const canvas = dropSide(withBleed(await renderSeparation(page, artOf(page), dpi, book, 'all'), outerPx), right ? 'left' : 'right', outerPx);
       const img = await pdfImage(doc, canvas);
-      p.image(img, right ? x0 + (lay.trimW - lay.pageW) * PT : m, m, pw + o, ph + 2 * o);
+      p.image(img, right ? x0 + (lay.trimW - lay.pageW) * PT : m, m, pw + o, ph + 2 * o, false, pageAltFor(page, 0, isFront ? 'Front cover' : 'Back cover'));
     }
     const sx = x0 + pw;
     const sw = lay.spine * PT;
@@ -481,7 +484,7 @@ export async function exportSpreadsPdf(studio: Studio, progress: Progress = () =
         if (slot === null) continue;
         const page = book.pages[slot]!;
         const img = await pdfImage(doc, await renderSeparation(page, artOf(page), dpi, book, 'all'));
-        p.image(img, side * w, 0, w, h);
+        p.image(img, side * w, 0, w, h, false, altOf(book, page));
       }
       doc.addPage(p);
     }

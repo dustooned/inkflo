@@ -52,7 +52,7 @@ describe('tablet drawing workspace', () => {
     await d.click(520, 400);
     await page.getByRole('button', { name: 'Deselect', exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Deselect', exact: true }).isEnabled(), true, 'line selected before changing the view');
-    await page.locator('button[aria-label="Canvas view"]:visible').click();
+    await page.locator('button.canvas-view:visible').click();
     const view = page.getByRole('dialog', { name: 'Canvas view', exact: true });
     await view.getByLabel('Canvas zoom', { exact: true }).fill('125');
     await view.getByLabel('Canvas rotation', { exact: true }).fill('15');
@@ -65,7 +65,7 @@ describe('tablet drawing workspace', () => {
       await layout(page, name);
       assert.deepEqual(await snapshot(page), original);
       assert.equal(await page.evaluate(() => window.__tabletCanvas === document.querySelector('canvas.view')), true);
-      assert.equal(await page.locator('button[aria-label="Canvas view"]:visible').textContent(), '125% · 15°');
+      assert.equal(await page.locator('button.canvas-view:visible').textContent(), '125% · 15°');
       assert.equal(await page.locator('.layer-trigger:visible small').first().textContent(), pinned);
       assert.equal(await page.getByRole('button', { name: 'Deselect', exact: true }).isEnabled(), true);
       assert.equal(await page.locator('.rail button[aria-pressed="true"]').getAttribute('aria-label'), 'Select');
@@ -109,7 +109,7 @@ describe('tablet drawing workspace', () => {
         await page.locator('.canvas-controls .layer-trigger').click();
         const layers = page.getByRole('dialog', { name: 'Layers', exact: true });
         if (hand === 'right' && viewport.width === 1024) await page.screenshot({ path: 'node_modules/.cache/tablet-workspace-layers.png' });
-        await layers.getByRole('button', { name: 'Close layers', exact: true }).click();
+        await layers.getByRole('button', { name: 'Done, close layers', exact: true }).click();
         assert.deepEqual(await snapshot(page), before, 'opening and closing layers makes no marks or edits');
         assert.equal(await page.locator('.canvas-controls .layer-trigger').getAttribute('aria-expanded'), 'false');
         assert.equal(await page.locator('.canvas-controls .layer-trigger').evaluate(el => el === document.activeElement), true);
@@ -128,7 +128,7 @@ describe('tablet drawing workspace', () => {
     await layers.getByRole('button', { name: 'Pencil options', exact: true }).click();
     await layers.getByLabel('Lock transparent pixels', { exact: true }).check();
     await layers.getByLabel('Clip to layer below', { exact: true }).check();
-    await layers.getByRole('button', { name: 'Close layers', exact: true }).click();
+    await layers.getByRole('button', { name: 'Done, close layers', exact: true }).click();
     assert.match(await page.locator('.canvas-controls .layer-trigger').getAttribute('aria-description'), /Pencil.*Alpha locked.*Clipped/);
     await page.screenshot({ path: 'node_modules/.cache/tablet-workspace-left.png' });
     await page.getByRole('button', { name: 'Undo', exact: true }).filter({ visible: true }).click();

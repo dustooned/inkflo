@@ -1,5 +1,9 @@
 # Build status
 
+## Text overflow and print review, 2026-12-03
+
+Independent text frames now report too-wide words and insufficient first-line height, preserve full graphemes in drop caps, and honor vertical padding. Print and Easy/Advanced print-export review flag overflow and open the exact frame in Caption. Measurement shares renderer font/tracking logic, and page exporters wait for bundled text faces. See [TEXT-OVERFLOW.md](TEXT-OVERFLOW.md) for scope and verification. Linked text stories remain separate future work.
+
 Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-11-29.
 
 Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-check is at
@@ -1666,14 +1670,14 @@ Script → Layout → Draw → Print → every export, in the built-in pane.
 
 ## About / credit area, 2026-11-14
 
-- Home (`src/ui/home.ts`) ends with a credit footer: "Designed, programmed and developed by
-  Professor T at Long Beach City College" (`ABOUT_CREDIT`), a 44 px button that opens the manual
+- Home (`src/ui/home.ts`) ends with a credit footer: "Designed, programmed and developed solely
+  by Professor T" (`ABOUT_CREDIT`), a 44 px button that opens the manual
   at `#about`. Styles: `.home-credit` in `src/styles/app.css` (centred under 600 px).
 - The manual (`public/manual/index.html`) starts with **About inkflo**: the same credit, that it is
   tested and updated regularly so students have open access to creative software, and that books
   stay on the device. Linked first in the contents.
-- "Long Beach City College" (home credit and manual) links to https://www.lbcc.edu/digitalmedia
-  (Digital Media Arts) in a new tab; the rest of the credit opens About.
+- 2026-12-05: the college name and link were removed from the home credit and the manual;
+  Professor T is credited as the sole developer.
 - Checks: `npx vitest run` 438 passed; `npm run build` passed; checked in the browser on a
   separate test origin (127.0.0.1:5317): the credit shows at the bottom right of Home and
   `manual/index.html#about` opens on the new section. Not checked on an iPad.
@@ -2035,3 +2039,13 @@ From 2Dope's "Mode switch motion" and "each view comes back" steps. Changing des
 - Reduced motion: every step is instant, same end state. All motion CSS sits in the shared no-preference block.
 - **Verified:** `e2e/deskmotion.e2e.mjs` (3 tests: mark under the current desk, arrival ends on a press and by itself, zoom kept across Layout/Draw/Caption and separate for Print); sampled a Draw to Print switch: zoom 332% eased to 100% in about 250 ms and the mark slid across with no errors.
 - **Not verified:** the feel and the durations on a real tablet with a Pencil (2Dope's notes say they need tuning there), Safari, phone widths by eye, screen reader. No "leave" animation and no switch notice yet (2Dope has a notice with Undo).
+
+## Developer link and community line, 2026-12-06
+
+- The home credit footer now reads "Designed, programmed and developed solely by **Professor T** ·
+  Built for the community". Professor T links to https://dustooned.com (new tab); the first part
+  still opens the manual at `#about`. Constants: `ABOUT_CREDIT`, `DEVELOPER_URL`, `COMMUNITY_LINE`
+  in `src/ui/home.ts`. The manual's About section links the name the same way and says the app is
+  built for the community.
+- No college is credited anywhere in the app, manual or docs.
+- Checks: type check and `vitest run src/ui` only; not checked in the browser.

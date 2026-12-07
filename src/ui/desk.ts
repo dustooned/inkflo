@@ -33,6 +33,7 @@ import { layoutDesk } from './desks/layout';
 import { drawDesk } from './desks/draw';
 import { captionDesk } from './desks/caption';
 import { printDesk } from './desks/print';
+import { FONT_EVENT, textFontsReady } from '../render/fonts';
 
 export interface ToolVariant {
   id: string;
@@ -163,6 +164,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     return () => {};
   }
   const art = await studio.focus(page);
+  await textFontsReady(page.texts);
   const composition = stage === 'layout' || stage === 'draw' || stage === 'caption';
   await studio.residency.pin(art);
   studio.setLast(page, stage);
@@ -324,7 +326,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     mode.overlay?.(g, s);
     stageEl.dataset.cursor = mode.cursor?.() ?? '';
     const viewText = Math.round(view.zoom * 100) + '% · ' + Math.round(view.angle) + '°';
-    for (const status of viewReadouts) if (status.textContent !== viewText) status.textContent = viewText;
+    for (const status of viewReadouts) if (status.textContent !== viewText) { status.textContent = viewText; status.setAttribute('aria-label', `${viewText} canvas view`); }
   }
 
   // ---- input
@@ -738,11 +740,12 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
 
   function flyout(t: Tool, anchor: HTMLElement): void {
     const compact = prefs().layout === 'focus' || (prefs().layout === 'simple' && stage === 'draw');
-    popover(anchor, h('div', { role: 'menu', 'aria-label': `${t.label} options` },
+    // the heading sits outside role="menu": a menu may hold only its items
+    popover(anchor, h('div', {},
       h('h4', {}, t.label, compact && t.key ? h('kbd', { class: 'flyout-key' }, t.key.toUpperCase()) : null),
-      t.variants!.map((v) =>
+      h('div', { role: 'menu', 'aria-label': `${t.label} options` }, t.variants!.map((v) =>
         h('button', { class: 'item', type: 'button', role: 'menuitemradio', 'aria-checked': String(v.id === t.variant), onclick: () => { closePopover(); mode.tool = t.id; ctx.setVariant(t.id, v.id); } },
-          glyphEl(v.label, v.glyph), v.label, v.key ? h('kbd', {}, v.key.toUpperCase()) : null))), compact && prefs().handed !== 'left' ? 'left' : 'right', `${t.label} options`);
+          glyphEl(v.label, v.glyph), v.label, v.key ? h('kbd', {}, v.key.toUpperCase()) : null)))), compact && prefs().handed !== 'left' ? 'left' : 'right', `${t.label} options`);
   }
 
   function customize(anchor: HTMLElement): void {
@@ -922,7 +925,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   const compactSave = h('span', { class: 'save', 'aria-live': 'polite' });
   const viewReadouts: HTMLButtonElement[] = [];
   function viewButton(): HTMLButtonElement {
-    const button = h('button', { class: 'btn canvas-view', type: 'button', 'aria-label': 'Canvas view', 'aria-haspopup': 'dialog', title: 'Canvas zoom and rotation' }, '100% · 0°');
+    const button = h('button', { class: 'btn canvas-view', type: 'button', 'aria-label': 'Canvas view 100% · 0°', 'aria-haspopup': 'dialog', title: 'Canvas zoom and rotation' }, '100% · 0°');
     button.onclick = () => {
       const center = () => ({ x: stageRect.width / 2, y: stageRect.height / 2 });
       const update = (zoom: number, angle: number) => {
@@ -1003,7 +1006,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   const deskSelect = h('select', { 'aria-label': 'Desk' }, STAGES.map((s) => h('option', { value: s, selected: s === stage }, DESK_META[s].label)));
   deskSelect.addEventListener('change', () => go(`#desk/${book.id}/${page.id}/${deskSelect.value}`));
   const spreadPreview = spreadButton(studio, page, stage, go);
-  const pageButton = h('button', { class: 'btn', type: 'button', 'aria-label': 'Jump to page', onclick: jump }, (idx + 1) + ' / ' + book.pages.length + ' ▾');
+  const pageButton = h('button', { class: 'btn', type: 'button', 'aria-label': `${idx + 1} / ${book.pages.length}, jump to page`, onclick: jump }, (idx + 1) + ' / ' + book.pages.length + ' ▾');
   const pin = h('button', { class: 'icon', type: 'button', 'aria-label': 'Pin interface', title: 'Pin interface', onclick: () => setPrefs({ autoHide: !prefs().autoHide }) }, '⌖');
   const display: ChromeAction = { label: 'Display settings', glyph: '◐', run: (b) => displayMenu(b, { layout: true, composition, shell: true }) };
   const inspect: ChromeAction = { label: 'Inspector', glyph: '☰', run: (b) => toggleInspector(b), pressed: () => screen.classList.contains('insp-open') };
@@ -1080,7 +1083,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       h('span', { class: 'spacer' }),
       h('div', { class: 'pager' },
         h('button', { type: 'button', 'aria-label': 'Previous page', disabled: idx === 0, onclick: () => go(pageHash(idx - 1)) }, '‹'),
-        h('button', { type: 'button', class: 'page-jump-trigger', 'aria-label': 'Jump to page', title: 'Jump to page', onclick: jump }, `${idx + 1} / ${book.pages.length} ▾`),
+        h('button', { type: 'button', class: 'page-jump-trigger', 'aria-label': `${idx + 1} / ${book.pages.length}, jump to page`, title: 'Jump to page', onclick: jump }, `${idx + 1} / ${book.pages.length} ▾`),
         h('button', { type: 'button', 'aria-label': 'Next page', disabled: idx === book.pages.length - 1, onclick: () => go(pageHash(idx + 1)) }, '›')),
       save, undoBtn(), redoBtn(), narrowInspector, stage !== 'script' ? viewButton() : null,
       ...barExtras, viewMenu, doneBtn,
@@ -1156,7 +1159,13 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   };
   studio.afterUndo.add(onUndo);
   const offHistory = () => studio.afterUndo.delete(onUndo);
+  // Tab is a layout shortcut for a mouse or pen user with nothing focused. Someone who has not pointed at
+  // anything yet (a keyboard user) needs Tab to move focus, and Shift+Tab always does.
+  let pointed = false;
+  const onPointer = () => { pointed = true; };
+  window.addEventListener('pointerdown', onPointer, true);
   const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Tab' && e.shiftKey) pointed = false;
     if ((e.defaultPrevented && !isZoomKey(e)) || document.querySelector('dialog[open]')) return;
     const t = e.target as HTMLElement | null;
     const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -1176,8 +1185,8 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       return;
     }
     if (typing || t?.closest('.layer-picker')) return;
-    // Tab toggles the layout only when nothing has keyboard focus, so Tab still moves focus
-    if (gesturePrefs.matches('key.layout', e) && (document.activeElement === document.body || document.activeElement === null)) {
+    // Tab toggles the layout only after a mouse or pen press and while nothing has keyboard focus, so Tab still moves focus
+    if (gesturePrefs.matches('key.layout', e) && pointed && (document.activeElement === document.body || document.activeElement === null)) {
       e.preventDefault();
       toggleLayout();
       return;
@@ -1230,6 +1239,11 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   };
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKeyUp);
+  const onFonts = () => {
+    if (!(document.activeElement instanceof Element && document.activeElement.closest('input, textarea, [contenteditable]'))) ctx.chrome();
+    ctx.request();
+  };
+  window.addEventListener(FONT_EVENT, onFonts);
   // Coming from a desk that framed the page differently: ease across, and let any input land it.
   if (trail && trail.page === page.id && viewGroup(trail.stage) !== viewGroup(stage)) {
     glide = glideView(view, trail.view, recallView(page.id, stage), () => ctx.request());
@@ -1254,10 +1268,12 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     offHistory();
     closePopover();
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('pointerdown', onPointer, true);
     window.removeEventListener('copy', onCopy);
     window.removeEventListener(MARK_EVENT, onMarks);
     window.removeEventListener('paste', onPaste);
     window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener(FONT_EVENT, onFonts);
     mode.dispose?.();
     studio.residency.unpin(art);
     if (raf) cancelAnimationFrame(raf);
