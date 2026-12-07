@@ -8,7 +8,7 @@ export const DESK_CLUSTERS: Record<Stage, Record<ClusterId, readonly string[]>> 
   draw: {
     paint: ['ink', 'pencil', 'smudge', 'eraser', 'clone'],
     colour: ['fill', 'tone', 'lines'],
-    edit: ['selection', 'pixels', 'vedit', 'vpen'],
+    edit: ['select', 'layerpick', 'selection', 'pixels', 'vedit', 'vpen'],
   },
   layout: { ...empty, edit: ['knife', 'erase', 'resize', 'place', 'curve'] },
   caption: { ...empty, paint: ['select', 'letter', 'draw-balloon'] },

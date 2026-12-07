@@ -61,6 +61,10 @@ export interface RenderOptions {
   marks?: boolean;
   /** Only these groups' layers (export by panel). */
   onlyGroups?: Set<string>;
+  /** Isolate artwork while retaining its clipping dependencies (canvas layer picking). */
+  onlyLayers?: Set<string>;
+  /** Observe the same bottom-to-top paint order without maintaining a second layer stack. */
+  visitLayer?: (layer: Layer, group: LayerGroup) => void;
   /** The book's lettering style sheet (type sizes). */
   sheet?: LetterSheet;
 }
@@ -465,6 +469,8 @@ function drawLayers(g: CanvasRenderingContext2D, group: LayerGroup, art: PageArt
     const base = l.clipBelow ? clipBaseOf(group.layers, i) : null;
     // a clipped layer follows its base: when the base is hidden, so is the layer
     if (base && !shows(base, group, opts)) continue;
+    opts.visitLayer?.(l, group);
+    if (opts.onlyLayers && !opts.onlyLayers.has(l.id)) continue;
     if (base && drawClipped(g, W, H, alpha, (c) => drawLayerBody(c, l, group, art, opts, W, H, area), (c) => drawLayerBody(c, base, group, art, opts, W, H, area))) continue;
     g.globalAlpha = alpha;
     drawLayerBody(g, l, group, art, opts, W, H, area);

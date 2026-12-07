@@ -1,14 +1,20 @@
-# Clip Studio Paint's Simple Mode on the PC install
+# Clip Studio Paint's tablet resources in the PC install
+
+**Correction, 2026-12-01:** the original pass conflated tablet Studio workspaces with Simple
+Mode. Workspace inventories and embedded strings establish shipped data, not a reachable Windows
+Simple Mode or the tablet Simple Mode's appearance. The restart warning belongs to touch-interface
+preferences, not an ordinary Simple/Studio switch. Use [the follow-up UX study](csp-tablet-ux.md)
+for corrected scope, current tablet documentation and Inkflo behavior contracts.
 
 2026-11-12 · local read of `C:\Program Files\CELSYS\CLIP STUDIO 1.5\CLIP STUDIO PAINT`, **CSP
 5.0.4** (executable SHA-256 `11a8ceab…e0b89`, 93,357,664 B). Question: does the Windows build carry
-the tablet (Simple Mode) interface, and is its UI available as data? Answer: **yes, in three
-separate layers** — the mode itself, the tablet workspaces as SQLite, and the full string set.
+tablet-related interface data? Answer: **yes** — tablet workspace presets and Simple Mode strings
+are shipped. This does not establish that the presets describe Simple Mode.
 
 Reference only. Nothing from CSP ships in inkflo (the palette/workflow vocabulary may be studied;
 files, icons, layouts and assets may not).
 
-## 1. The mode is in the Windows build
+## 1. Mode-related strings are in the Windows build
 
 `observed` strings in the English catalogue
 (`resource/english/742DEA58-ED6B-4402-BC11-20DFC6D08040`, 3.5 MB) and in the executable:
@@ -16,23 +22,25 @@ files, icons, layouts and assets may not).
 | String | Meaning |
 |---|---|
 | `Switch to tablet interface` | a preference, sitting under a **Layout** heading next to interface scaling, dark mode and touch operations |
-| "When you change the settings, the position and size of the palette dialog and the command bar settings are reset. The change will be effective after the application is reactivated." | switching resets palette placement and needs a restart |
+| "When you change the settings, the position and size of the palette dialog and the command bar settings are reset. The change will be effective after the application is reactivated." | Touch Operations warning; not evidence about an ordinary Simple/Studio mode switch |
 | `Show Studio Mode/Simple Mode switch button`, `Studio Mode/Simple Mode switch button` | an optional on-canvas mode toggle |
 | "Tap to switch to Studio Mode, and tap again to return to Simple Mode. You can drag the button to place it wherever you like." | the toggle is draggable |
 | `Switched to Simple Mode`, `Switch to Simple Mode`, "All canvases will close to switch to Simple Mode" | runtime switch, with a confirmation |
-| "This layer type is not supported in Simple Mode…", "Cannot open Flipbook on a keyframe track" (Dreams) | mode-specific limits are named |
+| "This layer type is not supported in Simple Mode…" | mode-specific limits are named |
 
 Executable identifiers: `simpleui`, `simplemode`, `applicationchangetosimpleui`,
 `changetooriginaluimodefromsimpleanimationconfirm`, `usesimpletimeline`, `simpletimelineframerate`,
 and three settings keys — **`SimpleModeTabletPaletteLayout`**, **`SimpleModeTabletHorizontalFlipLayout`**,
 **`SimpleModeTabletCanvasReferenceViewVisibility`**.
 
-So the tablet UI is compiled in; Windows simply does not boot into it.
+These identifiers support the presence of tablet-related code and resources. Whether Windows
+can enter the same Simple Mode as a tablet was not established by this static read.
 
 ## 2. The tablet workspaces are shipped as data
 
 `Settings/PAINT/WorkSpace` holds three families — `Android`, `Mac`, `Win` — each with three presets
-per language. The **Android** set is the tablet/Simple Mode layout:
+per language. The **Android** set is a tablet workspace inventory; it must not be treated as
+the Simple Mode layout:
 
 | File (English) | Bytes | Workspace name | Palettes | Command-bar items | Command / tool shortcuts |
 |---|---|---|---|---|---|
@@ -56,7 +64,7 @@ Each `.spws` is a **SQLite 3** database (magic `SQLite format 3`), read-only-que
 ### The tablet palette set (`observed`)
 
 The Android workspace names **47** palette kinds. Ten of them exist only there, with an `I` suffix:
-`palettekindcolorsetI` and `palettekindmaterial0I` … `palettekindmaterial9I`. The desktop workspace
+`palettekindcolorsetI` and `palettekindmaterial0I` … `palettekindmaterial8I`. The desktop workspace
 has 37 and none of the `I` variants. Shared vocabulary: action, align/distribute, brush size, colour
 blend, colour circle, colour guide, colour history, colour set, colour slider, history, item bank,
 layer comp, layer find, layer order, light table, material 0–9, memory information, mix, multi-view,
@@ -112,9 +120,9 @@ positions are computed at runtime — so the frame rect and scales are the relia
 
 | Take | Why |
 |---|---|
-| The **mode concept**: one canvas, a mode toggle, a curated palette subset, bigger targets | Simple Mode is a *different arrangement of the same tools*, not a different app — the same lesson as Procreate's Focus |
-| The **tablet palette set** as a checklist | which palettes a touch-first comic UI actually surfaces (47 vs 37) |
-| The **restart/reset contract** | switching layout resets palette placement and says so — honest, and it avoids half-migrated layouts |
+| The **mode concept**: one canvas, a mode toggle, curated controls | documented tablet Simple Mode is a purpose-built drawing presentation; some operations require Studio |
+| The **tablet workspace palette set** as a broad capability checklist | 47 vs 37 is shipped inventory, not proof of which controls Simple Mode surfaces |
+| A **state-preserving mode contract** | Inkflo choice: presentation changes should preserve editing state; do not copy the unrelated touch-layout reset warning |
 | The **mode limits stated in words** | "this layer type is not supported in Simple Mode" beats a disabled control with no explanation |
 | **Two named workspace presets per craft** (Illustration, Comic) | inkflo can ship `Comic` and `Illustration` layout presets the same way |
 

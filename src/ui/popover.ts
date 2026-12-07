@@ -98,11 +98,12 @@ export function displayMenu(anchor: HTMLElement, opts: { layout?: boolean; compo
           seg<Layout>([{ id: 'studio', label: 'Studio' }, { id: 'simple', label: 'Simple' }, { id: 'focus', label: 'Focus' }], p.layout, switchLayout, 'Layout'),
           h('div', { class: 'row' }, h('label', {}, finger, 'Draw with finger')),
           h('div', { class: 'row' }, h('label', { title: 'For classes: opens Simple layout and hides code and developer tools' }, classroom, 'Classroom mode')),
-          opts.shell ? h('div', { class: 'row' },
-            h('label', {}, 'Brush sidebar', h('select', { 'aria-label': 'Handedness', onchange: (e) => {
+          opts.shell ? h('div', {}, h('div', { class: 'row' },
+            h('label', {}, 'Handedness', h('select', { 'aria-label': 'Handedness', onchange: (e) => {
               setPrefs({ handed: (e.target as HTMLSelectElement).value === 'left' ? 'left' : 'right' });
             } }, h('option', { value: 'right', selected: p.handed === 'right' }, 'Right-handed'),
-              h('option', { value: 'left', selected: p.handed === 'left' }, 'Left-handed')))) : null,
+              h('option', { value: 'left', selected: p.handed === 'left' }, 'Left-handed')))),
+            h('p', { class: 'note m-0-8-6' }, 'Simple and Focus mirror the tools and layers. Brush controls stay on the opposite side.')) : null,
           keyText('key.layout') ? h('p', { class: 'note m-0-8-6' }, opts.shell ? h('kbd', {}, keyText('key.layout')!) : keyText('key.layout')!, ' switches between Studio and Focus.') : null]
         : null,
       h('div', { class: 'sep' }),
@@ -115,9 +116,9 @@ export function displayMenu(anchor: HTMLElement, opts: { layout?: boolean; compo
 }
 
 /** The header button that opens the display menu. */
-export function displayButton(layout = false, composition = false): HTMLButtonElement {
+export function displayButton(layout = false, composition = false, shell = false): HTMLButtonElement {
   const b = h('button', { class: 'icon', type: 'button', 'aria-label': 'Display settings', title: 'Display: theme, backdrop, layout' }, '◐');
-  b.addEventListener('click', () => displayMenu(b, { layout, composition }));
+  b.addEventListener('click', () => displayMenu(b, { layout, composition, shell }));
   return b;
 }
 import { GUIDES, type Guide } from '../geom/composition';

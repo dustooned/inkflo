@@ -1,5 +1,11 @@
 # REA queue — what we study, in what order, and why
 
+**Drawing-quality baseline, 2026-12-01:** [seven-area audit](research/drawing-quality-audit.md)
+and its four topic reports now cover fill, vectors, references, tablet layers/gestures, brush feel,
+lettering and file interchange. Controlled probes found content-preservation defects. Follow that
+repair order before adding tools; older inventory counts and matching parameter names do not
+establish drawing-quality parity. Physical tablet and fresh native round-trip comparisons remain open.
+
 Companion to [../PLAN.md](../PLAN.md). Every study here answers a question we cannot answer
 from scratch, and produces a **behaviour contract** we can test — not a feature list.
 

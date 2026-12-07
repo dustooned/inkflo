@@ -1,5 +1,10 @@
 # Clip Studio Paint: the palette, command and workspace surface
 
+**Correction, 2026-12-01:** these are workspace inventories, not an observed Simple Mode UI.
+The 47 palettes, 22 command-bar rows and `phonebubble` names do not prove their availability or
+presentation in Simple Mode. Current Inkflo already has Simple/Focus chrome and visible undo/redo.
+Use [the follow-up tablet UX study](csp-tablet-ux.md) before deriving work from this inventory.
+
 2026-11-29 · REA pass on **CSP 5.0.4**, reading the shipped workspace presets and the English string
 catalogue. Companion to [csp-simple-mode.md](csp-simple-mode.md), which covers the tablet mode
 itself; this one enumerates what is *in* a workspace, so the Focus chrome can be judged against a
@@ -41,10 +46,8 @@ palette and **nine** material banks (`material9` has no `I` twin). The `I` suffi
 the plausible reading is "interface-scaled variant", i.e. a larger-cell copy of the same palette for
 touch, not a different palette.
 
-The set is a good checklist for a Focus mode: it says a touch-first comic UI still surfaces **layer
-order, layer find, layer comp, property, item bank, material banks, navigator, sub view, multi view,
-light table, history, quick access, align/distribute**. It does not drop the professional panels; it
-makes them fewer and bigger.
+The set is a broad capability checklist for tablet Studio workspaces. It does not establish that
+Simple Mode surfaces every palette or merely enlarges the professional panels.
 
 ## 3. The command bar, all 22 items (`observed`)
 
@@ -92,10 +95,8 @@ commands appear twice). Counting by prefix shows where the interface's weight ac
 
 Two families are worth reporting because they are architectural:
 
-- **`phonebubble*` (42)** — every palette can be summoned as a bubble on the tablet UI. This is how
-  Simple Mode gets 47 palettes onto a 10-inch screen: not a different palette set, the same set with
-  a second presentation. inkflo's Studio/Focus split is the same idea; Focus currently removes
-  surfaces rather than re-presenting them.
+- **`phonebubble*` (42)** — command names suggest alternate palette presentations. This static
+  inventory does not establish runtime availability or prove that Simple Mode exposes 47 palettes.
 - **`page*` (75)** — `pagecopy`, `pagedelete`, `pagecombine`, `pagefirst`, `pagenext`, `pageprevious`,
   `pagechangepagesetting`, `pagechangeprojectsetting`, `pageexport`, and 15 `pagebookbinding*`
   (EPUB, KDP, print, 3D preview, cover swap). Pages are objects in a project, not files in a folder.
@@ -116,10 +117,10 @@ worth copying is naming the *mode* in the toast as CSP does (`Switched to Simple
 
 | # | What | Why | Size | Where |
 |---|---|---|---|---|
-| UI1 | **A command strip for Focus** — the 22-item idea, inkflo's own contents: new/open/save, export, undo/redo, fill, deselect, snap ruler/grid | undo has no visible control today (key or two-finger tap); selection and snap toggles live in different desks | S | `ui/chrome.ts`, `ui/desks/*` |
+| UI1 | **Audit the existing Simple/Focus actions** — drawing, layers, export, undo/redo, selection and snap | visible undo/redo and compact chrome already exist; the workspace's 22 rows are not a target button count | S | `ui/chrome.ts`, `ui/desk.ts`, `ui/desks/*` |
 | UI2 | **Two layout presets per craft** — `Comic` (panel-heavy) and `Illustration` (canvas-heavy), switching which palettes are open at which stage | CSP ships exactly this pair; inkflo ships page templates but no workspace presets | S | `ui/prefs.ts`, `ui/desks/*` |
 | UI3 | **Palette coverage check for Focus** — use the 47-kind list as a checklist, not a target | stops Focus from quietly dropping layer find / layer comp / property | S | review task, no code |
-| UI4 | **Mode-switch contract** — confirm, reset placement, say so | CSP's own wording is honest about the cost; inkflo's Focus toggle is silent | S | `ui/prefs.ts`, Focus toggle |
+| UI4 | **Mode-switch contract** — preserve view, tool, layer, selection and history | reset/restart wording concerns different preferences; Inkflo presentation changes should preserve state | S | `ui/prefs.ts`, layout switches |
 
 Not taken: the bubble presentation (inkflo's popovers already do this on touch), 90 `window` commands
 (inkflo has five desks, not thirty palettes), the animation command family, and collaboration.

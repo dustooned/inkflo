@@ -105,7 +105,7 @@ export function compactSeg(el: HTMLElement): HTMLElement {
 }
 
 export function confirmDialog(title: string, body: string, ok = 'OK'): Promise<boolean> {
-  const modal = openModal<'cancel' | 'ok'>({ title, content: body, actions: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: ok, primary: true }] });
+  const modal = openModal<'cancel' | 'ok'>({ title, ariaLabel: title, content: body, actions: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: ok, primary: true }] });
   return modal.done.then((id) => id === 'ok');
 }
 
@@ -114,7 +114,7 @@ export function askText(title: string, label: string, value: string, ok = 'OK', 
   const input = h('input', { value, 'aria-label': label, required: !allowEmpty });
   // an empty field blocks Save (as the form's `required` did); Enter in the field saves
   const modal = openModal<'cancel' | 'ok'>({
-    title, content: h('label', { class: 'field' }, label, input), focus: input,
+    title, ariaLabel: title, content: h('label', { class: 'field' }, label, input), focus: input,
     actions: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: ok, primary: true, run: () => { if (!allowEmpty && input.value === '') { input.focus(); return false; } } }],
   });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); modal.buttons.ok.click(); } });

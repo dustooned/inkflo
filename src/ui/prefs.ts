@@ -1,5 +1,6 @@
 import type { Stage } from '../doc/model';
 import { GUIDES, type Guide } from '../geom/composition';
+import { DEFAULT_DRAW_QUICK_ACTIONS, readDrawQuickActions, type DrawQuickAction } from './drawcommands';
 
 /**
  * Device preferences: how the app looks, never what the book is. Stored in localStorage (with
@@ -36,10 +37,11 @@ export interface Prefs {
   /** For classes: opens Simple layout and hides code and developer tools. */
   classroom: boolean;
   tools: Partial<Record<Stage, ToolPrefs>>;
+  drawQuickActions: DrawQuickAction[];
 }
 
 const KEY = 'inkflo.prefs.v1';
-const DEFAULTS: Prefs = { theme: 'system', backdrop: 'grid', gridOpacity: 1, boardBrightness: 0, fingerDrawing: true, vignette: true, layout: 'studio', handed: 'right', autoHide: false, autoHideDelay: 3500, guide: 'off', snapGuide: false, classroom: false, tools: {} };
+const DEFAULTS: Prefs = { theme: 'system', backdrop: 'grid', gridOpacity: 1, boardBrightness: 0, fingerDrawing: true, vignette: true, layout: 'studio', handed: 'right', autoHide: false, autoHideDelay: 3500, guide: 'off', snapGuide: false, classroom: false, tools: {}, drawQuickActions: [...DEFAULT_DRAW_QUICK_ACTIONS] };
 
 function read(): Prefs {
   try {
@@ -61,6 +63,7 @@ function read(): Prefs {
       snapGuide: v.snapGuide === true,
       classroom: v.classroom === true,
       tools: v.tools && typeof v.tools === 'object' ? v.tools : {},
+      drawQuickActions: readDrawQuickActions(v.drawQuickActions),
     };
   } catch {
     return structuredClone(DEFAULTS);

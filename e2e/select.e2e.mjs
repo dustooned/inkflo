@@ -146,7 +146,7 @@ describe('Select and selection recipes', () => {
     await d.page.keyboard.press('r');
     await d.page.waitForTimeout(250);
     await d.mv(430, 285); await d.page.mouse.down(); await d.mv(620, 315, { steps: 10 }); await d.page.mouse.up(); await d.page.waitForTimeout(350);
-    const menu = async (fn) => { await d.press('Selection ▾'); await d.page.waitForTimeout(200); const r = await fn(); await d.page.mouse.click(1900, 780); await d.page.waitForTimeout(150); return r; };
+    const menu = async (fn) => { await d.press('Selection ▾'); await d.page.waitForTimeout(200); const r = await fn(); await d.page.keyboard.press('Escape'); await d.page.waitForTimeout(150); return r; };
     await menu(async () => { await d.page.getByLabel('Selection name').fill('Line one'); await d.press('Save', '.pop button'); await d.page.waitForTimeout(200); });
     let saved = (await d.pageData()).savedSelections;
     assert.equal(saved?.length, 1);

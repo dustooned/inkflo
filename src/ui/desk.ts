@@ -83,7 +83,7 @@ export interface DeskCtx {
 }
 
 /** One row of the canvas right-click menu, or a separator. */
-export type MenuItem = { label: string; run: () => void; disabled?: boolean; checked?: boolean; key?: string } | 'sep';
+export type MenuItem = { label: string; run: () => void; disabled?: boolean; checked?: boolean; key?: string; children?: MenuItem[] } | 'sep';
 
 /** Selection-shape variants: the tool keeps its own icon (Select lines and Transform would otherwise look identical). */
 const LASSO_SHAPES = new Set(['Rectangle', 'Ellipse', 'Freehand', 'Polygon', 'Magnetic']);
@@ -99,6 +99,8 @@ export interface DeskMode {
   ctx(host: HTMLElement): void;
   actions?: ChromeAction[];
   sidebar?: HTMLElement;
+  /** Persistent canvas controls in Simple/Focus; the desk stays mounted across layout changes. */
+  compactControls?: HTMLElement;
   resetOptions?: () => void;
   inspector(host: HTMLElement): void;
   cursor?(): string;
@@ -601,7 +603,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       while (ctxBar.scrollWidth > ctxBar.clientWidth + 1) {
         const items = [...ctxBar.children].filter((el) => el !== ctxMore && !el.classList.contains('ctx-name'));
         if (items.length <= 1) break;
-        const last = items[items.length - 1]!;
+        const last = items.filter(el => !el.hasAttribute('data-keep-context')).at(-1) ?? items[items.length - 1]!;
         ctxOverflow.unshift(last);
         last.remove();
       }
@@ -676,6 +678,15 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   window.addEventListener('paste', onPaste);
 
   function openCanvasMenu(p: Pt, x: number, y: number): void {
+    const viewItems: MenuItem[] = [
+      { label: 'Fit page', key: keyText('key.fit'), run: resetView },
+      { label: 'Reset rotation', disabled: !view.angle, run: () => { view.angle = 0; ctx.request(); } },
+      { label: prefs().layout === 'focus' ? 'Studio layout' : 'Focus layout', key: keyText('key.layout'), run: () => toggleLayout() },
+      'sep',
+      ...(stage === 'layout' || stage === 'caption' ? [{ label: 'Export for drawing…', run: () => openExport(studio, 'apps', { page: idx + 1 }) }] : []),
+      { label: 'Export…', run: () => openExport(studio, stage === 'print' ? 'print' : 'files') },
+      { label: 'Open the manual', run: () => openManual(stage) },
+    ];
     const items: MenuItem[] = [
       ...(mode.contextMenu?.(p) ?? []),
       'sep',
@@ -685,28 +696,39 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       { label: 'Undo', key: keyText('key.undo'), disabled: !studio.history.canUndo, run: () => studio.undo() },
       { label: 'Redo', key: keyText('key.redo', 'key.redo.alt'), disabled: !studio.history.canRedo, run: () => studio.redo() },
       'sep',
-      { label: 'Fit page', key: keyText('key.fit'), run: resetView },
-      { label: 'Reset rotation', disabled: !view.angle, run: () => { view.angle = 0; ctx.request(); } },
-      { label: prefs().layout === 'focus' ? 'Studio layout' : 'Focus layout', key: keyText('key.layout'), run: () => toggleLayout() },
-      'sep',
-      ...(stage === 'layout' || stage === 'caption' ? [{ label: 'Export for drawing…', run: () => openExport(studio, 'apps', { page: idx + 1 }) }] : []),
-      { label: 'Export…', run: () => openExport(studio, stage === 'print' ? 'print' : 'files') },
-      'sep',
-      { label: 'Open the manual', run: () => openManual(stage) },
+      ...(stage === 'draw' ? [{ label: 'View and export…', children: viewItems, run: () => {} }] : viewItems),
     ];
-    // no leading, trailing or doubled separators
-    const rows = items.filter((it, i, all) => it !== 'sep' || (i > 0 && all[i - 1] !== 'sep' && i < all.length - 1));
-    const anchor = h('span', { class: 'caption-menu-anchor', style: `left:${x}px;top:${y}px` });
-    document.body.append(anchor);
-    let close = () => {};
-    const menu = h('div', { class: 'chrome-menu canvas-menu', role: 'menu', 'aria-label': 'Canvas actions' },
-      rows.map((it) => it === 'sep' ? h('div', { class: 'sep', role: 'separator' }) : h('button', {
-        class: 'item', type: 'button', role: it.checked === undefined ? 'menuitem' : 'menuitemcheckbox',
-        'aria-checked': it.checked === undefined ? null : String(it.checked), disabled: !!it.disabled,
-        onclick: () => { close(); it.run(); ctx.request(); },
-      }, h('span', { 'aria-hidden': 'true' }), it.label, it.key ? h('kbd', {}, it.key) : null)));
-    close = popover(anchor, menu, 'below', 'Canvas actions', () => anchor.remove());
-    menu.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
+    showCanvasMenu(items, 'Canvas actions', x, y);
+    function showCanvasMenu(items: MenuItem[], label: string, left: number, top: number): void {
+      // no leading, trailing or doubled separators
+      const rows = items.filter((it, i, all) => it !== 'sep' || (i > 0 && all[i - 1] !== 'sep' && i < all.length - 1));
+      const anchor = h('span', { class: 'caption-menu-anchor', style: `left:${left}px;top:${top}px` });
+      screen.append(anchor);
+      let close = () => {};
+      const menu = h('div', { class: 'chrome-menu canvas-menu', role: 'menu', 'aria-label': label },
+        rows.map((it) => it === 'sep' ? h('div', { class: 'sep', role: 'separator' }) : h('button', {
+          class: 'item', type: 'button', role: it.checked === undefined ? 'menuitem' : 'menuitemcheckbox',
+          'aria-checked': it.checked === undefined ? null : String(it.checked), disabled: !!it.disabled,
+          'aria-haspopup': it.children ? 'menu' : null,
+          onclick: e => {
+            const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); close();
+            if (it.children) showCanvasMenu([{ label: 'Back to canvas actions', run: () => openCanvasMenu(p, x, y) }, 'sep', ...it.children], it.label, r.right, r.top);
+            else it.run();
+            ctx.request();
+          },
+        }, h('span', { 'aria-hidden': 'true' }), it.label, it.children ? h('span', { 'aria-hidden': 'true' }, '›') : it.key ? h('kbd', {}, it.key) : null)));
+      close = popover(anchor, menu, 'below', label, () => anchor.remove());
+      menu.addEventListener('keydown', e => {
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+        const buttons = [...menu.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
+        if (!buttons.length) return;
+        e.preventDefault(); e.stopPropagation();
+        const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+        buttons[next]!.focus();
+      });
+      menu.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
+    }
   }
 
   function selectTool(id: string): void {
@@ -723,7 +745,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       h('h4', {}, t.label, compact && t.key ? h('kbd', { class: 'flyout-key' }, t.key.toUpperCase()) : null),
       h('div', { role: 'menu', 'aria-label': `${t.label} options` }, t.variants!.map((v) =>
         h('button', { class: 'item', type: 'button', role: 'menuitemradio', 'aria-checked': String(v.id === t.variant), onclick: () => { closePopover(); mode.tool = t.id; ctx.setVariant(t.id, v.id); } },
-          glyphEl(v.label, v.glyph), v.label, v.key ? h('kbd', {}, v.key.toUpperCase()) : null)))), compact ? 'left' : 'right', `${t.label} options`);
+          glyphEl(v.label, v.glyph), v.label, v.key ? h('kbd', {}, v.key.toUpperCase()) : null)))), compact && prefs().handed !== 'left' ? 'left' : 'right', `${t.label} options`);
   }
 
   function customize(anchor: HTMLElement): void {
@@ -774,7 +796,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     const items: HTMLElement[] = [];
     const available = railTools();
     const simple = prefs().layout === 'simple' && stage === 'draw';
-    const essentials = new Set(['ink', 'pencil', 'smudge', 'eraser', 'fill', 'pixels', 'tone']);
+    const essentials = new Set(['ink', 'pencil', 'smudge', 'eraser', 'fill', 'select', 'layerpick', 'pixels', 'tone']);
     const visible = simple ? available.filter((t) => essentials.has(t.id) || t.id === mode.tool) : available;
     function toolButton(t: Tool): HTMLElement {
       const v = t.variants?.find((x) => x.id === t.variant);
@@ -820,7 +842,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
     if (simple) {
       const more = h('button', { class: 'tool', type: 'button', 'aria-label': 'More tools', 'aria-haspopup': 'dialog' }, h('span', {}, '⋯'), h('em', {}, 'More'));
       more.addEventListener('click', () => popover(more, h('div', {}, available.filter((t) => !essentials.has(t.id)).map((t) =>
-        h('button', { class: 'item', type: 'button', onclick: () => { closePopover(); selectTool(t.id); } }, glyphEl(t.label, t.glyph), t.label, t.key ? h('kbd', {}, t.key.toUpperCase()) : null))), 'left', 'More tools'));
+        h('button', { class: 'item', type: 'button', onclick: () => { closePopover(); selectTool(t.id); } }, glyphEl(t.label, t.glyph), t.label, t.key ? h('kbd', {}, t.key.toUpperCase()) : null))), prefs().handed === 'left' ? 'right' : 'left', 'More tools'));
       items.push(more);
     }
     toolRail.replaceChildren(...items, opt);
@@ -1007,7 +1029,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   // Secondary view buttons; on narrow screens (iPad portrait) they fold into one View menu so
   // the bar never pushes Export off-screen.
   const headerSpread = spreadButton(studio, page, stage, go);
-  const headerDisplay = displayButton(true, composition);
+  const headerDisplay = displayButton(true, composition, true);
   const headerSimple = stage === 'draw' ? h('button', { class: 'btn simple-toggle', type: 'button', onclick: () => setPrefs({ layout: prefs().layout === 'simple' ? 'studio' : 'simple' }) }, 'Simple / Studio') : null;
   const headerFocus = layoutBtn('⤢', 'Focus layout');
   const barExtras = [headerSpread, headerDisplay,
@@ -1068,7 +1090,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
       exportHeader),
     ctxBar,
     h('div', { class: `work${mode.tools.length ? '' : ' norail'}` }, toolRail, stageEl, insp),
-    rail, top, compactStatus, message.el,
+    rail, top, compactStatus, message.el, mode.compactControls ?? null,
   );
   let inspectorTrigger: HTMLElement | null = null;
   const toggleInspector = (trigger?: HTMLElement) => {
@@ -1092,7 +1114,7 @@ export async function renderDesk(root: HTMLElement, studio: Studio, bookId: stri
   const railOff = placeRailMark(rail, STAGES.indexOf(stage));
   const arriveOff = trail && trail.stage !== stage ? arrive(screen) : () => {};
   if (mode.pane) stageEl.append(paneHost);
-  const idle = autoHideChrome(screen, [top, ctxBar, toolRail, insp, compactStatus, message.el, strip.el, ...(mode.sidebar ? [mode.sidebar] : [])]);
+  const idle = autoHideChrome(screen, [top, ctxBar, toolRail, insp, compactStatus, message.el, strip.el, ...(mode.sidebar ? [mode.sidebar] : []), ...(mode.compactControls ? [mode.compactControls] : [])]);
 
   function applyLayout(): void {
     screen.classList.toggle('classroom', prefs().classroom);

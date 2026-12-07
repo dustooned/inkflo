@@ -6,7 +6,8 @@ import { drawLayerBitmap } from '../render/page';
 import { drawScreenTone } from '../render/tone';
 import type { Panel } from '../geom/carve';
 import { groupLabel, insertIndex, panelForGroup } from '../geom/groups';
-import { askText, confirmDialog, h, seg } from './dom';
+import { askText, h, seg } from './dom';
+import { deleteLayer, isLayerDeleteKey } from './deletelayer';
 
 /**
  * The Layers panel: Over panels, a group per panel (labelled by its number and beat), and
@@ -37,6 +38,9 @@ export interface LayersPanelOptions {
   onView(view: LayerView): void;
   onSelect(layerId: string | null): void;
   onEditTone?(layerId: string): void;
+  onTransfer?(layerId: string): void;
+  onTransform?(layerId: string): void;
+  onDuplicate?(layerId: string): void;
   refresh(): void;
 }
 
@@ -54,6 +58,23 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
   const stack = () => o.onView({ kind: 'stack' });
   const groupName = (g: LayerGroup) => groupLabel(page, panels, g);
   const groupCount = (g: LayerGroup) => g.layers.length + (g.layers.length === 1 ? ' layer' : ' layers');
+  const remove = async (id: string) => {
+    if (!(await deleteLayer(studio, page, id))) return;
+    if (o.active === id) o.onSelect(null);
+    stack();
+    o.refresh();
+  };
+  const keyboard = (host: HTMLElement) => {
+    host.addEventListener('keydown', e => {
+      if (!isLayerDeleteKey(e)) return;
+      const row = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-layer-id]') : null;
+      const id = row?.dataset.layerId ?? (o.view.kind === 'layer' ? o.view.id : o.target === 'layer' ? o.active : null);
+      if (!id) return;
+      e.preventDefault(); e.stopPropagation();
+      void remove(id);
+    });
+    return host;
+  };
 
   /** One undo step that edits groups by id (objects are replaced by snapshots on undo). */
   const edit = (label: string, fn: (groups: LayerGroup[]) => void) => {
@@ -122,6 +143,9 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
       return h('div', { class: 'row' }, h('label', { title: note ?? '' }, box, label));
     };
     return h('div', { class: 'layer-options' },
+      o.onTransform ? h('button', { class: 'item', type: 'button', disabled: l.locked || g.locked, onclick: () => o.onTransform?.(l.id) }, 'Transform layer') : null,
+      o.onTransfer ? h('button', { class: 'item', type: 'button', disabled: l.locked || g.locked, onclick: () => o.onTransfer?.(l.id) }, 'Move to panel…') : null,
+      o.onDuplicate ? h('button', { class: 'item', type: 'button', disabled: l.locked || g.locked, onclick: () => o.onDuplicate?.(l.id) }, 'Duplicate layer') : null,
       l.screenTone && o.onEditTone ? h('button', { class: 'item', type: 'button', onclick: () => o.onEditTone?.(l.id) }, h('span', {}, '▦'), 'Edit screentone') : null,
       h('div', { class: 'row' }, h('label', {}, 'Opacity', opacity)),
       check('Prints', l.prints, (x, v) => (x.prints = v), 'In print and exports'),
@@ -151,13 +175,7 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
         const name = await askText('Rename layer', 'Name', l.name, 'Rename');
         if (name !== null && name.trim()) edit('Rename layer', withLayer(l.id, (x) => (x.name = name.trim())));
       } }, h('span', {}, '✎'), 'Rename'),
-      h('button', { class: 'item', type: 'button', onclick: async () => {
-        const n = l.strokes.length + l.fills.length;
-        if ((n || l.image || l.screenTone) && !(await confirmDialog('Delete layer?', `“${l.name}” is removed from the page. Undo brings it back.`, 'Delete'))) return;
-        if (o.active === l.id) o.onSelect(null);
-        edit('Delete layer', withGroup(g.id, (x) => (x.layers = x.layers.filter((y) => y.id !== l.id))));
-        stack();
-      } }, h('span', {}, '✕'), 'Delete'),
+      h('button', { class: 'item', type: 'button', disabled: l.locked || g.locked, onclick: () => { void remove(l.id); } }, h('span', {}, '✕'), 'Delete'),
     );
   }
 
@@ -194,10 +212,10 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
   }
 
   function subview(title: string, content: HTMLElement): HTMLElement {
-    return h('div', { class: 'layer-subview' },
+    return keyboard(h('div', { class: 'layer-subview' },
       h('header', { class: 'layer-picker-head' },
         h('button', { class: 'icon', type: 'button', 'aria-label': 'Back to layers', onclick: stack }, '←'),
-        h('strong', {}, title)), content);
+        h('strong', {}, title)), content));
   }
   if (o.view.kind === 'groups') return subview(sel.size ? 'Selected group actions' : 'Panel group actions', allMenu());
   if (o.view.kind === 'add' || o.view.kind === 'layer') {
@@ -265,7 +283,7 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
       const type = TYPE_DEFAULTS[l.type].name;
       const status = [l.image ? 'Placed image' : l.screenTone ? (tonesOf(l).length > 1 ? `Screentone, ${tonesOf(l).length} areas` : 'Editable screentone') : l.vector ? 'Vector' : l.name !== type ? type : null, !l.prints ? 'No print' : null, l.lockAlpha ? 'Transparency locked' : null, l.clipBelow ? 'Clipped' : null, l.overFrame ? 'Over frame' : null].filter(Boolean).join(' · ');
       card.append(
-        h('div', { class: `llayer${on ? ' on' : ''}${l.visible ? '' : ' off'}` },
+        h('div', { class: `llayer${on ? ' on' : ''}${l.visible ? '' : ' off'}`, 'data-layer-id': l.id },
           h('button', { class: 'lname layer-select', type: 'button', 'data-focus': 'layer-' + l.id, 'aria-pressed': String(on),
             title: l.image ? 'Position ' + l.name : on ? 'Use the panel under the pen' : 'Draw on ' + l.name,
             onclick: () => { if (on) o.onTarget('auto'); else o.onSelect(l.id); } },
@@ -274,6 +292,8 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
           g.kind === 'panel' ? iconToggle(l.overFrame, '⤒', '⤓', l.overFrame ? `Put ${l.name} back inside the frame` : `Draw ${l.name} over the frame`, () => edit(l.overFrame ? 'Inside frame' : 'Over frame', withLayer(l.id, (x) => (x.overFrame = !x.overFrame)))) : null,
           iconToggle(l.locked, '🔒', '🔓', l.locked ? `Unlock ${l.name}` : `Lock ${l.name}`, () => edit(l.locked ? 'Unlock layer' : 'Lock layer', withLayer(l.id, (x) => (x.locked = !x.locked)))),
           iconToggle(l.visible, '👁', '◌', l.visible ? `Hide ${l.name}` : `Show ${l.name}`, () => edit(l.visible ? 'Hide layer' : 'Show layer', withLayer(l.id, (x) => (x.visible = !x.visible)))),
+          h('button', { class: 'lt layer-delete', type: 'button', 'aria-label': `Delete ${l.name}`, title: `Delete ${l.name} (Delete)`,
+            disabled: l.locked || g.locked, onclick: () => { void remove(l.id); } }, '✕'),
           more),
       );
     }
@@ -283,7 +303,7 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
     page.groups.map((g) => h('option', { value: g.id, selected: g === contextGroup }, groupName(g) + ' · ' + groupCount(g))));
   browse.addEventListener('change', () => o.onContext(browse.value));
   const count = page.groups.reduce((sum, g) => sum + g.layers.length, 0);
-  return h('div', { class: 'layer-stack' },
+  return keyboard(h('div', { class: 'layer-stack' },
     h('div', { class: 'layer-picker-top' },
       h('header', { class: 'layer-picker-head' },
       h('strong', {}, 'Layers'),
@@ -295,8 +315,12 @@ export function layersPanel(o: LayersPanelOptions): HTMLElement {
       o.target === 'layer'
         ? h('p', { class: 'layer-target-detail', role: 'status' }, activeLayer && activeGroup ? groupName(activeGroup) + ' / ' + activeLayer.name : 'Choose a layer below.')
         : h('p', { class: 'layer-target-detail', role: 'status' }, 'Each stroke follows the panel where you begin.'),
+      o.target === 'layer' && activeLayer && activeGroup ? h('div', { class: 'layer-selected-actions' },
+        o.onTransform ? h('button', { class: 'btn', type: 'button', disabled: activeLayer.locked || activeGroup.locked, onclick: () => o.onTransform?.(activeLayer.id) }, 'Transform layer') : null,
+        o.onTransfer ? h('button', { class: 'btn', type: 'button', disabled: activeLayer.locked || activeGroup.locked, onclick: () => o.onTransfer?.(activeLayer.id) }, 'Move to panel…') : null,
+        o.onDuplicate ? h('button', { class: 'btn', type: 'button', disabled: activeLayer.locked || activeGroup.locked, onclick: () => o.onDuplicate?.(activeLayer.id) }, 'Duplicate layer') : null) : null,
       h('div', { class: 'layer-control' }, h('span', {}, 'Show'),
         seg<LayerScope>([{ id: 'context', label: 'Context' }, { id: 'all', label: 'All layers' }], o.scope, o.onScope, 'Layer view')),
       o.scope === 'context' ? browse : null)),
-    list);
+    list));
 }

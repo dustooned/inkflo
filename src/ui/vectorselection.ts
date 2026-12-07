@@ -216,6 +216,16 @@ export function vectorSelection(ctx: DeskCtx, layersIn: (polygon: Pt[], from: Pt
       return true;
     },
     hasSelection: () => !!current(),
+    selectLayer(layer: Layer): boolean {
+      if (xf.dragging()) return false;
+      clear();
+      const match = findLayer(page, layer.id);
+      if (!match || !layer.vector || !layer.strokes.length || layer.locked || match.group.locked || !layer.visible || !match.group.visible) return false;
+      selected = { id: layer.id, source: layer.strokes, indices: new Set(layer.strokes.map((_, index) => index)), place: placement(layer.id) };
+      xf.start(boxFromBounds(boundsOf(selected.source, selected.indices)));
+      ctx.chrome(); ctx.request();
+      return true;
+    },
     /** Add or Subtract is on, so a press draws on the selection instead of grabbing the box. */
     wantsPress: () => selMode !== 'replace' && !!current(),
     /** Select the other lines on the layer. */
