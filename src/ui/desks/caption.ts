@@ -22,6 +22,7 @@ import { closePopover, popover } from '../popover';
 import { openStyleSheet } from '../stylesheet';
 import { balloonSwatch } from '../balloonswatch';
 import { typeTool } from '../typetool';
+import { requestedTextFrame } from '../printchecks';
 
 type Grab = { kind: 'body' } | { kind: 'rotate'; angle: number } | { kind: 'tail'; index: number } | { kind: 'bend'; index: number } | { kind: 'size'; side: ResizeSide; box: Bounds; minimum: Pt };
 
@@ -1142,5 +1143,11 @@ export function captionDesk(ctx: DeskCtx): DeskMode {
     );
   }
 
+  const requested = requestedTextFrame(book, page);
+  if (requested) {
+    type.select(requested);
+    mode.tool = 'type';
+    queueMicrotask(() => { ctx.openInspector(); ctx.request(); });
+  }
   return mode;
 }

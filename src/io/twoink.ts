@@ -1,7 +1,7 @@
 import type { Studio } from '../app/studio';
 import { sheetOf, type Book, type Page } from '../doc/model';
 import { crc32, writeZip, type ZipFile } from '../engine/io/zip';
-import { lettersReady } from '../render/fonts';
+import { pageFontsReady } from '../render/fonts';
 import { renderPage } from '../render/page';
 import { encodePng, makeCanvas } from './canvasops';
 import type { Progress } from './exports';
@@ -81,7 +81,7 @@ async function renderSource(studio: Studio, book: Book, page: Page, dpi: number)
   const art = studio.ensureArt(page);
   try {
     await studio.residency.pin(art);
-    await lettersReady(page.balloons.map((l) => l.cap));
+    await pageFontsReady(page);
     const c = makeCanvas(Math.max(1, Math.round(page.widthIn * dpi)), Math.max(1, Math.round(page.heightIn * dpi)));
     renderPage(c.getContext('2d', { willReadFrequently: true })!, page, art, { scale: dpi, printOnly: true, whitePaper: true, sheet: sheetOf(book) });
     return c;

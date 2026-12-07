@@ -1,5 +1,9 @@
 # Build status
 
+## Text overflow and print review, 2026-12-03
+
+Independent text frames now report too-wide words and insufficient first-line height, preserve full graphemes in drop caps, and honor vertical padding. Print and Easy/Advanced print-export review flag overflow and open the exact frame in Caption. Measurement shares renderer font/tracking logic, and page exporters wait for bundled text faces. See [TEXT-OVERFLOW.md](TEXT-OVERFLOW.md) for scope and verification. Linked text stories remain separate future work.
+
 Where the app stands against [BUILD-HANDOFF.md](BUILD-HANDOFF.md). Updated 2026-11-29.
 
 Run it with `npm run dev`, then open `http://localhost:5190`. The engine self-check is at

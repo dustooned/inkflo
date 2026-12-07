@@ -1,7 +1,7 @@
 import type { Studio } from '../app/studio';
 import type { Book } from '../doc/model';
 import { writeZip, type ZipFile } from '../engine/io/zip';
-import { lettersReady } from '../render/fonts';
+import { pageFontsReady } from '../render/fonts';
 import type { Progress } from './exports';
 import { browserDeflate, PdfDoc, PdfPage } from './pdf';
 import { pageAltFor } from './publishkit';
@@ -40,7 +40,7 @@ export async function exportPublishing(studio: Studio, range: PageRange, dpi: nu
     const entry = plan.entries[index]!;
     progress(`Preparing publishing page ${entry.page} (${index + 1} of ${plan.pages.length})…`);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    await lettersReady(page.balloons.map((letter) => letter.cap));
+    await pageFontsReady(page);
     const art = studio.ensureArt(page);
     try {
       await studio.residency.pin(art);

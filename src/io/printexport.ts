@@ -6,7 +6,7 @@ import { writeZip, type ZipFile } from '../engine/io/zip';
 import { groupLabel } from '../geom/groups';
 import { derivePanels } from '../geom/carve';
 import { bookletSheets, checkCount, coverLayout, miniZineCells, printOrder, printOf, readerSpreads } from '../geom/printkinds';
-import { lettersReady } from '../render/fonts';
+import { pageFontsReady } from '../render/fonts';
 import { drawLayerBitmap, renderPage } from '../render/page';
 import { drawLayerAsTone } from '../render/tone';
 import { encodePng, makeCanvas } from './canvasops';
@@ -55,7 +55,7 @@ export async function renderSeparation(page: Page, art: PageArt | null, dpi: num
   const c = makeCanvas(Math.round(page.widthIn * dpi), Math.round(page.heightIn * dpi));
   const g = c.getContext('2d')!;
   const sheet = sheetOf(book);
-  if (sep === 'all' || sep === 'lettering') await lettersReady(page.balloons.map((l) => l.cap));
+  if (sep === 'all' || sep === 'lettering') await pageFontsReady(page);
   if (sep === 'all') {
     renderPage(g, page, art, { scale: dpi, printOnly: true, sheet });
     return c;
@@ -161,7 +161,7 @@ export async function exportPrintPdf(studio: Studio, opt: PrintOptions, progress
         let canvas: HTMLCanvasElement;
         if (slot !== null && bleedPx && page.layout?.panelTransforms?.length) {
           const art = artOf(page);
-          await lettersReady(page.balloons.map((l) => l.cap));
+          await pageFontsReady(page);
           canvas = makeCanvas(Math.round(page.widthIn * dpi) + bleedPx * 2, Math.round(page.heightIn * dpi) + bleedPx * 2);
           const g = canvas.getContext('2d')!;
           g.fillStyle = page.layout.gutterPaper ?? '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);
@@ -282,7 +282,7 @@ export async function exportCoverPdf(studio: Studio, opt: CoverOptions, progress
     for (const [label, page, isFront] of [['front', front, true], ['back', back, false]] as const) {
       progress(`Drawing the ${label} cover…`);
       await yieldToUi();
-      await lettersReady(page.balloons.map((l) => l.cap));
+      await pageFontsReady(page);
       const right = isFront === frontIsRight;
       const canvas = dropSide(withBleed(await renderSeparation(page, artOf(page), dpi, book, 'all'), outerPx), right ? 'left' : 'right', outerPx);
       const img = await pdfImage(doc, canvas);

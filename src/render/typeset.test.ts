@@ -55,4 +55,40 @@ describe('type frames', () => {
     expect(l.lines[0]!.words.map((w) => w.text)).toEqual(['THE', 'END']);
     expect(l.lines[0]!.y).toBeGreaterThan(60);
   });
+
+  it('reports horizontal clipping even when later lines fit', () => {
+    const text = 'averylongunbreakableword'.repeat(5) + '\nshort';
+    const f = frame({ w: 1, h: 3, size: 16, text });
+    const l = layoutType(f, S, measure);
+    expect(l.overset).toBe(true);
+    expect(l.lines.at(-1)!.words[0]!.text).toBe('short');
+    expect(f.text).toBe(text);
+  });
+
+  it('does not place a first baseline into a too-short padded frame or column', () => {
+    for (const columns of [1, 2, 3]) {
+      const l = layoutType(frame({ h: 0.03, size: 16, columns, text: 'MMMM' }), S, measure);
+      expect(l.overset).toBe(true);
+      expect(l.lines).toHaveLength(0);
+    }
+    const f = frame({ h: 0.4, padding: 0.15, size: 16, text: 'Hello' });
+    expect(layoutType(f, S, measure).overset).toBe(true);
+    const fitting = layoutType(frame({ h: 1, padding: 0.15, size: 16, text: 'Hi' }), S, measure);
+    expect(fitting.overset).toBe(false);
+    expect(fitting.lines[0]!.y).toBeCloseTo(16 + 0.15 * S);
+  });
+
+  it.each(['😀', 'e\u0301', '👩🏽‍🎨'])('keeps the complete %s grapheme in the drop cap', (first) => {
+    const text = first + 'clair hello';
+    const f = frame({ w: 8, h: 4, text, size: 12, dropCap: 3 });
+    const l = layoutType(f, S, measure);
+    expect(l.drop?.text).toBe(first);
+    expect(l.lines[0]!.words[0]!.text).toBe('clair');
+    expect(f.text).toBe(text);
+  });
+
+  it('warns when a drop cap exceeds the frame height or width', () => {
+    expect(layoutType(frame({ w: 2, h: 0.3, text: 'Hello', size: 16, dropCap: 4 }), S, measure).overset).toBe(true);
+    expect(layoutType(frame({ w: 0.1, h: 2, text: 'Hello', size: 16, dropCap: 4 }), S, measure).overset).toBe(true);
+  });
 });
