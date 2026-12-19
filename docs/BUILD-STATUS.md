@@ -1,5 +1,14 @@
 # Build status
 
+## Student privacy page, 2026-12-19
+
+- `public/privacy/index.html`: what is saved, erasing on a shared computer, what goes into exported
+  files, the host's logs, notes for schools. Linked with Accessibility from the home footer, `/ada/` and
+  the manual's About. Update it whenever stored or exported data changes.
+- Basis: source check (only same-origin requests; IndexedDB, localStorage, offline cache; imported
+  pictures re-encoded as PNG) and a live run of inkflo.xyz (one host, no cookies, no non-GET requests).
+- Checks: `a11y` covers the page light and dark. Full e2e runs in CI. Not legally reviewed.
+
 ## Every panel scanned for accessibility, and the keyboard keeps its place, 2026-12-18
 
 - A crawl opened about 150 states (nested menus, dialogs, tool settings, right-click menus, export

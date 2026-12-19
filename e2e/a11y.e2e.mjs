@@ -120,7 +120,7 @@ describe('accessibility', () => {
   });
 
   // ---- the checks a college reviewer does by hand ----
-  for (const path of ['', 'ada/index.html', 'manual/index.html']) {
+  for (const path of ['', 'ada/index.html', 'privacy/index.html', 'manual/index.html']) {
     for (const colorScheme of ['light', 'dark']) {
       it(`${path || 'home'} (${colorScheme}) has no axe violations and skips no heading level`, async () => {
         const context = await browser.newContext({ colorScheme, reducedMotion: 'reduce' });
