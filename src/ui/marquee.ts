@@ -40,6 +40,7 @@ export function createMarquee(ctx: DeskCtx, finish: (poly: Pt[], from: Pt) => vo
     ctx.chrome(); ctx.request();
   };
   const closePolygon = () => { if (draft?.shape === 'polygon' && draft.path.length >= 3) complete(draft.path, draft.path[0]!); };
+  const canClosePolygon = () => draft?.shape === 'polygon' && draft.path.length >= 3;
   function edges(): EdgeMap {
     const { page, art } = ctx;
     const scale = Math.min(ctx.book.dpi, 1100 / Math.max(page.widthIn, page.heightIn));
@@ -88,10 +89,11 @@ export function createMarquee(ctx: DeskCtx, finish: (poly: Pt[], from: Pt) => vo
       complete(poly, from);
     },
     hover(p: Pt) { if (draft?.shape === 'polygon') draft.tip = p; },
+    canClosePolygon,
     closePolygon,
     controls() {
       if (draft?.shape !== 'polygon') return [];
-      return [h('button', { class: 'btn primary', type: 'button', disabled: draft.path.length < 3, onclick: closePolygon }, 'Close polygon'),
+      return [h('button', { class: 'btn primary', type: 'button', disabled: !canClosePolygon(), onclick: closePolygon }, 'Close polygon'),
         h('button', { class: 'btn', type: 'button', onclick: () => { clear(); ctx.chrome(); ctx.request(); } }, 'Cancel polygon')];
     },
     overlay(g: CanvasRenderingContext2D, scale: number) {
