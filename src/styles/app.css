@@ -282,11 +282,11 @@ dialog footer { padding: 12px 20px 16px; display: flex; gap: 8px; justify-conten
 .lgroup.sel { outline: 2px solid var(--focus); outline-offset: -2px; }
 .llayer { margin: 3px; padding: 0 3px 0 6px; }
 .llayer.on { background: var(--pressed); color: var(--pressed-text); }
-.lgroup.off .lname, .llayer.off .lname { opacity: .65; }
+.lgroup.off .lname, .llayer.off .lname { opacity: .8; }
 .layers .lname { flex: 1; min-width: 0; text-align: left; padding: 5px 3px; font-size: var(--fs-sm); border-radius: var(--r-2); }
 .layers .layer-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lgroup .lname { font-weight: 650; }
-.layers .lname small { display: block; font-size: var(--fs-xs); line-height: 1.2; opacity: .75; font-weight: 450; }
+.layers .lname small { display: block; font-size: var(--fs-xs); line-height: 1.2; opacity: .85; font-weight: 450; }
 .layer-select { display: flex; align-items: center; gap: 7px; }
 .layer-text { min-width: 0; }
 .layers .ltype { display: grid; place-items: center; width: 29px; height: 29px; flex: none; border: 1px solid var(--line-2); border-radius: var(--r-3); background: var(--field); color: var(--text); }
@@ -308,7 +308,7 @@ dialog footer { padding: 12px 20px 16px; display: flex; gap: 8px; justify-conten
 .brushitem:hover, .brushitem:focus-visible { background: var(--btn); }
 .brushitem[aria-pressed="true"] { background: var(--pressed); color: var(--pressed-text); }
 .brushitem .bname { flex: 1; display: flex; flex-direction: column; font-size: var(--fs-sm); font-weight: 600; min-width: 0; }
-.brushitem .bname small { font-weight: 400; font-size: var(--fs-xs); opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brushitem .bname small { font-weight: 400; font-size: var(--fs-xs); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brushitem img { background: #FFFDF7; border-radius: var(--r-2); border: 1px solid var(--line-2); flex: none; }
 .brushbtn { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 dialog.brushstudio { width: min(600px, calc(100vw - 32px)); }
@@ -1185,7 +1185,7 @@ dialog.gesture-dialog { width: min(760px, calc(100vw - 32px)); }
 .gesture-row.fixed { grid-template-columns: minmax(120px, 190px) 1fr auto; }
 .gesture-spec kbd { font: 500 var(--fs-sm)/1 var(--mono); padding: 3px 6px; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--btn); }
 .gesture-spec em { font-size: var(--fs-sm); opacity: .8; }
-.gesture-fixed { font-size: var(--fs-xs); opacity: .55; }
+.gesture-fixed { font-size: var(--fs-xs); opacity: .75; }
 .gesture-on { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
 .gesture-actions { display: inline-flex; gap: 6px; min-width: 112px; justify-content: flex-end; }
 @media (max-width: 560px) {

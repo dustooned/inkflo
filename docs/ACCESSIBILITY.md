@@ -47,6 +47,9 @@ Levels: **Supports**, **Partially Supports**, **Does Not Support**, **Not Evalua
 - axe-core 4 with the `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa` rules, run on the book
   view and on all five desks, closed and with every menu and popover open. Zero violations. The test is
   `e2e/a11y.e2e.mjs` and runs on every pull request.
+- One-time deep crawl (2026-12-18): menus inside menus, dialogs, tool settings, right-click menus, export formats and page templates, in all four interface layouts, at phone width and on the example comic. Zero violations after fixes.
+- Automated check (2026-12-18) that closing a menu or dialog, or choosing from one, returns keyboard focus to what opened it. The test is
+  `e2e/keyboard-focus.e2e.mjs` and runs on every pull request.
 - Automated keyboard walk of each desk: every Tab stop is visible, named and shows focus. The export
   dialog keeps focus and closes on Escape.
 - The library, this statement and the manual get the same axe rules in light and dark, plus a check that no heading level is skipped.
@@ -88,7 +91,7 @@ Levels: **Supports**, **Partially Supports**, **Does Not Support**, **Not Evalua
 | 2.3.1 Three Flashes | Not Evaluated | The app adds no flashing UI. Exported animation is the author's own content. |
 | 2.4.1 Bypass Blocks | Supports | Each desk has a "Skip to the page" button first in Tab order, a main landmark and headings. |
 | 2.4.2 Page Titled | Supports | The title names the screen, desk and page. |
-| 2.4.3 Focus Order | Supports | |
+| 2.4.3 Focus Order | Supports | Fixed 2026-12-18: closing a window or choosing from a menu could drop focus at the top of the page. |
 | 2.4.4 Link Purpose (In Context) | Supports | |
 | 2.4.5 Multiple Ways | Not Applicable | Single-page app. |
 | 2.4.6 Headings and Labels | Supports | |
@@ -121,7 +124,7 @@ Levels: **Supports**, **Partially Supports**, **Does Not Support**, **Not Evalua
 ### Principle 4: Robust
 | Criterion | Level | Notes |
 |---|---|---|
-| 4.1.2 Name, Role, Value | Supports | axe passes on all screens tested. |
+| 4.1.2 Name, Role, Value | Supports | axe passes on all screens tested. Fixed 2026-12-18: names of two dialogs, roles of the gestures table. |
 | 4.1.3 Status Messages | Partially Supports | Save state and toasts use live regions. Not every status change is announced. |
 
 (WCAG 2.2 removed 4.1.1 Parsing.)

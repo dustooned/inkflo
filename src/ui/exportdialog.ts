@@ -435,7 +435,7 @@ export function openExport(studio: Studio, start: Tab = 'files', open: ExportOpe
     const from = Math.min(site.range.from, site.range.to);
     const to = Math.max(site.range.from, site.range.to);
     const count = to - from + 1;
-    const thumbs = h('div', { class: 'spread-links', 'aria-label': 'First pages of the website' });
+    const thumbs = h('div', { class: 'spread-links', role: 'group', 'aria-label': 'First pages of the website' });
     for (let i = from - 1; i < Math.min(to, from + 2); i++) {
       const slot = h('div', {});
       thumbs.append(slot);

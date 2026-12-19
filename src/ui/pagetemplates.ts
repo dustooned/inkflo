@@ -89,7 +89,7 @@ export function openPageTemplates(page: Page, apply: (template: PageTemplate) =>
       preview.setAttribute('aria-hidden', 'true');
       const count = derivePanels(example).length;
       return h('div', { class: 'template-card' },
-        h('button', { type: 'button', 'aria-label': 'Use ' + template.name, onclick: async () => {
+        h('button', { type: 'button', onclick: async () => {
           if (editing && page.cuts.length && !(await confirmDialog('Replace this page layout?', 'The new layout changes the cuts and panel style. Undo restores the previous layout.', 'Use template'))) return;
           modal.close('use');
           apply(template);

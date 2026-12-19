@@ -62,7 +62,7 @@ export function openModal<Id extends string = string>(options: ModalOptions<Id>)
   const content = h('div', { class: options.contentClass ? `content ${options.contentClass}` : 'content' });
   const parts = options.content === undefined ? [] : Array.isArray(options.content) ? options.content : [options.content];
   for (const c of parts) content.append(typeof c === 'string' ? h('p', { class: 'note' }, c) : c);
-  const dialog = h('dialog', { class: options.className, 'aria-label': options.ariaLabel }, h('header', {}, h('h2', {}, options.title), options.detail), content);
+  const dialog = h('dialog', { class: options.className, 'aria-label': options.ariaLabel ?? options.title }, h('header', {}, h('h2', {}, options.title), options.detail), content);
 
   let resolve!: (id: Id) => void;
   const done = new Promise<Id>((r) => { resolve = r; });

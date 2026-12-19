@@ -10,12 +10,14 @@ import { renderHome } from './ui/home';
 import { applyTheme } from './ui/prefs';
 import { installBrowserZoomGuard } from './ui/browserzoom';
 import { installAffordances } from './ui/affordances';
+import { installFocusKeeper } from './ui/focuskeeper';
 import { registerOffline } from './app/offline';
 
 /** Hash routes: #home, #home/:bin, #book/:id, #desk/:book/:page/:desk. */
 async function boot(): Promise<void> {
   applyTheme();
   installAffordances();
+  installFocusKeeper();
   installBrowserZoomGuard();
   registerOffline();
   const root = document.getElementById('app')!;

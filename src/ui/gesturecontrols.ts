@@ -31,21 +31,21 @@ export function openGestureControls(): void {
 
   function row(b: Binding): HTMLElement {
     const listening = capturing === b.id;
-    const spec = h('span', { class: 'gesture-spec' }, listening
+    const spec = h('span', { class: 'gesture-spec', role: 'cell' }, listening
       ? h('em', {}, 'Press the new keys… Esc cancels')
       : b.input === 'key' ? h('kbd', {}, formatSpec(b.spec, mac)) : b.spec);
-    const sentence = h('span', { class: 'gesture-sentence' }, b.enabled ? `${plain(b.id)}.` : `${plain(b.id)} (off)`);
-    if (!b.adjustable) return h('div', { class: 'gesture-row fixed', role: 'row' }, spec, sentence, h('span', { class: 'gesture-fixed' }, 'Fixed'));
+    const sentence = h('span', { class: 'gesture-sentence', role: 'cell' }, b.enabled ? `${plain(b.id)}.` : `${plain(b.id)} (off)`);
+    if (!b.adjustable) return h('div', { class: 'gesture-row fixed', role: 'row' }, spec, sentence, h('span', { class: 'gesture-fixed', role: 'cell' }, 'Fixed'));
     const on = h('input', { type: 'checkbox', checked: b.enabled, 'aria-label': `${plain(b.id)}: on` });
     on.addEventListener('change', () => { gesturePrefs.set(b.id, { enabled: on.checked }); status.textContent = ''; });
-    const actions = h('span', { class: 'gesture-actions' });
+    const actions = h('span', { class: 'gesture-actions', role: 'cell' });
     if (b.input === 'key') {
       actions.append(h('button', { class: 'btn', type: 'button', onclick: () => { capturing = listening ? null : b.id; status.textContent = ''; render(); } }, listening ? 'Cancel' : 'Change'));
     }
     if (b.rebound) {
       actions.append(h('button', { class: 'btn', type: 'button', 'aria-label': `Reset: ${plain(b.id)}`, onclick: () => { gesturePrefs.reset(b.id); status.textContent = ''; } }, 'Reset'));
     }
-    return h('div', { class: 'gesture-row', role: 'row' }, spec, sentence, h('label', { class: 'gesture-on' }, on, 'On'), actions);
+    return h('div', { class: 'gesture-row', role: 'row' }, spec, sentence, h('span', { role: 'cell' }, h('label', { class: 'gesture-on' }, on, 'On')), actions);
   }
 
   function render(): void {
@@ -53,7 +53,7 @@ export function openGestureControls(): void {
     body.replaceChildren(...GROUPS.flatMap((g) => {
       const rows = all.filter((b) => b.surface === g.id);
       if (!rows.length) return [];
-      return [h('section', { class: 'gesture-group', role: 'table', 'aria-label': g.label }, h('h3', {}, g.label), rows.map(row))];
+      return [h('section', { class: 'gesture-group' }, h('h3', {}, g.label), h('div', { role: 'table', 'aria-label': g.label }, rows.map(row)))];
     }));
   }
 

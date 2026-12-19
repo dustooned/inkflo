@@ -51,7 +51,7 @@ export function popover(anchor: HTMLElement, content: HTMLElement, side: 'right'
   document.addEventListener('pointerdown', onDown, true);
   document.addEventListener('keydown', onKey, true);
   open = { el, close };
-  (el.querySelector('button, input, select') as HTMLElement | null)?.focus();
+  [...el.querySelectorAll<HTMLElement>('button, input, select')].find((c) => c.getClientRects().length && !(c as HTMLButtonElement).disabled)?.focus();
   return close;
 }
 
