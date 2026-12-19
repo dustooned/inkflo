@@ -1,0 +1,200 @@
+/*
+ * Design tokens (PLAN §4). Every UI colour comes from here; nothing in app.css hard-codes one.
+ * Light = the printer's desk. Dark = the "Night desk": warm graphite, ink-on-black, not inverted.
+ * The page itself always stays paper (render/page.ts) so art is judged on its real colour.
+ *
+ * Theme: <html data-theme="light|dark"> forces one; no attribute follows the system.
+ */
+
+/* The interface font: one variable file covers every weight the app uses (licence in public/fonts). */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/InterVariable.ttf') format('truetype');
+}
+
+:root {
+  color-scheme: light;
+  --tap: 44px;
+  /* Motion: one curve, no bounce. Only transform and opacity animate. Reduced motion zeroes the lot. */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --t-pill: 220ms;
+  --t-arrive: 160ms;
+  --t-stage: 180ms;
+  --stagger: 25ms;
+  --bar: 44px;
+  --bar-2: 88px;
+  --gap: 8px;
+  --gap-group: 14px;
+  --hairline: 1px;
+  --sidebar: 56px;
+  --msg: 18px;
+  --msg-tool: 32px;
+  --radius: 12px;
+  --blur: 20px;
+  /* type ramp: the only sizes the interface uses */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 17px;
+  --fs-2xl: 20px;
+  --fs-3xl: 24px;
+  --type-1: 12px;
+  --type-2: 13px;
+  --type-3: 15px;
+  --type-4: 17px;
+  --type-5: 20px;
+  --ui-scale: 1;
+  /* control kit: three heights, one type scale, two radii (UI audit P1) */
+  --ctl-sm: 32px;
+  --ctl: 36px;
+  --ctl-touch: 44px;
+  /* radius ramp: the only corner sizes the interface uses */
+  --r-1: 4px;
+  --r-2: 6px;
+  --r-3: 8px;
+  --r-4: 12px;
+  --r-5: 16px;
+  --r-pill: 999px;
+  --r: 8px;
+  --r-lg: 12px;
+  --t-xs: 11px;
+  --t-sm: 12px;
+  --t-md: 13px;
+  --t-lg: 15px;
+  --t-xl: 18px;
+  /* palette (PLAN §4) */
+  --paper: #ede6d8;
+  --paper-lift: #f7f2e8;
+  --ink: #191a1f;
+  --ink-soft: #4a4c55;
+  --rule: #c9bfa9;
+  --spot-red: #b8432f;
+  --spot-ochre: #a8762a;
+  --spot-teal: #2f6f7e;
+  --graphite: #5e5f68;
+  --spot-green: #3e6b3a;
+
+  /* semantic */
+  --bg: #ede6d8;
+  --surface: #f5efe3;
+  --surface-2: #f1ebdf;
+  --surface-float: rgba(247, 242, 232, 0.94);
+  --field: #fffdf7;
+  --text: #191a1f;
+  --text-soft: #4a4c55;
+  --text-faint: #6b624b;
+  --line: #c9bfa9;
+  --line-2: #e2d8c4;
+  /* the edge of a field, box or select: 3:1 on every surface (WCAG 1.4.11) */
+  --ctl-edge: #857a62;
+  /* the arrow on every dropdown */
+  --select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235c5443' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --btn: rgba(255, 255, 255, 0.55);
+  --btn-hover: #b9ac8e;
+  --primary: #191a1f;
+  --primary-text: #f7f2e8;
+  --pressed: #191a1f;
+  --pressed-text: #f7f2e8;
+  --dot: #d8ccb3;
+  --dot-wip: #c5a361;
+  --focus: #2f5fa8;
+  --shadow: 0 1px 2px rgba(25, 26, 31, 0.1), 0 18px 40px -22px rgba(25, 26, 31, 0.55);
+
+  /* the board around the page */
+  --board: #d9d0bd;
+  --board-grid: rgba(25, 26, 31, 0.1);
+  --board-vignette: rgba(120, 104, 74, 0.18);
+  --page-shadow: rgba(25, 26, 31, 0.36);
+
+  /* desk accents */
+  --acc-script: #7d5818;
+  --acc-layout: #2f6f7e;
+  --acc-draw: #5e5f68;
+  --acc-caption: #b8432f;
+  --acc-print: #3e6b3a;
+
+  --ui: Inter, 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+/* the same dark values twice: once for "follow the system", once for "dark chosen" */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #19181b;
+    --surface: #222125;
+    --surface-2: #1e1d21;
+    --surface-float: rgba(34, 33, 37, 0.94);
+    --field: #2b2a2f;
+    --text: #ece6da;
+    --text-soft: #b4ad9f;
+    --text-faint: #8f887b;
+    --line: #3b3935;
+    --line-2: #2f2e2b;
+    --ctl-edge: #7d786f;
+    --select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c9c1b2' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    --btn: rgba(255, 255, 255, 0.05);
+    --btn-hover: #6a655b;
+    --primary: #ece6da;
+    --primary-text: #19181b;
+    --pressed: #ece6da;
+    --pressed-text: #19181b;
+    --dot: #4a4741;
+    --dot-wip: #b08b45;
+    --focus: #3f7bdc;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -22px rgba(0, 0, 0, 0.9);
+    --board: #141316;
+    --board-grid: rgba(236, 230, 218, 0.07);
+    --board-vignette: rgba(0, 0, 0, 0.45);
+    --page-shadow: rgba(0, 0, 0, 0.6);
+    --acc-script: #d6a14e;
+    --acc-layout: #5bb0c2;
+    --acc-draw: #b3b4bd;
+    --acc-caption: #e6765f;
+    --acc-print: #79b86f;
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #19181b;
+  --surface: #222125;
+  --surface-2: #1e1d21;
+  --surface-float: rgba(34, 33, 37, 0.94);
+  --field: #2b2a2f;
+  --text: #ece6da;
+  --text-soft: #b4ad9f;
+  --text-faint: #8f887b;
+  --line: #3b3935;
+  --line-2: #2f2e2b;
+  --ctl-edge: #7d786f;
+  --select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c9c1b2' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --btn: rgba(255, 255, 255, 0.05);
+  --btn-hover: #6a655b;
+  --primary: #ece6da;
+  --primary-text: #19181b;
+  --pressed: #ece6da;
+  --pressed-text: #19181b;
+  --dot: #4a4741;
+  --dot-wip: #b08b45;
+  --focus: #3f7bdc;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -22px rgba(0, 0, 0, 0.9);
+  --board: #141316;
+  --board-grid: rgba(236, 230, 218, 0.07);
+  --board-vignette: rgba(0, 0, 0, 0.45);
+  --page-shadow: rgba(0, 0, 0, 0.6);
+  --acc-script: #d6a14e;
+  --acc-layout: #5bb0c2;
+  --acc-draw: #b3b4bd;
+  --acc-caption: #e6765f;
+  --acc-print: #79b86f;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 var(--ui);
+}

@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>inkflo manual</title>
+<meta name="description" content="How to make comics with inkflo: every desk and tool explained with the craft and history behind it.">
+<style>
+:root {
+  --bg: #f4efe4; --surface: #fbf8f1; --text: #1d1e22; --soft: #55575f; --faint: #63656c; --line: #ddd4c3;
+  --accent: #2f6f7e; --script: #8a5d17; --layout: #2f6f7e; --draw: #3e6b3a; --caption: #b8432f; --print: #5b4a8a;
+  --note: #f1e9d6; --code: #ece4d2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #18181b; --surface: #202024; --text: #ecebe6; --soft: #b5b3ac; --faint: #8b8a86; --line: #34343a;
+    --accent: #6cb3c2; --script: #d7a65a; --layout: #6cb3c2; --draw: #8cbf7f; --caption: #e78a74; --print: #ab9be0;
+    --note: #2a2824; --code: #2d2c2a;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 16px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+.layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; }
+nav.toc { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 24px 18px; border-right: 1px solid var(--line); }
+nav.toc .brand { font: italic 26px/1 "Iowan Old Style", "Palatino Linotype", Georgia, serif; margin: 0 0 4px; }
+nav.toc p { margin: 0 0 14px; color: var(--soft); font-size: 13px; }
+nav.toc input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
+nav.toc ol { list-style: none; padding: 0; margin: 14px 0 0; font-size: 14px; }
+nav.toc li { margin: 2px 0; }
+nav.toc li a { display: block; padding: 4px 8px; border-radius: 6px; text-decoration: none; color: var(--text); }
+nav.toc li a:hover { background: var(--surface); }
+nav.toc li.sub a { padding-left: 22px; color: var(--soft); font-size: 13px; }
+main { padding: 32px 40px 80px; min-width: 0; }
+h1 { font: 500 40px/1.1 "Iowan Old Style", "Palatino Linotype", Georgia, serif; margin: 0 0 8px; }
+h2 { font: 500 28px/1.2 "Iowan Old Style", "Palatino Linotype", Georgia, serif; margin: 56px 0 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+h2 .desk { display: inline-block; font: 650 11px/1 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--surface); background: var(--accent); padding: 4px 8px; border-radius: 4px; vertical-align: middle; margin-right: 10px; }
+h3 { font-size: 18px; margin: 28px 0 6px; }
+p, li { max-width: 72ch; }
+.lead { font-size: 18px; color: var(--soft); max-width: 64ch; }
+.history { background: var(--note); border-left: 4px solid var(--accent); padding: 10px 16px; border-radius: 0 8px 8px 0; margin: 14px 0; max-width: 72ch; }
+.history::before { content: "From comics history"; display: block; font: 650 11px/1.8 system-ui; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.tip { background: var(--surface); border: 1px solid var(--line); padding: 10px 16px; border-radius: 8px; margin: 14px 0; max-width: 72ch; }
+.tip::before { content: "Try this"; display: block; font: 650 11px/1.8 system-ui; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; background: var(--code); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 2px 6px; }
+table { border-collapse: collapse; margin: 12px 0; font-size: 14px; max-width: 72ch; width: 100%; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.flow { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0; padding: 0; list-style: none; }
+.flow li { padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 600; font-size: 14px; }
+.flow li::after { content: " →"; color: var(--faint); }
+.flow li:last-child::after { content: ""; }
+section[hidden] { display: none; }
+.nohits { color: var(--soft); font-style: italic; }
+#script .desk { background: var(--script); } #layout .desk { background: var(--layout); } #draw .desk, #collage .desk { background: var(--draw); }
+#caption .desk { background: var(--caption); } #print .desk, #export .desk { background: var(--print); }
+.back { display: inline-block; margin-bottom: 18px; font-size: 14px; }
+@media (max-width: 820px) {
+  main table { display: block; overflow-x: auto; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  nav.toc { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  main { padding: 20px 16px 60px; }
+  h1 { font-size: 32px; }
+}
+@media print {
+  nav.toc, .back { display: none; }
+  .layout { display: block; }
+  body { background: #fff; color: #000; }
+  h2 { break-before: page; border: 0; }
+  .history, .tip { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="Manual contents">
+  <p class="brand">inkflo</p>
+  <p>The manual: how to make a comic, desk by desk, and why comics are made this way.</p>
+  <label><span class="visually-hidden" hidden>Search the manual</span><input id="q" type="search" placeholder="Search the manual" aria-label="Search the manual"></label>
+  <ol id="toc">
+    <li><a href="#about">About inkflo</a></li>
+    <li><a href="#start">1. Welcome</a></li>
+    <li class="sub"><a href="#workflow">The five desks</a></li>
+    <li class="sub"><a href="#books">Books, pages and saving</a></li>
+    <li class="sub"><a href="#import-pages">Importing PDF, PSD and images</a></li>
+    <li class="sub"><a href="#strips">Comic strips and your Artist mark</a></li>
+    <li><a href="#script">2. Script</a></li>
+    <li><a href="#layout">3. Layout</a></li>
+    <li class="sub"><a href="#knife">The Knife and Auto Shape</a></li>
+    <li class="sub"><a href="#grids">Grids, presets and rhythm</a></li>
+    <li class="sub"><a href="#panel-tools">Moving and shaping panels</a></li>
+    <li><a href="#draw">4. Draw</a></li>
+    <li class="sub"><a href="#layers">Layers and groups</a></li>
+    <li class="sub"><a href="#drawing-tools">Drawing tools</a></li>
+    <li class="sub"><a href="#colour">Colour and fills</a></li>
+    <li class="sub"><a href="#tone">Screentone and comic lines</a></li>
+    <li class="sub"><a href="#selecting">Selecting and transforming</a></li>
+    <li class="sub"><a href="#outline">Outlines</a></li>
+    <li class="sub"><a href="#lock-clip">Lock and clip a layer</a></li>
+    <li><a href="#collage">5. Collage and zines</a></li>
+    <li><a href="#caption">6. Caption (lettering)</a></li>
+    <li class="sub"><a href="#balloons">Balloon kinds</a></li>
+    <li class="sub"><a href="#stylesheet">The style sheet</a></li>
+    <li class="sub"><a href="#reading">Reading order and readability</a></li>
+    <li class="sub"><a href="#type">Text frames: text-led pages</a></li>
+    <li><a href="#print">7. Print</a></li>
+    <li><a href="#export">8. Export and sharing</a></li>
+    <li class="sub"><a href="#website">Publishing a website</a></li>
+    <li class="sub"><a href="#scroll">Vertical scroll comics</a></li>
+    <li class="sub"><a href="#psd">Export for drawing</a></li>
+    <li><a href="#offline">Working offline</a></li>
+    <li><a href="#everywhere">9. Everywhere in inkflo</a></li>
+    <li class="sub"><a href="#clipboard">Copy and paste</a></li>
+    <li class="sub"><a href="#menus">Right-click and long press</a></li>
+    <li class="sub"><a href="#views">Studio, Focus and Simple</a></li>
+    <li class="sub"><a href="#shortcuts">Keyboard shortcuts</a></li>
+    <li><a href="#teaching">10. For classrooms</a></li>
+    <li><a href="#glossary">11. Glossary</a></li>
+  </ol>
+</nav>
+
+<main id="content">
+<a class="back" href="../index.html">← Back to inkflo</a>
+
+<section id="about">
+<h2>About inkflo</h2>
+<p>inkflo was designed, programmed and developed by <a href="https://dustooned.com" target="_blank" rel="noopener noreferrer">Professor T</a>, its sole developer. It is built for the community.</p>
+<p>It is tested and updated regularly so that students have open access to creative software: scripting, page layout, drawing, lettering and print-ready comics in the browser, with nothing to install or buy.</p>
+<p>Your books stay on your own device. Export or save an .inkflo file to keep copies or hand in work.</p>
+</section>
+
+<section id="start">
+<h1>Making comics with inkflo</h1>
+<p class="lead">inkflo is a comic studio that runs in your browser. It follows the order professionals have used for a century: write it, plan the page, draw it, letter it, and get it ready to print or post. Each step has its own <strong>desk</strong>.</p>
+<div class="history">Comics as a craft grew up in newspapers and then in comic book studios of the 1930s and 1940s, where the work was split between a writer, a penciller, an inker, a colourist and a letterer. Many artists now do every job themselves, but the order of the steps stuck because each one builds on the last. inkflo keeps those steps as desks so you can work like a whole studio, alone or as a team.</div>
+
+<h2 id="workflow">The five desks</h2>
+<ul class="flow"><li>Script</li><li>Layout</li><li>Draw</li><li>Caption</li><li>Print</li></ul>
+<p>The tabs along the bottom of every page switch desks. Each tab shows that step's status for the page: <em>to do</em>, <em>in progress</em> or <em>done</em>. Mark a step done with the check button in the header. You can move back and forth freely: change the script after drawing, or recut panels after lettering.</p>
+<table>
+<tr><th>Desk</th><th>What you do there</th><th>Studio job</th></tr>
+<tr><td>Script</td><td>Write what happens in each panel and what everyone says.</td><td>Writer</td></tr>
+<tr><td>Layout</td><td>Cut the page into panels and set the gutters.</td><td>Layout artist / penciller</td></tr>
+<tr><td>Draw</td><td>Pencil, ink, colour, tone, collage.</td><td>Penciller, inker, colourist</td></tr>
+<tr><td>Caption</td><td>Place balloons, captions and sound effects.</td><td>Letterer</td></tr>
+<tr><td>Print</td><td>Check sizes, bleed and page count, then print or export.</td><td>Production / editor</td></tr>
+</table>
+<p><strong>Finding things.</strong> The header keeps the essentials: pages, undo, Export. Spread preview, display settings, focus and simple layouts and this manual are under <strong>View ▾</strong> (on a narrow iPad screen, Mark done moves there too). When a tool's settings don't fit the bar, the rest wait under <strong>More ▾</strong> at its end, and tools that don't fit the left rail are under <strong>⋯ More</strong>. The tool you're using always stays on the rail. Each desk's sidebar switches between its own panel (Layers, Panels, Balloon) and <strong>Bins</strong>.</p>
+<p><strong>Long drawing sessions.</strong> Every page you draw on keeps its undo while you work. On a long session, when memory gets tight (sooner on an iPad), pages you drew on earlier let go of their undo so their memory can be freed; a short note names them. Your art is always saved, and the page you're on keeps its undo.</p>
+
+<h3 id="books">Books, pages and saving</h3>
+<p>The home screen is your shelf. <strong>New book</strong> starts a one-page book, <strong>New vertical comic</strong> starts a tall phone-width episode, and <strong>Open starter comic</strong> makes your own copy of <em>The Last Train</em>, a two-panel example to explore and change.</p>
+<p>Open a book to see its pages. Add pages, start a page from a <strong>template</strong>, reorder them, and use <strong>Continue</strong> to jump back to where you left off. <strong>Assets</strong> holds images the whole book can reuse, such as logos, reference photos and page-break art.</p>
+<p><strong>Bins</strong> keep those images sorted and one move away. In Draw, switch the sidebar from <strong>Layers</strong> to <strong>Bins</strong>. Tap an image to place it in the selected panel, or drag it onto the page and it lands in the panel you drop it on, centred where you let go. With a finger, hold an image for a moment, then drag; a quick swipe still scrolls the bin, and hold-and-lift opens its menu (place as reference, move to a bin, rename, Artist mark, remove). Drag an image onto a bin's name to move it there. <strong>+</strong> makes a bin; tap the open bin's name again to rename, reorder or delete it (its images go to Unsorted, nothing is lost). Drop image files from your computer onto the bins to add them to the open bin, or straight onto the page to add and place them at once.</p>
+<p><strong>Balloon bins</strong> (Caption → sidebar → <strong>Bins</strong>): six starter balloons, plus any balloon you keep. Select a balloon on the page and tap <strong>+ Save</strong> to keep it with its shape, style, tails, speaker and words (joined balloons come along). Drag one onto the page to drop a copy there, or tap it for the middle of the page. Saved balloons belong to the book and travel in its .inkflo file; the copy you place isn't linked to the script.</p>
+<p><strong>Layout bins</strong> (Layout → sidebar → <strong>Bins</strong>): the built-in grids and your saved layouts. Tap one to lay out the whole page. Drag one onto a panel to split just that panel with it: drop Four panels on a wide bottom panel and it becomes a 2 × 2 grid inside it. <strong>+ Save</strong> keeps this page's layout in the open bin. Saved layouts are kept on this device, so they're there in every book (the same list as page templates).</p>
+<p><strong>inkflo saves as you work</strong>, on this device, in the browser. Nothing is uploaded. To move a book to another computer or keep a backup, use <strong>Export → Export files → Backup → Book file (.inkflo)</strong>, and <strong>Import .inkflo</strong> on the home screen to open it again. An .inkflo file keeps everything editable: every stroke, cut, balloon and script line.</p>
+<h3 id="import-pages">Importing PDF, PSD and images</h3>
+<p>Bring in pages you made elsewhere: scans, a PDF of your thumbnails, or a layered PSD from Procreate, Photoshop or Clip Studio.</p>
+<ul>
+<li><strong>Into this book:</strong> on the Book screen, choose <strong>Import pages</strong>. New pages go at the end.</li>
+<li><strong>As a new book:</strong> on the home screen, choose <strong>From PDF/PSD</strong>.</li>
+<li>Choose the files, then <strong>Read files</strong>. For a PDF, type which pages you want, for example <em>1-3, 7</em>. The preview shows the first page as it will come in.</li>
+<li><strong>Page size:</strong> fit the art inside this book's page, fill the page (the edges are cropped), or keep each file's own size. Images without a saved size use the <strong>Image dpi</strong> you set.</li>
+<li><strong>PSD layers</strong> keep their names, order, folders, visibility and opacity. Masks, effects and blend modes can't be rebuilt, so those files come in as one flattened picture, and the dialog says why.</li>
+<li>PDF text and vector shapes become pictures, not editable text. Locked PDFs need their password.</li>
+<li>Nothing changes until you press Import. A whole import is one step, so one Undo removes it.</li>
+</ul>
+
+<h3 id="strips">Comic strips and your Artist mark</h3>
+<p><strong>Comic strip</strong> on the home screen makes a strip in two clicks: <strong>3 panels</strong> or <strong>4 panels</strong> side by side (a 13 × 4 in newspaper daily), or a <strong>Stacked strip</strong> (4 × 12 in, three panels in a column that reads well on a phone and still prints). It opens in Draw with the panels cut; change the cuts in Layout and the size in Print whenever you like.</p>
+<p>Your <strong>Artist mark</strong> is a signature, monogram or symbol you place on your work. In Draw, choose <strong>Artist mark</strong> and import a transparent PNG or WebP (or pick one of the book's images, or use <strong>Use as Artist mark</strong> in Assets). <strong>Place Artist mark</strong> puts it in the bottom-right corner inside the safe area; drag to move it, drag its corner to resize, snap it to any corner, or <strong>Hide</strong> it, which keeps it editable but leaves it out of the page and every export. The image is stored once in the book; copy it to another book with <strong>Assets → Copy assets</strong>.</p>
+<p>To share a strip, use <strong>Export → Export files → Share &amp; read → Web image (PNG)</strong>: pick the page and a width (Phone 1080, Web 1600, Large 2400 or your own) and see the exact pixel size before downloading. Print it with the Print shop or print-on-demand PDF, which follows the strip's trim.</p>
+<div class="history">Newspaper strips grew up in the 1890s and early 1900s, and their shape came from the page: a daily strip had to fit a narrow band across a newspaper, so three or four panels became the standard rhythm of setup, development and punchline. Cartoonists have always signed their strips, often working the signature into the art of the last panel. Today the same strips are posted to phones, where a stacked strip reads naturally as you scroll.</div>
+<div class="tip">Open the starter comic, change one line of dialogue in Script, and watch Caption offer to update the balloon. It's the quickest way to see how the desks talk to each other.</div>
+</section>
+
+<section id="script">
+<h2><span class="desk">Script</span>Writing the page</h2>
+<p>A comic script describes each panel and lists its words. The Script desk shows one card for each panel, with your pages listed beside it.</p>
+<ul>
+<li><strong>What we see</strong> is the picture: where we are, who is there, how close the view is.</li>
+<li><strong>What we read</strong> has one row per balloon: choose <strong>Speech</strong>, <strong>Whisper</strong>, <strong>Shout</strong>, <strong>Thought</strong>, <strong>Caption</strong> or <strong>Sound effect</strong>, name who says it, and type the words. <kbd>Enter</kbd> starts the next line; <kbd>Shift</kbd>+<kbd>Enter</kbd> breaks the line inside one balloon.</li>
+<li><strong>+ Speech</strong>, <strong>+ Caption</strong> and <strong>+ Sound effect</strong> add lines; <strong>+ Add panel</strong> adds a card, and the arrows reorder cards.</li>
+<li><strong>Is this a surprise reveal?</strong> links a panel to the one that sets it up, so inkflo can warn you if readers would see the surprise early.</li>
+<li><strong>Script to balloons</strong> chooses which panel and which lettering style each line gets.</li>
+<li><strong>Send to Layout</strong> splits the page into as many panels as you wrote. The note beside it says how many.</li>
+</ul>
+<h3 id="script-code">Typing the script as text</h3>
+<p>Prefer typing to cards? Switch Script to <strong>Type as text</strong> in the tool bar and write the whole page as plain text, like a screenplay. A legend beside the editor shows the syntax, colours mark each part as you type, and the panels update live (<em>Panels so far</em> shows what inkflo has read). Switch back to <strong>Cards</strong> any time; both edit the same script.</p>
+<table>
+<tr><th>Type</th><th>Gives you</th></tr>
+<tr><td><code>PANEL 1: Wide shot…</code></td><td>A new panel and what we see (the number is optional)</td></tr>
+<tr><td><code>&gt; more description</code></td><td>More of the panel description</td></tr>
+<tr><td><code>MAYA: We're late.</code></td><td>A speech balloon</td></tr>
+<tr><td><code>MAYA (whisper): Shh.</code></td><td>A whisper; also (shout) and (thought)</td></tr>
+<tr><td><code>CAPTION: Midnight.</code> · <code>SFX: KRAK!</code></td><td>A caption box · a sound effect</td></tr>
+<tr><td><code># note</code></td><td>A comment for yourself</td></tr>
+</table>
+<p>Mistakes are listed under the editor in plain words (click one to jump to its line). Each pause in typing is one undo step.</p>
+<div class="history">There are two classic ways to write comics. In a <strong>full script</strong>, the writer describes every panel and every line before anyone draws, as in a film script. In the <strong>Marvel method</strong>, made famous at Marvel Comics in the 1960s, the writer handed the artist a plot; the artist designed the pages; and the dialogue was written to fit the finished art. inkflo supports both. Write everything first, or draw first and come back to Script to add the words. Caption will pick up the changes.</div>
+<div class="tip">Keep balloons short. Lettering takes up space, and a panel crowded with words leaves no room for the picture. A common rule of thumb is about 25 words per balloon and a few balloons per panel.</div>
+</section>
+
+<section id="layout">
+<h2><span class="desk">Layout</span>Panels, gutters and the page</h2>
+<p>Layout turns a blank page into panels. Panels are made by <strong>cutting</strong>: every cut splits the page or a panel in two, and the space a cut leaves is the <strong>gutter</strong>. The cuts are the page; the panels are worked out from them, so you can always move, curve or remove a cut later.</p>
+<div class="history">The gutter is where comics happen. The cartoonist and theorist Scott McCloud called it <em>closure</em> (in <em>Understanding Comics</em>, 1993): the reader's mind fills in what happens between two panels. A narrow gutter reads as a quick moment; a wide gutter, or a long walk across the page, reads as time passing. Will Eisner, who named the medium <em>sequential art</em> in 1985, treated the panel border itself as a storytelling tool.</div>
+
+<h3 id="comic-review">Comic review</h3>
+<p>Choose <strong>View → Comic review</strong> on any desk, or <strong>Review</strong> on the book screen. Switch between the original image, grayscale, two values or three values. Adjust the value threshold and squint blur to judge the large shapes. These are preview settings: they leave your artwork, saved layers and exports unchanged.</p>
+<p><strong>Page turn</strong> shows one page at a time. <strong>Print spread</strong> shows the pages visible together, including right-to-left books. <strong>Phone viewport</strong> lets you scroll within a narrow screen. <strong>Panel rehearsal</strong> hides the other panels, while <strong>Dialogue rehearsal</strong> reveals balloons in script order when you press Next. These rehearsal modes deliberately hide things that a reader might see on a printed page.</p>
+<p><strong>Reading path</strong> numbers the expected balloon and panel order; it is a planning guide, not a prediction of eye movement. Use <strong>Chapter thumbnails</strong> to compare up to twelve pages at a time. Pin a comparison, then change the value view or turn to another page. Hide dialogue to review the acting without words, or mirror the preview for a fresh look.</p>
+<p>Select a panel in Layout, then open <strong>Staging and acting</strong> for optional scene, gesture and screen-direction notes. Focal entry and exit markers use percentages within the panel bounds and appear in Comic review. An intentional axis crossing is a note you choose, not an error the app assigns.</p>
+
+<h3 id="knife">The Knife and Auto Shape</h3>
+<p>Choose the <strong>Knife</strong> (<kbd>K</kbd>) and draw a line through the page.</p>
+<ul>
+<li><strong>Across page</strong> cuts every panel the line crosses, from page edge to page edge.</li>
+<li><strong>One panel</strong> cuts only the panel you draw in.</li>
+<li>Draw anywhere: from the board around the page, or just across the part you want split. A line drawn inside the page runs on to the edges by itself.</li>
+<li>Hold <kbd>Shift</kbd> for a perfectly straight cut that turns in 15° steps. While you cut, a readout by the pen shows the angle in degrees with an arc from level; straight cuts click to level, upright and 45° when you get within a few degrees, and turn green with a guide across the page.</li>
+<li><strong>Auto Shape</strong> (on by default): pause at the end of a cut without lifting, and inkflo snaps it to the cleanest shape it sees: a <strong>straight line</strong>, an <strong>arc</strong>, a <strong>zig-zag</strong> for jagged action edges, or a <strong>smooth curve</strong> with the wobble taken out. Keep holding and drag to adjust the end, then lift.</li>
+<li><strong>Smoothing</strong> in the tool bar (0–100%) rounds the bends of cuts you draw: 0% keeps sharp zig-zags, higher is rounder, smoothly. Straight cuts stay straight; to bend a gutter, use <strong>Curve edges</strong> (<kbd>B</kbd>). In Layout code it reads <code>smooth 75%</code>.</li>
+<li><strong>Remove cut</strong> (<kbd>E</kbd>) removes a cut: click its gutter.</li>
+</ul>
+
+<h3 id="grids">Grids, presets and rhythm</h3>
+<p>The classic grids (Splash, Two rows, Three tiers, Four, Six, Nine) and the layouts you save live in <strong>Layout bins</strong> (sidebar → Bins): tap one for the whole page, or drag it onto a panel to split just that panel. <strong>Page templates</strong> (in the desk's actions) is the same list as a dialog. The <strong>modular grid</strong> shows guides that the Knife snaps to, so panels line up across a book. <strong>Even out</strong> spaces a straight grid evenly.</p>
+<div class="history">The <strong>splash page</strong>, a single huge panel, has opened stories since the early superhero comics. The <strong>nine-panel grid</strong> is famous from <em>Watchmen</em> (Alan Moore and Dave Gibbons, 1986–87), where an unchanging grid acts like a metronome, so breaking it hits hard. Many cartoonists teach the grid as a rhythm: panel after panel like beats in a bar, with the last panel on the page (the <em>downbeat</em>) saved for the punchline or the turn.</div>
+<p>Use <strong>Mark last panel as downbeat</strong> to flag the panel that carries the page's hit. Use <strong>Spread</strong> in the header to see facing pages together. Readers take in a whole spread at once, so a big reveal is best placed after a page turn, on a left-hand page, rather than where the reader's eye can catch it early.</p>
+
+<h3 id="layout-code">Layout as numbers and text</h3>
+<p>Select a panel (with <strong>Resize gutters</strong>) to see its <strong>position and size</strong> in inches and type exact <strong>Move right</strong>, <strong>Move down</strong>, <strong>Turn</strong> and <strong>Scale</strong> values; <strong>Put back in place</strong> undoes a move. For the whole page, press <strong>Edit as text</strong> in the tool bar: the sidebar shows the layout as short lines you can edit, and the page follows as soon as every line reads.</p>
+<table>
+<tr><th>Type</th><th>Does</th></tr>
+<tr><td><code>gutter 0.2</code> · <code>border 2.5pt</code> · <code>curve 2</code> · <code>round 0.1</code></td><td>Gutter width, border width, rounding of drawn cuts, corner radius</td></tr>
+<tr><td colspan="2">The text lists the build first (cuts, then panel moves) and the look after it under <code># look</code>. Settings at their defaults (white gutters, no edge) aren't written; add the line to change them. Drawn cuts are shown with only the points their shape needs, to 0.01 in. Leave the line as it is and the cut keeps every drawn point; edit it and the cut becomes what the line says.</td></tr>
+<tr><td><code>gutters black</code> · <code>edge on</code></td><td>Gutter colour (white, black, none for see-through, or a hex like <code>#1a1a1a</code>); ink the page edge so outer panels are framed too</td></tr>
+<tr><td><code>cut 3.3,0 -&gt; 3.3,10</code></td><td>A cut through these points (inches from the top-left); it runs on to the page edges</td></tr>
+<tr><td><code>cut … bend 2,1 4,3</code></td><td>Curves the cut with two handles</td></tr>
+<tr><td><code>keep c1a2b</code></td><td>A one-panel cut you drew; delete the line to remove it</td></tr>
+<tr><td><code>panel 2 move 0.4,0 turn 8 scale 1.1</code> · <code>panel 2 round 0.3</code></td><td>Move, turn and resize a panel · round one panel's corners</td></tr>
+</table>
+<p>Draw with the Knife and the text updates; edit the text and the page updates. Each pause in typing is one undo step.</p>
+<p><strong>For game makers:</strong> Script's <strong>Type as text</strong> view and Layout's <strong>Edit as text</strong> sidebar have <strong>Copy JSON</strong> and <strong>Download</strong> under <em>For developers</em>: every panel's shape (in inches and as 0–1 page fractions), its position, any move or turn, its description and its lines with speaker and kind. Script also exports the whole book. Use it for cutscenes, visual novels, motion comics or your own reader.</p>
+<p><strong>Game engine package:</strong> <strong>Export → Export files → Apps &amp; games → Game engine package (.zip)</strong> packs a page range for Unity, Godot, Unreal or Ren’Py at 1024, 2048 or 4096 px wide. Inside: <code>manifest.json</code> (pages, panels, camera boxes and balloons with speaker, text, size and tail points, all in pixels), each panel as a PNG cut to its shape, each page’s art without lettering, the lettering alone on transparent, the finished page, the dialogue as Yarn Spinner and/or Ink tagged by panel, and a README with loading examples. Lines come from Script; a panel with no script uses its balloons.</p>
+<h3 id="panel-tools">Moving and shaping panels</h3>
+<ul>
+<li><strong>Resize gutters</strong> (<kbd>R</kbd>): drag a gutter or a panel's handle to move the cut under it.</li>
+<li><strong>Transform panel</strong> (<kbd>V</kbd>): move, rotate or scale a whole panel, for tilted panels and panels that burst out of the grid. Its art moves with it, and Draw keeps working inside it.</li>
+<li><strong>Curve edges</strong> (<kbd>B</kbd>): bend a gutter with handles.</li>
+<li><strong>Reading order</strong> (<kbd>O</kbd>): tap the panels in the order they're read. Each tap numbers a panel; tap a numbered one to go back to it; <strong>Done</strong> keeps the rest in their current order. Each panel keeps its Script beat when the order changes. <strong>Automatic order</strong> goes back to the page's natural order: rows top to bottom, a tall panel before the ones stacked beside it, and right to left for books set to read right to left (Print → Reads right to left).</li>
+<li><strong>Gutter, Border, Round corners</strong> and <strong>Gutter background</strong> set the look of every gutter on the page. With Border at 0 and a transparent gutter you get borderless panels, where art can run right up to its neighbour.</li>
+</ul>
+</section>
+
+<section id="draw">
+<h2><span class="desk">Draw</span>Pencils, inks and colour</h2>
+<p>Draw follows the traditional path from rough to finished: <strong>pencil</strong> the drawing loosely, <strong>ink</strong> the final lines on top, then <strong>colour</strong> underneath. Each panel has its own group of layers, so your marks stay inside the panel you start in.</p>
+<div class="history">Professional pencillers often drew in <em>non-photo blue</em> pencil, a light blue that the old camera-based printing process couldn't see, so only the black ink reached print. Inkers used brushes and dip pens; in manga the springy <strong>G-pen</strong> nib became the standard tool for lines that swell and taper with pressure. inkflo's pencil layer plays the role of non-photo blue: it shows while you work and stays out of print exports.</div>
+
+<p><strong>QuickShape:</strong> end a pencil, ink or vector line by holding the pen still, and it snaps to the shape it looks like: a <strong>line</strong>, an <strong>arc</strong>, a smooth <strong>curve</strong> (an S, a wave, a flowing line keeps its sweep), a <strong>polyline</strong> when you drew real corners, or for closed shapes an <strong>ellipse</strong>, <strong>rectangle</strong> or <strong>polygon</strong>. Keep holding and drag to adjust it. When you lift, a pill offers the <strong>shape toggles</strong>: Line · Arc · Curve · Polyline for an open line, Ellipse · Circle · Rectangle · Square · Polygon for a closed one. Each tap fits the line you drew again as that shape (one undo step each), so you can try them until it looks right. Lines, ellipses and rectangles also have <strong>Edit shape</strong> handles.</p>
+
+<p><strong>Erasers</strong> come in four kinds, each with its own icon: Erase ink, Erase pencil, Erase vector lines and Erase painted tone. QuickShape works on all of them: hold at the end of an erase stroke and it snaps to a straight line, arc, curve or ellipse, so you can cut clean edges.</p>
+<p><strong>The transparent colour</strong> (the checkered swatch with a red slash), as in Clip Studio: with Brush, Pencil or Paint tone, painting with it erases in the brush's own shape, on that tool's own layer. With the Colour tool, filling with it clears an area.</p>
+
+<h3 id="perspective-setups">Saved perspective and construction</h3>
+<p>Use the visible <strong>− / +</strong> buttons to nudge numeric fields and sliders. Perspective distances change by 0.1 in, plane positions by 0.05, divisions by 1, and staging percentages by 1%. The buttons stop at the field limits; typed precision is retained. Brush size and opacity have matching buttons beside their numeric values.</p>
+<p><strong>Live preview:</strong> the settings window shows your actual page artwork beside the controls. Numeric edits, construction settings and guide opacity update immediately. <strong>Show guides</strong> and <strong>Show artwork</strong> let you compare the overlay with the page. Apply saves the setup; Cancel discards preview edits.</p>
+<p>Choose <strong>Adjust perspective</strong> in the preview to drag numbered vanishing points, <strong>H</strong> for the horizon, or <strong>C1–C4</strong> for the construction plane. <strong>Keep horizon level</strong> keeps the first two points at the same height. Choose <strong>Hand</strong> to pan; use the wheel or +/− to zoom. <strong>Fit handles</strong> brings off-page points into view, and <strong>Fit page</strong> returns to the artwork.</p>
+<p><strong>Try assist</strong> lets you draw a temporary sample over the preview. Purple shows the assisted stroke and a dashed line shows your original movement. Changing Assist strength updates the sample immediately. The trial is never saved as artwork; Clear trial removes it.</p>
+<p>On the Draw canvas, toggle <strong>Adjust perspective</strong> beside Rulers to move the same handles directly on the page. Empty-space gestures in this mode do not paint. Each completed drag is one undo step. <kbd>Escape</kbd> cancels an active adjustment and returns to drawing. The <strong>Guides</strong> toggle hides the overlay without clearing the saved setup. On narrow screens the settings scroll independently while the preview stays visible.</p>
+
+<p>In Draw, open <strong>Rulers → Saved setups &amp; construction…</strong>. Choose one, two or three vanishing points; their coordinates can sit outside the page. Save a named setup with the book, then apply an independent copy to a page or a selected panel. A saved panel setup overrides the page setup for strokes started inside that panel. Clear an override to return to the page or device ruler. Applied changes support Undo.</p>
+<p>Add a construction plane and drag its four corners in the preview, or edit their coordinates. Equal divisions represent equal distances on that plane; they become smaller toward the distance. Project a circle onto the plane for wheels or other circular forms. The plane is defined by its four corners separately from the ruler's vanishing points, so choose both to match your scene.</p>
+<p>Enable <strong>Diagonal measuring point</strong> to see the convergence of equal X/Y diagonals on your calibrated plane. The dialog reports its coordinates, and the drawing guides mark it with D. If those diagonals stay parallel, their point is at infinity and the equal-division grid remains usable.</p>
+<p>The figure-height guide transfers a reference height between two positions on the same ground plane. Foot positions use 0–1 coordinates on the plane, and the reference height is measured on the page. This guide assumes verticals stay parallel in the image, so it is available with one- and two-point setups. It does not generate anatomy. All construction lines remain guides and stay out of exports.</p>
+<p>Saved coordinates are relative to the page dimensions and follow page resizing. Panel setups are found by an anchor inside the panel; changing cuts can change which panel contains that anchor. Named setups travel in the book file, while applying a setup makes a separate copy.</p>
+
+<h3 id="layers">Layers and groups</h3>
+<p>Open <strong>Layers</strong> (tool bar or sidebar). Every panel has a group; there are also <strong>Background</strong>, <strong>Over panels</strong> (art that breaks out over the frames) and <strong>Gutters</strong> (art that lives in the gaps between panels).</p>
+<ul>
+<li><strong>Draw on: Panel under pen</strong> sends each stroke to the panel where you start it. <strong>Selected layer</strong> draws into one chosen layer anywhere.</li>
+<li>The eye shows or hides a layer, the lock protects it, and the panel icon masks a group to its panel shape.</li>
+<li><strong>Adjustments</strong> changes a layer's hue, saturation, brightness or blur.</li>
+</ul>
+
+<h3 id="drawing-tools">Drawing tools</h3>
+<p>On a short window the less used tools move into <strong>More</strong> at the foot of the tool bar, so the ones still showing keep their names. A tool you pick from More joins the bar while you use it. Keys work either way.</p>
+<table>
+<tr><th>Tool</th><th>Key</th><th>Use it for</th></tr>
+<tr><td>Brush</td><td><kbd>I</kbd></td><td>Inking. Pick a brush such as G-pen; set pressure to Light touch, Balanced or Firm; size and opacity are on the side bar.</td></tr>
+<tr><td>Pencil</td><td><kbd>P</kbd></td><td>Sketching and construction lines. Hide them with <em>Show pencil</em>.</td></tr>
+<tr><td>Smudge</td><td><kbd>S</kbd></td><td>Blending and softening.</td></tr>
+<tr><td>Eraser</td><td><kbd>E</kbd></td><td>Erase ink, pencil or vector lines (right-click the tool for the choice).</td></tr>
+<tr><td>Clone</td><td></td><td>Copy texture from one spot to another: set a source, then paint.</td></tr>
+<tr><td>Vector pen</td><td><kbd>V</kbd></td><td>Lines you can reshape later: smooth, sharp at any zoom. <strong>Points</strong> (All, Light, Medium, Strong) sets how many points each new line keeps; Light is the default and looks the same at print size. <strong>Simplify lines</strong> thins every line on the active vector layer, or on every vector layer on the page, in one undo step.</td></tr>
+<tr><td>Edit lines</td><td><kbd>A</kbd></td><td>Pull, move, thicken or thin vector lines and edit their points.</td></tr>
+<tr><td>Rulers</td><td></td><td>Straight edges, perspective and symmetry guides that strokes snap to.</td></tr>
+</table>
+<p><strong>Changing desk.</strong> The line under the current desk on the bottom bar slides to the new one, and the tools fade in behind it. Touch or press anything and it stops at once. Layout, Draw and Caption keep the same zoom and position for each page, so zooming into a corner in Draw is still there when you letter it. Print and Script keep their own. If your device asks for reduced motion, nothing animates.</p>
+<p><strong>What is switched on.</strong> Some settings quietly change how the pen behaves. When any of them is on, a small strip in the bottom corner of the page lists it: <em>Symmetry</em>, <em>Ruler</em>, <em>Snapping to a guide</em>, <em>Transparent colour</em> (the brush erases), <em>Drawing on a chosen layer</em>, and <em>Finger does not draw</em>. Tap a chip to turn that one off. When everything is normal the strip is not there.</p>
+<p><strong>Brush Studio</strong> (the pencil button beside the brush name) edits a brush's tip, grain, spacing, taper and pressure response. <strong>Import brush</strong> reads Procreate <code>.brush</code> and <code>.brushset</code>, Photoshop <code>.abr</code>, Clip Studio <code>.sut</code> and plain image tips. If a brush refers to a built-in Procreate tip or grain that the file doesn't include, Inkflo reports the missing image. Dual brushes, wet media and some rendering modes can look different.</p>
+<p>In <strong>Assets</strong>, choose a <strong>Paper preset</strong> and select <strong>Add paper</strong>. Comic newsprint, cold press paper, recycled kraft and thin riso paper are full-sheet textures sized to match the current page. Use <strong>Place</strong> in the Draw desk to add the paper as artwork and choose <strong>Full page</strong> for a background.</p>
+
+<h3 id="colour">Colour and fills</h3>
+<p>The <strong>Colour</strong> tool (<kbd>F</kbd>) fills areas enclosed by your ink lines, on a colour layer under the ink, so the lines stay crisp.</p>
+<ul>
+<li><strong>Bucket</strong>: tap an area. <strong>Close gaps</strong> treats small breaks in your lines as closed. <strong>Line sensitivity</strong> sets how faint a line can be and still stop the fill (higher: light pencil counts as a wall). Fills stop at panel edges even where your lines don't.</li>
+<li><strong>Drag fill</strong>, <strong>Enclose and fill</strong> (lasso a region), <strong>Fill leftovers</strong> (catch the specks a fill missed) and <strong>Auto flats</strong> (fill every closed area of a panel with flat colours at once).</li>
+<li><strong>Check gaps</strong> (<kbd>C</kbd>) previews where a fill would leak before you commit.</li>
+</ul>
+<div class="history"><strong>Flats</strong> are a comic colourist's first pass: every shape filled with a plain colour so it can be selected and shaded later. Before computers, colourists painted colour guides by hand and engravers separated them into printing plates. The old <em>four-colour</em> comic look came from printing cyan, magenta, yellow and black in tiny dots.</div>
+
+<h3 id="tone">Screentone and comic lines</h3>
+<p><strong>Screentone</strong> (<kbd>T</kbd>) lays an editable dot or line pattern over a panel or a lassoed area; set dot shape, density (LPI), angle and colour. <strong>Comic lines</strong> (<kbd>L</kbd>) draws speed lines or focus lines as real ink strokes.</p>
+<p><strong>One tone layer per panel.</strong> Every flat, selection or gradient tone you add in a panel goes into that panel's one <strong>Screentone</strong> layer, so the Layers list stays short. Each added tone is its own <em>area</em> inside the layer: with more than one, an <strong>Area</strong> menu appears in the tool settings so you can pick one, <strong>Edit selected tone</strong>, or <strong>Remove this area</strong>. When you want a separate layer (to hide, lock or reorder some tone on its own), press <strong>New tone layer</strong>: the next tone starts a layer of its own, and tones you add after that go into it while it is selected. Older pages keep their one-tone layers and work the same.</p>
+<p><strong>Gradient tone:</strong> in Screentone, switch <strong>Flat</strong> to <strong>Gradient</strong> and drag across a panel; the tone runs from where you start to where you let go (Radial: out from where you start). The settings hold the gradient's <strong>stops</strong>: a stack of positions and tones (add up to 16, drag where each sits and how dark), with presets such as Fade out, Sky, Band, Spotlight and Glow. With a gradient selected, drag again in its panel to re-aim it. The dots grow smoothly, every cell printing the tone at its centre.</p>
+<p><strong>Paint tone</strong> (<kbd>Y</kbd>) brushes screentone on. Set the <strong>Tone</strong> percentage and paint: it lays a painted tone layer in the panel under the pen that prints as true halftone dots, so 30% paints 30% dots. A soft brush fades the tone out; a hard brush gives a crisp edge. <strong>Dots…</strong> sets the dot shape, lines per inch and angle. Erase it with <strong>Eraser → Tone</strong>.</p>
+<p><strong>Colour gradients</strong> (Colour tool → <strong>Gradient</strong>) are made for flats. Drag across an area and the gradient runs from where you start to where you let go (Radial: out from where you start). Choose where it goes: <strong>Inside lines</strong> (the area the line art encloses, like the bucket), <strong>Same colour</strong> (the flat you start on, so a shadow stays on the jacket and off the sky), <strong>Lasso</strong> (draw the area first, then drag), <strong>Selection</strong> (the area you last selected with the Transform tool, shown dashed; it stays ready after you switch tools, even over empty paper) or <strong>Panel</strong>. The inspector holds the <strong>types</strong> (Fade to clear, Two colours, Shadow, Light), the blend (Normal, Shadow for multiply, Light for screen) and opacity. Each gradient is one undo step and is saved with the fills.</p>
+<p><strong>Show as tone:</strong> open any painted layer's options in Layers and choose <strong>Show as tone…</strong>. Its greys print as halftone dots in one ink, at the shape, lines per inch and angle you pick, with a print-size preview of your own paint. Each dot carries the <em>average</em> grey of its cell, so a 30% grey prints as 30% ink; past 50% the dots join into a checkerboard and then become round paper holes, so the darks reach solid. Your painting stays as it is: <strong>Off</strong> shows it as painted again, and <strong>Bake</strong> turns the dots into the layer's pixels (undo brings the painting back). Exports screen the dots at their own resolution, crisp and in one ink; on screen, when the dots are too small to see, you see the same tone as grey.</p>
+<div class="history">Printed dot patterns are older than comic books: Benjamin Day patented his <em>Ben-Day dots</em> process in 1879, and it gave old newspaper and comic book colour its dotty texture (later celebrated in pop art). Artists also pressed adhesive tone sheets, such as Zip-A-Tone, onto their pages. Manga made screentone an art of its own, cutting and scraping tone sheets for shading, skies and mood. Speed lines and focus lines are another manga and cartooning staple for motion and emphasis.</div>
+
+<h3 id="selecting">Selecting and transforming</h3>
+<ul>
+<li><strong>Select lines</strong> (<kbd>M</kbd>) selects vector lines to move, rotate, flip, resize or duplicate.</li>
+<li><strong>Transform</strong> (<kbd>R</kbd>) lifts painted pixels to move, scale, rotate or flip them. Choose the selection shape: rectangle, ellipse, freehand, polygon (click the first point or press <kbd>Enter</kbd> to close) or magnetic. <strong>Keep original</strong> makes a copy.</li>
+<li><strong>Position image</strong> places, moves and resizes imported pictures (see Collage).</li>
+<li>All of these work on panels you have moved or rotated in Layout.</li>
+</ul>
+
+<h3 id="outline">Outlines</h3>
+<p>Open a layer's options in <strong>Layers</strong> (the <strong>⋯</strong> on its row) and choose an <strong>Outline</strong>: <strong>White</strong>, <strong>Black</strong> or any colour, with a width up to a quarter inch. The outline wraps everything on the layer (ink, colour, a pasted photo or a collage piece), so it works like a border effect in other comic apps.</p>
+<ul>
+<li>A <strong>white outline</strong> lifts a character or a sound effect off a busy background so it reads at a glance.</li>
+<li>A <strong>black outline</strong> "inks" a pasted photo or 3D render so it sits with your line art.</li>
+<li>The outline prints and exports exactly as it looks. It pauses while you are drawing a stroke on that layer and comes back when you lift.</li>
+</ul>
+<div class="history">Outlining is an old cartoonist's trick for <em>clarity</em>: a thin white gap or a heavy black contour around the main figure separates it from the background, much as a stage light separates an actor from the set. Inkers often thickened outer contours and kept inner lines thin for the same reason.</div>
+
+<h3 id="lock-clip">Lock and clip a layer</h3>
+<p>Two switches in the same <strong>⋯</strong> menu keep shading and highlights neat.</p>
+<ul>
+<li><strong>Lock transparent pixels</strong>: the brush and the bucket only change what is already painted on that layer, so you can recolour a flat without going over the edge. The eraser still works. Rows with the switch on say <em>Transparency locked</em>.</li>
+<li><strong>Clip to layer below</strong>: the layer shows only where the layer under it has paint. Put shadows on a clipped layer above your colours and they stay inside the shapes. Several clipped layers in a row all follow the first unclipped layer beneath them. Rows with the switch on say <em>Clipped</em>.</li>
+<li>Clipping shows the same way when you print or export. In a PSD it becomes the app's own clipping, so Photoshop and Clip Studio treat it the same.</li>
+</ul>
+</section>
+
+<section id="collage">
+<h2><span class="desk">Draw</span>Collage and zines</h2>
+<p>inkflo can paste up a page from pictures, the way zine makers have with scissors and glue. Collage pieces stay non-destructive: the original image is always kept whole.</p>
+<ol>
+<li><strong>Place image</strong> (sidebar) or paste a picture from another app with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd>.</li>
+<li>With <strong>Position image</strong>, drag to move and drag the corner to resize.</li>
+<li><strong>Cut out piece</strong>: draw a loop around the part you want to keep.</li>
+<li><strong>Torn edge</strong> roughens the cut like ripped paper; <strong>Paper edge</strong> adds a border of any colour, like a photo cut out with a white margin.</li>
+<li><strong>Duplicate piece</strong> makes another copy to cut differently; <strong>Reset cut</strong> brings back the whole image.</li>
+</ol>
+<div class="history"><strong>Zines</strong> are small self-published magazines. Science-fiction fans made <em>fanzines</em> from the 1930s; punk bands and their fans made photocopied zines in the 1970s; the riot grrrl movement used them in the 1990s; and mini-comics and zine fairs carry on today. Cut-and-paste collage itself goes back to artists such as Picasso and Braque gluing paper into paintings in 1912, and to Hannah Höch's Dada photomontages. The look of a zine (ragged edges, mixed type, photos next to drawings) came from the tools: scissors, glue sticks and the photocopier.</div>
+<div class="tip">Make a one-sheet mini-zine: set <strong>Book format</strong> to <em>Mini-zine</em> in the Print desk, make 8 pages, collage them, and print <strong>Mini-zine (one sheet)</strong>. The PDF comes with folding steps.</div>
+</section>
+
+<section id="caption">
+<h2><span class="desk">Caption</span>Lettering</h2>
+<p>Caption places the words from your script onto the art. Click in a panel with <strong>Add balloon</strong> to place its next line, or use <strong>Place from script</strong> to letter the whole page. Drag a balloon to move it; drag the yellow dot to aim its tail at the speaker; the <strong>+</strong> beside a balloon adds a joined balloon, one underneath, or another tail.</p>
+<p><strong>Tails curve too.</strong> Each tail has a yellow <strong>tip</strong> (drag it to aim at the speaker) and a <strong>diamond</strong> halfway along (drag it to curve the tail around art or between characters; it fills in once the tail is curved). Tap the diamond twice to straighten. In the inspector, <strong>Curve: Left · Straight · Right</strong> bends a tail in one tap, and each tail kind has its own settings: base width, taper and tip for joined and pointed tails; spread, bubble count, size and shrink for thought bubbles; zigs, zig width, thickness and a filled bolt for lightning. Moving the balloon keeps the tip on the speaker and the curve in shape.</p>
+<div class="history">For most of comics history, lettering was done by hand, in ink, often by specialist letterers working with a ruled guide (the Ames Lettering Guide was a favourite) to keep letter heights even. American comics settled on all-capital letters, partly because they stayed legible on cheap, absorbent newsprint. Digital comic fonts now do the job, but letterers still decide balloon placement, reading order and sound effect design. That's a craft of its own.</div>
+
+<h3 id="balloons">Balloon kinds</h3>
+<p>The balloon's shape tells the reader <em>how</em> something is said. The inspector shows every kind as a picture; click one to switch.</p>
+<table>
+<tr><th>Kind</th><th>Means</th></tr>
+<tr><td>Speech</td><td>Ordinary talk. The tail points at the speaker's mouth.</td></tr>
+<tr><td>Thought</td><td>Unspoken thoughts; a trail of bubbles instead of a tail. Many modern comics use caption boxes for inner voice instead.</td></tr>
+<tr><td>Shout</td><td>Yelling or alarm: a spiky burst.</td></tr>
+<tr><td>Whisper</td><td>A dashed outline: quiet or secret speech.</td></tr>
+<tr><td>Caption box</td><td>Narration, time and place ("Meanwhile…"), or a character's inner voice.</td></tr>
+<tr><td>Sound effect</td><td>Lettering that is part of the picture: KRAK! WHOOSH!</td></tr>
+</table>
+<p>Under each kind, <strong>look presets</strong> (Round, Squarish, Hand-drawn; Burst, Sharp, Soft; Fluffy, Cloud, Puffy) change the shape in one click, and <strong>Fine-tune the shape</strong> opens every setting: border, width, roundness, spikes and spike depth, bumps and bump depth, hand-drawn wobble and tail width. <strong>Draw balloon</strong> (<kbd>D</kbd>) turns a loop you draw into a balloon of that shape.</p>
+
+<h3 id="stylesheet">The style sheet</h3>
+<p><strong>Style sheet</strong> sets the book's lettering sizes (Small, Body, Big, in printed points), the house font, and when lettering counts as too small. A live preview shows them at print size. Select a balloon and choose <strong>Save as character style</strong> to give a character their own font and balloon, then every new line by that character follows it. <strong>Rename</strong> a speaker there to rename them through the script and balloons at once.</p>
+
+<h3 id="reading">Reading order and readability</h3>
+<p>Readers follow balloons left to right and top to bottom (right to left in manga). The inspector warns when balloons would be read out of script order, and when lettering is too small to read at print size or on a phone. <strong>Keep readable</strong> nudges too-small lettering back up. <strong>Review script changes</strong> shows balloons whose script line has changed, so you can update the wording without losing placement.</p>
+<div class="tip">Place the first balloon of a panel near its top left, and keep tails short and pointing at mouths. Balloons should never cover a face or the key action.</div>
+</section>
+
+<section id="type">
+<h2><span class="desk">Caption</span>Text frames: text-led pages</h2>
+<p>Not every illustrated book is a comic. The <strong>Text frame</strong> tool (<kbd>X</kbd>) in the Caption desk sets <em>text</em> on the page, for illustrated novels, picture books, poems, short stories told beside a single image, and title or chapter pages.</p>
+<ol>
+<li>Choose <strong>Text frame</strong> and drag a frame on the page (or click for a ready-sized one, or right-click → <strong>Text frame here</strong>).</li>
+<li>Write in the <strong>Text</strong> box. Each line break starts a new paragraph; an empty line adds space.</li>
+<li>Pick a <strong>style</strong> to start from: Novel body, Chapter opening, Title, Poem, Pull quote or Picture-book.</li>
+<li>Drag the frame to move it and its corner to resize. A red <strong>+</strong> means more text than fits: enlarge the frame, add a column or reduce the size.</li>
+</ol>
+<table>
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td>Typeface</td><td>Book faces (serif, Georgia-style, sans serif, typewriter) or the comic and display fonts.</td></tr>
+<tr><td>Size, leading</td><td>Type size in points, and the space from one line to the next.</td></tr>
+<tr><td>Tracking</td><td>Even letter spacing; open it up for titles in capitals.</td></tr>
+<tr><td>Bold, italic, capitals, small caps</td><td>Emphasis and the classic book-opening look.</td></tr>
+<tr><td>Alignment</td><td>Left, centre, right, or <strong>justified</strong> (straight edges on both sides, like most novels).</td></tr>
+<tr><td>First-line indent, space between</td><td>How paragraphs are marked: novels indent; poems and picture books add space.</td></tr>
+<tr><td>Drop cap</td><td>A large first letter 2–4 lines tall.</td></tr>
+<tr><td>Columns, column gap, inset, rotation, background</td><td>Page design: two-column stories, text on a coloured block, tilted labels.</td></tr>
+</table>
+<div class="history">Text pages have their own long craft. Medieval manuscripts opened chapters with large painted initials, the ancestor of the <strong>drop cap</strong>. Printers settled on <strong>justified</strong> columns and first-line indents for continuous reading, while poems keep their line breaks and space between stanzas. Illustrated books, from Victorian novels with engraved plates to picture books where words and pictures share every spread, mix text and image in ways comics borrowed and changed. Text frames let you design pages in that tradition alongside your comic pages.</div>
+<div class="tip">For a single-image story, place one large drawing or collage and add a Pull quote frame over a quiet area, with a background colour and a little inset. Then a Novel body frame below for the story.</div>
+<p>Text frames print and export with the lettering, including the lettering separation, and they are kept in the .inkflo book with every setting.</p>
+</section>
+
+<section id="print">
+<h2><span class="desk">Print</span>Getting ready to print</h2>
+<p>Choose a <strong>Book format</strong>: US comic book, trade paperback, manga digest, European album, zine, picture book, webtoon and more. Each sets the trim size, bleed, safe area, binding and the resolution to draw at.</p>
+<p><strong>Your own page size.</strong> You are not limited to the presets. <strong>New book</strong> asks for a size: pick a preset to start from, or type a width and height in inches, millimetres or centimetres (the <strong>⇄</strong> button turns portrait into landscape). In the Print desk, <strong>Page size</strong> does the same for an existing book. A line under the boxes shows the size in inches, millimetres and pixels, and tells you in plain words if it is too small (under 1 in) or too large (over 60 in, or too many pixels to draw on). Typing a standard size, such as 210 × 297 mm, picks the matching preset for you. You can change the size until you start drawing; after that the page size is fixed, so start a new book if you need a different one.</p>
+<ul>
+<li><strong>Trim</strong> is where the page is cut. <strong>Bleed</strong> is extra art beyond the trim, so a cut that wanders slightly never leaves a white edge. Keep words and faces inside the <strong>safe area</strong>.</li>
+<li><strong>Crop gap</strong> adds clear space between the trim and the crop marks on a print-shop PDF. Leave it at 0 unless your printer asks for more.</li>
+<li><strong>This page</strong>, in the Print desk, gives one page its own bleed, safe area or crop gap, for a cover or a special page. <strong>Use book setting</strong> puts it back. Printers usually want the inside pages to match.</li>
+<li><strong>Saddle stitch</strong> (stapled through the fold, like most comic books and zines) needs a page count in multiples of 4; perfect binding needs an even count. inkflo adds blank pages where they're needed and tells you.</li>
+<li><strong>Checks before printing</strong> (preflight) looks at every page: resolution, lettering size and position, ink coverage.</li>
+</ul>
+<div class="history">A printed comic is folded from large sheets, so pages come in groups (signatures) of 4, 8 or 16. That's why a stapled comic book has a page count divisible by 4, and why a single folded sheet can hold an 8-page mini-zine.</div>
+</section>
+
+<section id="export">
+<h2><span class="desk">Export</span>Sharing your comic</h2>
+<p><strong>Export</strong> in the header opens the Export center (in Layout and Caption it's a menu with <strong>Export for drawing</strong> too). Previews show what you'll get before anything downloads.</p>
+<table>
+<tr><th>Choice</th><th>Gives you</th><th>For</th></tr>
+<tr><td>Print shop / Print-on-demand PDF</td><td>Pages with bleed (and crop marks for a shop)</td><td>Printers, KDP, IngramSpark, Lulu</td></tr>
+<tr><td>Home printer booklet</td><td>Pages already in booklet order, two per side</td><td>Fold-and-staple comics at school or home</td></tr>
+<tr><td>Mini-zine</td><td>8 pages on one sheet with fold and cut lines</td><td>Zines</td></tr>
+<tr><td>Page images</td><td>PNG/JPG/WebP pages, or separations (inks, colours, pencils, lettering)</td><td>Web posts, colourists, letterers</td></tr>
+<tr><td>Two-ink print</td><td>Two greyscale plates and a proof</td><td>Risograph and two-colour printing</td></tr>
+<tr><td>Every layer separately</td><td>Each layer as a PNG in folders</td><td>Rebuilding the page in another app</td></tr>
+<tr><td>Reader spreads PDF / Comic archive (.cbz)</td><td>Spreads for proofing; a file for comic reader apps</td><td>Reading and review</td></tr>
+<tr><td>Motion comic (.2dope)</td><td>A project that pans across your panels</td><td>Animated comics in 2Dope</td></tr>
+<tr><td>Game engine package (.zip)</td><td>Manifest, panel cut-outs, art and lettering apart, Yarn/Ink dialogue</td><td>Games, visual novels, custom readers</td></tr>
+<tr><td>Website (.zip)</td><td>A working comic site with its own reader</td><td>Putting your comic online</td></tr>
+<tr><td>Book file (.inkflo)</td><td>The whole editable book</td><td>Backups and moving devices</td></tr>
+</table>
+<div class="history">Two-colour printing on a <strong>risograph</strong>, a stencil duplicator from Japan, became a favourite of zine makers and small presses because it's cheap, fast and gives bold, slightly imperfect colour. Designing in two inks is a classic small-press skill.</div>
+
+<h3 id="website">Publishing a website</h3>
+<p><strong>Export &rarr; Website</strong> saves a ZIP that is already a comic site. Pick the pages, whether readers <em>turn pages</em> or <em>scroll down</em>, and the image width and format. Right-to-left books turn the right-to-left way. Only finished art is published: no pencil, script notes or blank print pages.</p>
+<ul>
+<li><strong>Look at it first.</strong> Unzip the file, then open <code>index.html</code>.</li>
+<li><strong>Put it online.</strong> <code>README-PUBLISH.md</code> in the ZIP has the steps for GitHub Pages and drag-and-drop hosts. Both need a free account to keep the site online.</li>
+<li><strong>Support links</strong> (optional): add your Patreon, Ko-fi, Gumroad, Discord or newsletter address and the site gets a support page. Addresses must start with <code>https://</code>. Anyone can see them.</li>
+<li><strong>Update it.</strong> Export again and follow <code>UPDATE.md</code>.</li>
+</ul>
+<p><strong>Students:</strong> a website is public. Ask a teacher or parent before publishing, and leave out your full name, school and photos of people.</p>
+
+<h3 id="scroll">Vertical scroll comics</h3>
+<p><strong>Vertical scroll</strong> stacks the selected pages into one episode. Start with <strong>New vertical comic</strong> on the home screen: it asks for a title and a page size (8 &times; 32 in, which is 800 px wide, unless you change it). When you are ready to publish, open <strong>Export &rarr; Vertical scroll</strong>.</p>
+<h4>Set it up for where you publish</h4>
+<p>Sites differ in how wide, how tall and how heavy an image may be, so <strong>check the upload page of the site you use</strong>. Pick a starting point under <strong>Set up for</strong>, then adjust:</p>
+<table>
+<tr><th>Setup</th><th>Width</th><th>Format</th><th>Good for</th></tr>
+<tr><td>Standard web column</td><td>800 px</td><td>PNG</td><td>A safe start; works almost everywhere.</td></tr>
+<tr><td>Sharp on phones</td><td>1080 px</td><td>WebP</td><td>Crisp on modern screens, much smaller files.</td></tr>
+<tr><td>Small and fast</td><td>720 px</td><td>JPG</td><td>Upload limits and slow connections.</td></tr>
+<tr><td>Custom</td><td>320&ndash;2400 px</td><td>any</td><td>Your own numbers.</td></tr>
+</table>
+<ul>
+<li><strong>Width</strong> is the width of every image. <strong>Tallest image</strong> (400&ndash;4000 px) is how tall each piece can be: a long episode is cut into numbered pieces this tall.</li>
+<li><strong>Format.</strong> PNG is the sharpest and the heaviest. WebP and JPG are much lighter; slide <strong>Quality</strong> down for smaller files (80&ndash;90% looks good for most comics). JPG cannot be see-through, so transparent areas turn white.</li>
+<li><strong>Trim empty space</strong> removes the blank margin at the very top of the first page and the very bottom of the last, so the episode starts and ends on the art.</li>
+<li><strong>Space between pages</strong> is a pacing tool: a bigger gap is a longer pause. <strong>Page-break art</strong> adds a divider or &ldquo;to be continued&rdquo; banner between pages.</li>
+<li>The dialog tells you how many images you will get. When the download finishes it shows the exact total size and the largest image, so you can tell whether a site will accept it.</li>
+</ul>
+<p><strong>Download scroll package</strong> saves a ZIP with the numbered images, a simple reader page (<code>index.html</code>), an <code>episode.json</code> and a <em>READ ME</em> with publishing steps. Upload the numbered images in order. <strong>Download one long PNG</strong> saves the whole episode as a single PNG. Both use the same width, trimming, background and spacing.</p>
+<p><strong>Before you post:</strong> check that every drawing, character and font is yours or used with permission, and credit anyone who helped; zoom out and check the lettering reads on a phone; and keep your <code>.inkflo</code> file, because the images cannot be edited.</p>
+<p><strong>Single pages.</strong> <em>Export files &rarr; Web image</em> exports one page at a width you choose (Phone 1080, Web 1600, Large 2400 or your own) as PNG, WebP or JPG with the same quality slider.</p>
+<div class="history">Vertical scrolling comics took off on Korean web platforms in the early 2000s, where they became known as <em>webtoons</em>. Instead of pages and spreads, the reader scrolls one long column, so pacing comes from <em>space</em>: a long gap can be a pause, and a reveal lands when it scrolls into view. Page-break art and gap size are your pacing tools.</div>
+
+<h3 id="psd">Export for drawing</h3>
+<p>Plan and letter in inkflo, then keep drawing in Procreate, Photoshop, Affinity or Clip Studio Paint. <strong>Keep artwork</strong> writes a layered PSD of your art and groups; <strong>Drawing template</strong> writes the layout and lettering with empty Pencil, Ink and Colour layers in every panel. One page downloads a PSD; a range downloads a ZIP. Keep the .inkflo book for editable cuts, lettering and script.</p>
+</section>
+
+<section id="offline">
+<h2>Working offline (no internet)</h2>
+<p class="lead">inkflo can run with no internet at all. You set it up <strong>once</strong>, while you are online, and after that it opens like any other app.</p>
+
+<h3 id="offline-install">Option A: Install it (easiest)</h3>
+<p>On the inkflo home screen, press <strong>Offline</strong>. It tells you whether this device is <strong>Ready</strong> and shows an <strong>Install</strong> button. Or follow the steps for your device:</p>
+<table>
+<tr><th>Your device</th><th>Steps</th></tr>
+<tr><td>Windows or Mac<br>(Chrome or Edge)</td><td>1. Open inkflo while online. 2. Wait a few seconds, until <strong>Offline</strong> says <em>Ready</em>. 3. Click the small <strong>Install</strong> icon at the right end of the address bar, then <strong>Install</strong>. 4. Open inkflo from the Start menu, Dock or desktop from now on.</td></tr>
+<tr><td>iPad or iPhone<br>(Safari)</td><td>1. Open inkflo while online and wait for <em>Ready</em>. 2. Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, then <strong>Add</strong>. 3. Open inkflo from the new icon.</td></tr>
+<tr><td>Android or Chromebook<br>(Chrome)</td><td>1. Open inkflo while online and wait for <em>Ready</em>. 2. Tap the menu (three dots), then <strong>Install app</strong> or <strong>Add to Home screen</strong>.</td></tr>
+</table>
+<div class="tip"><strong>Test it before you rely on it.</strong> After installing, turn off Wi-Fi (or switch on Airplane mode) and open inkflo. If your home screen appears, you are set. Firefox cannot install web apps on a computer, but the page still works offline once it has said <em>Ready</em>.</div>
+
+<h3 id="offline-kit">Option B: The offline folder (for labs and USB sticks)</h3>
+<p>Your instructor may give you <strong>inkflo-offline.zip</strong>. It needs no internet and no install. Unzip it first (right-click, <strong>Extract All</strong> on Windows), then double-click <strong>Start inkflo (Windows).bat</strong> or <strong>Start inkflo (Mac).command</strong>. A small window opens and inkflo opens in your browser. <strong>Keep that small window open</strong> while you draw. The <em>READ ME FIRST.txt</em> in the folder has the same steps and what to do if Windows or macOS shows a warning.</p>
+
+<h3 id="offline-save">Keeping your work safe</h3>
+<ul>
+<li><strong>Your drawings live in this browser on this computer.</strong> They are not uploaded anywhere, which also means a different browser, a different computer, or "clear browsing data" will not see them.</li>
+<li><strong>Use the same browser and the same way of opening inkflo every time.</strong> The installed app, the offline folder, and the website each keep their own separate shelf of books.</li>
+<li><strong>On a lab or shared computer, export before you leave.</strong> Open your book, then <strong>Export → Export files → Backup → Book file (.inkflo)</strong>. Save it to a USB stick, OneDrive or Google Drive. To carry on, press <strong>Import .inkflo</strong> on the home screen.</li>
+<li><strong>Export a backup at the end of every session</strong>, even on your own laptop. It takes ten seconds.</li>
+</ul>
+
+<h3 id="offline-help">If something is not working</h3>
+<table>
+<tr><th>What you see</th><th>What to do</th></tr>
+<tr><td>Offline says <em>Saving inkflo to this device…</em> for a long time</td><td>Stay online and keep the page open for a minute. If it never finishes, reload the page.</td></tr>
+<tr><td>Offline says it is not available</td><td>Open inkflo from its web address (starting with https), not from a downloaded file.</td></tr>
+<tr><td>No Install button</td><td>On iPad use Share → Add to Home Screen. In Firefox, just keep using the page; it still works offline.</td></tr>
+<tr><td>My books are missing</td><td>You are probably in a different browser or a different copy of inkflo. Open the one you used before, or Import your .inkflo backup.</td></tr>
+<tr><td>I want the newest version</td><td>Open inkflo once while online. It updates itself, and the new version is used the next time you open it.</td></tr>
+</table>
+</section>
+
+<section id="everywhere">
+<h2>Everywhere in inkflo</h2>
+
+<h3 id="clipboard">Copy and paste</h3>
+<p><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>C</kbd> copies what you've selected; <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd> pastes it under the pointer, on any page of any book.</p>
+<ul>
+<li><strong>Draw:</strong> pixels selected with Transform, lines selected with Select lines, or a placed image with its cut.</li>
+<li><strong>Caption:</strong> a selected balloon (with any joined balloons). Pasted lettering is unlinked from the script.</li>
+<li><strong>From other apps:</strong> paste a picture to place it as an image layer; paste text in Caption to make a balloon. Copied pictures can be pasted into other apps too.</li>
+</ul>
+
+<h3 id="menus">Right-click and long press</h3>
+<p>Right-click the canvas, or hold a finger still on a tablet, for the actions that make sense where you are: switch tools, pick a colour, place a balloon of any kind, add a tail, cut tools, copy and paste, undo, fit the page, and export. Hover any button to see its name and shortcut.</p>
+
+<h3 id="views">Studio, Focus and Simple</h3>
+<p><strong>Studio</strong> shows the tool bar, sidebar and desk tabs. <strong>Focus</strong> (<kbd>Tab</kbd>) gives the canvas the whole screen with floating controls that can hide themselves; <strong>Simple</strong> (Draw only) shows only the essential tools, which is good for beginners and small screens. Pinch to zoom and turn the canvas on a tablet; tap with two fingers to undo and three to redo.</p>
+
+<h3 id="shortcuts">Keyboard shortcuts</h3>
+<p>In <strong>Display → Accessibility</strong> you can turn off <strong>Single-key shortcuts</strong>, so letter and number keys do nothing on the desks, and turn on <strong>Zoom keys enlarge the whole app</strong>, so <kbd>Ctrl</kbd> with <kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd> makes text and buttons bigger instead of zooming the canvas.</p>
+<table>
+<tr><th colspan="2">Anywhere</th></tr>
+<tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>Script, Layout, Draw, Caption, Print</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Undo / redo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>Copy / paste under the pointer</td></tr>
+<tr><td><kbd>Tab</kbd></td><td>Studio ↔ Focus layout</td></tr>
+<tr><td><kbd>0</kbd></td><td>Fit the page</td></tr>
+<tr><td><kbd>Space</kbd> + drag</td><td>Pan</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Cancel, close a menu, clear a selection</td></tr>
+<tr><th colspan="2">Layout</th></tr>
+<tr><td><kbd>K</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>V</kbd> <kbd>B</kbd> <kbd>O</kbd></td><td>Knife, Remove cut, Resize gutters, Transform panel, Curve edges, Reading order</td></tr>
+<tr><td><kbd>Shift</kbd> while cutting</td><td>Straight cut</td></tr>
+<tr><th colspan="2">Draw</th></tr>
+<tr><td><kbd>I</kbd> <kbd>P</kbd> <kbd>S</kbd> <kbd>E</kbd></td><td>Brush, Pencil, Smudge, Eraser</td></tr>
+<tr><td><kbd>V</kbd> <kbd>A</kbd> <kbd>L</kbd> <kbd>F</kbd> <kbd>T</kbd></td><td>Vector pen, Edit lines, Comic lines, Colour, Screentone</td></tr>
+<tr><td><kbd>M</kbd> <kbd>R</kbd></td><td>Select lines, Transform</td></tr>
+<tr><td><kbd>Enter</kbd></td><td>Close a polygon selection / apply a transform</td></tr>
+<tr><th colspan="2">Caption</th></tr>
+<tr><td><kbd>V</kbd> <kbd>D</kbd></td><td>Select, Draw balloon</td></tr>
+<tr><td><kbd>B</kbd> <kbd>T</kbd> <kbd>H</kbd> <kbd>W</kbd> <kbd>C</kbd> <kbd>S</kbd></td><td>Speech, Thought, Shout, Whisper, Caption box, Sound effect</td></tr>
+</table>
+</section>
+
+<section id="teaching">
+<h2>For classrooms</h2>
+<ul>
+<li><strong>Start from the starter comic.</strong> Students copy <em>The Last Train</em>, rewrite its two panels, then add a third: it teaches every desk in one lesson.</li>
+<li><strong>One desk per lesson.</strong> Script on day one, thumbnails and cuts on day two, pencils and inks, then lettering, then print. Each page's desk tabs show progress at a glance.</li>
+<li><strong>Studio roles.</strong> Swap .inkflo files between students so one writes, one draws and one letters, like a 1940s comic studio.</li>
+<li><strong>Zine project.</strong> Collage, a one-sheet mini-zine print, and a fold-and-staple class anthology using the booklet print mode.</li>
+<li><strong>Web comic.</strong> A vertical scroll episode with page-break art, uploaded as a simple web page.</li>
+<li><strong>No internet in the lab?</strong> Hand out the offline folder (<a href="#offline">Working offline</a>), or have students install inkflo once at home. Tell them to export an .inkflo backup at the end of every session.</li>
+<li><strong>Everything stays on the device.</strong> Nothing is uploaded; collect work as .inkflo files or exported PDFs.</li>
+</ul>
+</section>
+
+<section id="glossary">
+<h2>Glossary</h2>
+<table>
+<tr><td><strong>Beat</strong></td><td>A writer’s word for one moment of the story; in inkflo, one panel of the script.</td></tr>
+<tr><td><strong>Bleed</strong></td><td>Art printed past the trim so the cut page has no white edges.</td></tr>
+<tr><td><strong>Closure</strong></td><td>The reader filling in what happens between panels.</td></tr>
+<tr><td><strong>Downbeat</strong></td><td>The panel that lands a page's punchline or turn, usually the last.</td></tr>
+<tr><td><strong>Flats</strong></td><td>Plain colour fills laid down before shading.</td></tr>
+<tr><td><strong>G-pen</strong></td><td>A flexible pen nib used widely in manga for lines that swell with pressure.</td></tr>
+<tr><td><strong>Gutter</strong></td><td>The space between panels.</td></tr>
+<tr><td><strong>Inks</strong></td><td>The final black lines drawn over pencils.</td></tr>
+<tr><td><strong>Lettering</strong></td><td>Balloons, captions and sound effects, and the craft of placing them.</td></tr>
+<tr><td><strong>Panel</strong></td><td>One framed picture on the page.</td></tr>
+<tr><td><strong>Saddle stitch</strong></td><td>Binding with staples through the fold.</td></tr>
+<tr><td><strong>Safe area</strong></td><td>The inner part of the page where important things won't be trimmed.</td></tr>
+<tr><td><strong>Screentone</strong></td><td>A printed dot or line pattern used for shading.</td></tr>
+<tr><td><strong>Splash page</strong></td><td>A page that is one big panel.</td></tr>
+<tr><td><strong>Spread</strong></td><td>Two facing pages seen together.</td></tr>
+<tr><td><strong>Tail</strong></td><td>The pointer from a balloon to its speaker.</td></tr>
+<tr><td><strong>Trim</strong></td><td>The finished page size, where the paper is cut.</td></tr>
+<tr><td><strong>Webtoon</strong></td><td>A comic read by scrolling down one long column.</td></tr>
+<tr><td><strong>Zine</strong></td><td>A small self-published magazine, often photocopied and stapled.</td></tr>
+</table>
+<p class="nohits" id="nohits" hidden>No section mentions that. Try another word.</p>
+</section>
+</main>
+</div>
+<script>
+// Search: show only sections that mention every word typed.
+const input = document.getElementById('q');
+const sections = [...document.querySelectorAll('main > section')];
+const nohits = document.getElementById('nohits');
+input.addEventListener('input', () => {
+  const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const s of sections) {
+    const hit = !words.length || words.every((w) => s.textContent.toLowerCase().includes(w));
+    s.hidden = !hit && s.id !== 'glossary';
+    if (hit) shown++;
+  }
+  nohits.hidden = shown > 0 || !words.length;
+});
+</script>
+</body>
+</html>
