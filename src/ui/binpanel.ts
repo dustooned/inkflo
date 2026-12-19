@@ -49,8 +49,8 @@ export function binPanel<T extends BinItem>(src: BinSource<T>, stage: HTMLElemen
   const builtKeys = new Set(src.builtIn?.items.map((i) => i.key));
   const isBuilt = (t: T) => builtKeys.has(t.key);
 
-  const chips = h('div', { class: 'bin-chips', role: 'tablist', 'aria-label': `${src.title}` });
-  const grid = h('div', { class: 'bin-grid', role: 'list', 'aria-label': `${src.title} in this bin` });
+  const chips = h('div', { class: 'bin-chips', role: 'group', 'aria-label': `${src.title}` });
+  const grid = h('div', { class: 'bin-grid', role: 'group', 'aria-label': `${src.title} in this bin` });
   const status = h('p', { class: 'note bin-status', role: 'status' });
   const find = h('input', { type: 'search', placeholder: 'Find', 'aria-label': `Find ${src.noun}s by name`, class: 'bin-find' });
   find.addEventListener('input', () => { search = find.value; paint(true); });
@@ -197,7 +197,7 @@ export function binPanel<T extends BinItem>(src: BinSource<T>, stage: HTMLElemen
   window.addEventListener('pointercancel', onUp);
 
   function tile(item: T): HTMLElement {
-    const t = h('button', { class: 'bin-tile', type: 'button', role: 'listitem', title: `${item.name}\n${src.tip}`, 'aria-label': `${item.name}. ${src.tip}` },
+    const t = h('button', { class: 'bin-tile', type: 'button', title: `${item.name}\n${src.tip}`, 'aria-label': `${item.name}. ${src.tip}` },
       src.thumb(item), h('span', {}, item.name));
     t.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || drag) return;
@@ -215,7 +215,7 @@ export function binPanel<T extends BinItem>(src: BinSource<T>, stage: HTMLElemen
 
   function chip(bin: string, label: string, count: number, fixed: boolean): HTMLElement {
     const on = bin === current;
-    const c = h('button', { class: 'bin-chip' + (on ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': String(on), 'data-bin': bin, title: on && !fixed ? 'Tap again to rename, reorder or delete' : `Open ${label}${fixed ? '' : ` · drop a ${src.noun} here to move it`}` },
+    const c = h('button', { class: 'bin-chip' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), 'data-bin': bin, title: on && !fixed ? 'Tap again to rename, reorder or delete' : `Open ${label}${fixed ? '' : ` · drop a ${src.noun} here to move it`}` },
       label, h('small', {}, String(count)));
     c.addEventListener('click', () => { if (on && !fixed) binMenu(c, bin); else open(bin); });
     c.addEventListener('contextmenu', (e) => { if (!fixed) { e.preventDefault(); binMenu(c, bin); } });
