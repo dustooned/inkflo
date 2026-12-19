@@ -1,5 +1,19 @@
 # Build status
 
+## Every panel scanned for accessibility, and the keyboard keeps its place, 2026-12-18
+
+- A crawl opened about 150 states (nested menus, dialogs, tool settings, right-click menus, export
+  formats; studio, simple, focus at 390 px, minimal; the starter comic) and ran axe on each.
+- Main problem: in about 55 of them, closing a window or choosing from a menu dropped focus on `<body>`.
+  `src/ui/focuskeeper.ts` (installed in `main.ts`) puts it back on the same control, the one in its
+  place, or what opened the menu. Keyboard only: after a tap or click focus is left alone.
+- Also: dialogs are named by their title by default (`modal.ts`), the gestures table has real cells,
+  template cards read their visible text, and hidden layers' small text meets 4.5:1.
+- Checks: axe 0 and no lost focus on the rerun; no pointer-only controls found on the book view or
+  desks; vitest 715 passed, 1 skipped; build; e2e keyboard-focus (new, 4), a11y, minimal, rail, select, classroom,
+  zoomkeys, increments. `layer-workflow` timed out once in the batch, then passed 5 of 5 alone.
+  Full e2e not run here (CI does). No screen reader or iPad.
+
 ## Home: Start something as picture cards, 2026-12-12
 
 - New book, New vertical comic, Comic strip and the starter comic are picture cards like the
